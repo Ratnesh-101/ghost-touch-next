@@ -930,17 +930,21 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
     if (viewRef.current.screen !== 'correct') return;
     correctDirty.current = false;
     leaveCorrectEntry();
-    lastExploreScene.current = scene;
-    const exploreMsg = exploreAnnouncement(scene, 'ai');
+    const { ink_check: _inkCheck, ...cleanedScene } = scene as DiagramScene & {
+      ink_check?: unknown;
+    };
+    const nextScene: DiagramScene = cleanedScene;
+    lastExploreScene.current = nextScene;
+    const exploreMsg = exploreAnnouncement(nextScene, 'ai');
     const prefix = notice ?? t('correct.saved');
     const spokenAnnounced = `${prefix} ${exploreMsg}`;
     drivers.speech.speak(spokenAnnounced, LANG_BCP47[currentLang]);
     setView({
       screen: 'explore',
-      scene,
+      scene: nextScene,
       announced: makeExploreAnnounced(spokenAnnounced),
     });
-    void saveDiagram(scene);
+    void saveDiagram(nextScene);
   };
 
   const handleCancelCorrect = (): void => {
