@@ -18,6 +18,11 @@ from app.verify_ink import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _ink_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("INK_CHECK_ENABLED", "1")
+
+
 def _sine_points(n: int = 200) -> list[list[float]]:
     ts = np.linspace(0.0, 1.0, n)
     ys = 0.5 - 0.4 * np.sin(2.0 * np.pi * ts)
@@ -175,3 +180,33 @@ def test_old_scene_without_ink_check_loads_as_none() -> None:
     }
     scene = DiagramScene.model_validate(old_scene_dict)
     assert "ink_check" not in scene.model_dump()
+
+
+@pytest.mark.parametrize("value", [None, "", "0", "false", "off", "no", "yes"])
+def test_ink_disabled_unless_explicitly_on(
+    monkeypatch: pytest.MonkeyPatch, value: str | None
+) -> None:
+    if value is None:
+        monkeypatch.delenv("INK_CHECK_ENABLED", raising=False)
+    else:
+        monkeypatch.setenv("INK_CHECK_ENABLED", value)
+    assert not ink_enabled()
+
+
+@pytest.mark.parametrize("value", ["1", "true", "ON", " on "])
+def test_ink_enabled_values(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    monkeypatch.setenv("INK_CHECK_ENABLED", value)
+    assert ink_enabled()
+
+
+def test_default_off_returns_none_on_matching_sine(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("INK_CHECK_ENABLED", raising=False)
+    pts = _sine_points()
+    img_bytes = _draw_curve_png(pts)
+    scene = DiagramScene(
+        version=1,
+        kind="function_graph",
+        polylines=[Polyline(id="c1", points=pts)],
+        aspect=840.0 / 580.0,
+    )
+    assert check_ink(img_bytes, scene) is None

@@ -3,6 +3,14 @@
 Compares the drawn polylines of a ``function_graph`` scene against the ink
 edges in the uploaded photo. Sets ``ink_check = "mismatch"`` only when the
 curve clearly does not follow the ink; returns ``None`` whenever unsure.
+
+Known limitation:
+    This check ships OFF by default because on real photos it warned on
+    correct curves (13 of 17 in the IW-E evaluation) for three reasons: (1) the
+    1%-99% Canny ink rect locks onto the paper sheet edge rather than the plot
+    box; (2) scene coordinates are normalised to axis ranges rather than the
+    drawn curve or a uniform aspect; and (3) photos rotated 2-5 degrees with
+    mild perspective drop below ``MISMATCH_MAX`` at ``TOL_PX = 4``.
 """
 
 from __future__ import annotations
@@ -38,9 +46,14 @@ _OFFSETS = (-0.06, -0.03, 0.0, 0.03, 0.06)
 
 
 def ink_enabled() -> bool:
-    """Return True unless INK_CHECK_ENABLED is explicitly disabled."""
-    raw = os.environ.get("INK_CHECK_ENABLED", "1").strip().lower()
-    return raw not in ("0", "false", "off")
+    """Return True only when INK_CHECK_ENABLED is explicitly turned on (default off).
+
+    Off by default: on real photos the fit locks onto the paper edge, scene
+    coordinates are normalised to axis ranges, and photos are rotated, so the
+    check warned on correct curves (13 of 17 in the IW-E evaluation).
+    """
+    raw = os.environ.get("INK_CHECK_ENABLED", "0").strip().lower()
+    return raw in ("1", "true", "on")
 
 
 def _extract_edges(image_bytes: bytes) -> tuple[np.ndarray, np.ndarray] | None:

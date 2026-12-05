@@ -4,11 +4,17 @@ from __future__ import annotations
 
 import cv2
 import numpy as np
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from app.schema import DiagramScene, Polyline
 from app.verify_ink import check_ink, score_fit
+
+
+@pytest.fixture(autouse=True)
+def _ink_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("INK_CHECK_ENABLED", "1")
 
 
 @settings(max_examples=50, deadline=None)
