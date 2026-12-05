@@ -95,6 +95,11 @@ export function rawReasonSentence(reason?: RawReason | string | null): string {
   return t(`raw.reason.${mapped}`);
 }
 
+/** Whether the backend ink-check flagged a mismatch between the curve and the page. */
+export function inkMismatch(scene: DiagramScene): boolean {
+  return (scene as { ink_check?: unknown }).ink_check === 'mismatch';
+}
+
 export interface ExploreAnnouncementOptions {
   honestTitle?: boolean;
   rawReason?: RawReason | string;
@@ -138,7 +143,26 @@ export function exploreAnnouncement(
   const hint = `${t('host.explore.next')} ${t('explore.backHint')}`;
   const isRaw = mode === 'raw' || scene.kind === 'unknown';
   const overview = isRaw ? '' : buildOverview(scene, name);
-  const lead = overview.length > 0 ? overview : name;
+  const inkWarn =
+    mode === 'ai' && !isRaw && !isShared && inkMismatch(scene) ? t('ink.mismatch') : '';
+  let lead: string;
+  if (overview.length > 0) {
+    if (inkWarn) {
+      const trimmedName = name.trim();
+      if (trimmedName !== '' && overview.startsWith(trimmedName)) {
+        const rest = overview.slice(trimmedName.length).replace(/^[.\s]+/, '');
+        lead = rest
+          ? joinAnnouncements([trimmedName, inkWarn, rest])
+          : joinAnnouncements([trimmedName, inkWarn]);
+      } else {
+        lead = joinAnnouncements([inkWarn, overview]);
+      }
+    } else {
+      lead = overview;
+    }
+  } else {
+    lead = inkWarn ? joinAnnouncements([name, inkWarn]) : name;
+  }
 
   const resolvedRawReason = rawReason ?? options?.rawReason;
 

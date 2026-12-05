@@ -268,8 +268,16 @@ export function parseSceneResponse(data: unknown): SceneResponse {
   if (scene === undefined || (mode !== 'ai' && mode !== 'raw')) {
     throw new SceneRequestError('bad-response');
   }
+  // Ink witness rides on the response, not in DiagramScene; keep it on the scene object
+  // (extra key, ignored by the backend) so Explore can warn. Only a real "mismatch" is kept.
+  const withInk: DiagramScene =
+    data['ink_check'] === 'mismatch'
+      ? ({ ...scene, ink_check: 'mismatch' } as DiagramScene)
+      : scene;
   const reason = data['reason'];
-  return typeof reason === 'string' ? { scene, mode, reason } : { scene, mode };
+  return typeof reason === 'string'
+    ? { scene: withInk, mode, reason }
+    : { scene: withInk, mode };
 }
 
 export function defaultBaseUrl(): string {

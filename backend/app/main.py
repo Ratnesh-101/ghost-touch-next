@@ -50,6 +50,7 @@ from app.raw_mode import RawModeError, build_raw_scene
 from app.scene_cache import image_key, scene_cache
 from app.schema import DiagramScene
 from app.validate import ValidationResult, validate_scene
+from app.verify_ink import check_ink
 from app.vision import (
     GeminiProvider,
     ProviderChain,
@@ -798,7 +799,20 @@ async def process_scene(
             ai_budget = max(0.05, total_deadline * 0.7)
         ai_deadline = start_time + ai_budget
 
-        def ai_payload(scene: Any, provider: str, note: str = "") -> dict[str, Any]:
+        async def ai_payload(scene: Any, provider: str, note: str = "") -> dict[str, Any]:
+            ink: dict[str, Any] = {}
+            if getattr(scene, "kind", None) == "function_graph":
+                ink_start = time.monotonic()
+                verdict = None
+                try:
+                    verdict = await asyncio.to_thread(check_ink, image_bytes, scene)
+                except Exception as exc:
+                    logger.info("ink_check skipped on error: %s", exc)
+                ink_ms = int((time.monotonic() - ink_start) * 1000)
+                logger.info("ink_check verdict=%s elapsed_ms=%d", verdict, ink_ms)
+                # On the response, never on DiagramScene: the scene contract stays unchanged.
+                ink = {"ink_check": verdict}
+
             # A8: Return 'ai' to client; provider name kept in server logs only
             response.headers["X-Vision-Provider"] = "ai"
             elapsed_ms = int((time.monotonic() - start_time) * 1000)
@@ -808,7 +822,7 @@ async def process_scene(
                 note,
                 elapsed_ms,
             )
-            return {"scene": scene.model_dump(), "mode": "ai"}
+            return {"scene": scene.model_dump(), "mode": "ai", **ink}
 
         async def attempt_ai() -> tuple[dict[str, Any] | None, str]:
             """One AI extraction plus at most one validation retry.
@@ -826,8 +840,8 @@ async def process_scene(
                     # A traced curve is imprecise: read the equation and sample it ourselves.
                     sampled = await sampled_graph_scene()
                     if sampled is not None:
-                        return ai_payload(sampled, used, " (equation route)"), ""
-                return ai_payload(result.scene, used), ""
+                        return await ai_payload(sampled, used, " (equation route)"), ""
+                return await ai_payload(result.scene, used), ""
 
             # One validation retry on the same provider that answered
             remaining = ai_deadline - time.monotonic()
@@ -845,12 +859,12 @@ async def process_scene(
             )
             retry_result = validator(retry_raw)
             if retry_result.scene is not None:
-                return ai_payload(retry_result.scene, used, " (after retry)"), ""
+                return await ai_payload(retry_result.scene, used, " (after retry)"), ""
 
             # Last attempt before Raw Mode: it may be a function graph the tracer could not draw.
             rescued = await sampled_graph_scene()
             if rescued is not None:
-                return ai_payload(rescued, used, " (equation rescue)"), ""
+                return await ai_payload(rescued, used, " (equation rescue)"), ""
             return None, "invalid"
 
         async def sampled_graph_scene() -> Any | None:

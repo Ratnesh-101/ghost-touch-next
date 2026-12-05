@@ -664,6 +664,9 @@ def validate_scene(raw: str | dict[str, Any]) -> ValidationResult:
             scene=None, errors=[f"Expected JSON object, got {type(data).__name__}"]
         )
 
+    # Server-only field: clients, shared links, and the model may never set ink_check.
+    data.pop("ink_check", None)
+
     errors: list[str] = []
 
     # Meta-tracking for F5 (referenced element drop prevention)

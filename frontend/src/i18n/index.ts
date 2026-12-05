@@ -773,6 +773,7 @@ const en: Record<string, string> = {
   'camera.notReady': 'The camera is still starting. Try again in a moment.',
   'camera.denied': 'Camera permission was blocked. Press Take photo again to use the phone camera app instead.',
   'camera.failed': 'The camera could not start. Press Take photo again to use the phone camera app instead.',
+  'ink.mismatch': 'This curve may not match the page.',
 };
 
 // TODO-REVIEW: machine-translated strings for Hindi
@@ -1486,6 +1487,7 @@ const hi: Record<string, string> = {
   'camera.notReady': 'कैमरा अभी शुरू हो रहा है। थोड़ी देर में फिर कोशिश करें।',
   'camera.denied': 'कैमरे की अनुमति रोकी गई। फ़ोन का कैमरा ऐप इस्तेमाल करने के लिए फोटो लें फिर से दबाएं।',
   'camera.failed': 'कैमरा शुरू नहीं हो सका। फ़ोन का कैमरा ऐप इस्तेमाल करने के लिए फोटो लें फिर से दबाएं।',
+  'ink.mismatch': 'यह वक्र शायद पेज से मेल न खाए।',
 };
 
 // TODO-REVIEW: machine-translated strings for Gujarati
@@ -2200,6 +2202,7 @@ const gu: Record<string, string> = {
   'camera.notReady': 'કેમેરા હજી શરૂ થઈ રહ્યો છે. થોડી વારમાં ફરી પ્રયાસ કરો.',
   'camera.denied': 'કેમેરાની પરવાનગી અવરોધિત છે. ફોનની કેમેરા એપ વાપરવા માટે ફરીથી ફોટો લો દબાવો.',
   'camera.failed': 'કેમેરા શરૂ થઈ શક્યો નહીં. ફોનની કેમેરા એપ વાપરવા માટે ફરીથી ફોટો લો દબાવો.',
+  'ink.mismatch': 'આ વક્ર કદાચ પાના સાથે મેળ ન ખાય.',
 };
 
 /**
