@@ -3518,37 +3518,7 @@ export function Explore({
       )}
 
       <footer className={`gt-explore__footer${showTextFallback ? ' gt-explore__footer--typing' : ''}`}>
-        <div className="gt-explore__actions">
-          {drawActive ? (
-            <>
-              <AccessibleButton
-                data-testid="explore-draw-done"
-                className="gt-control gt-explore__draw-done"
-                onPointerDown={doneTap.onPointerDown}
-                onPointerUp={doneTap.onPointerUp}
-                onPointerCancel={doneTap.onPointerCancel}
-                onClick={doneTap.onClick}
-                disabled={isBusy}
-                aria-label={t('drawBack.done')}
-                style={{ minWidth: '48px', minHeight: '48px' }}
-              >
-                {t('drawBack.done')}
-              </AccessibleButton>
-              <AccessibleButton
-                data-testid="explore-draw-cancel"
-                className="gt-control gt-explore__draw-cancel"
-                onPointerDown={cancelTap.onPointerDown}
-                onPointerUp={cancelTap.onPointerUp}
-                onPointerCancel={cancelTap.onPointerCancel}
-                onClick={cancelTap.onClick}
-                disabled={isBusy}
-                aria-label={t('drawBack.cancel')}
-                style={{ minWidth: '48px', minHeight: '48px' }}
-              >
-                {t('drawBack.cancel')}
-              </AccessibleButton>
-            </>
-          ) : (
+        <div className={`gt-explore__actions${drawActive ? ' gt-explore__actions--drawing' : ''}`}>
             <>
               {offeredTarget && isGuideActive() && (
                 <AccessibleButton
@@ -3642,6 +3612,35 @@ export function Explore({
                 {t('common.back')}
               </AccessibleButton>
             </>
+          {drawActive && (
+            <div className="gt-explore__draw-overlay">
+              <AccessibleButton
+                data-testid="explore-draw-done"
+                className="gt-control gt-explore__draw-done"
+                onPointerDown={doneTap.onPointerDown}
+                onPointerUp={doneTap.onPointerUp}
+                onPointerCancel={doneTap.onPointerCancel}
+                onClick={doneTap.onClick}
+                disabled={isBusy}
+                aria-label={t('drawBack.done')}
+                style={{ minWidth: '48px', minHeight: '48px' }}
+              >
+                {t('drawBack.done')}
+              </AccessibleButton>
+              <AccessibleButton
+                data-testid="explore-draw-cancel"
+                className="gt-control gt-explore__draw-cancel"
+                onPointerDown={cancelTap.onPointerDown}
+                onPointerUp={cancelTap.onPointerUp}
+                onPointerCancel={cancelTap.onPointerCancel}
+                onClick={cancelTap.onClick}
+                disabled={isBusy}
+                aria-label={t('drawBack.cancel')}
+                style={{ minWidth: '48px', minHeight: '48px' }}
+              >
+                {t('drawBack.cancel')}
+              </AccessibleButton>
+            </div>
           )}
         </div>
         {showTextFallback && (

@@ -262,7 +262,13 @@ describe('drawBack properties', () => {
           expect(gradeDrawing(scene, transform(base, k, dx, dy))).toEqual(gradeDrawing(scene, base));
         },
       ),
-      { numRuns: 200 },
+      {
+        numRuns: 200,
+        // Regression: seed 906214031. Zigzag RDP tie on an equilateral triangle picked a different vertex after transform.
+        examples: [
+          [{"version":1,"kind":"geometry","title":"Poly3","points":[{"id":"P0","x":0.75,"y":0.5,"label":"A"},{"id":"P1","x":0.3580554383582111,"y":0.745855192621671,"label":"B"},{"id":"P2","x":0.3749999999999999,"y":0.2834936490538904,"label":"C"}],"segments":[{"id":"S0","a":"P0","b":"P1"},{"id":"S1","a":"P1","b":"P2"},{"id":"S2","a":"P2","b":"P0"}],"polylines":[],"bars":[],"axes":null,"facts":[],"aspect":1},[0.09665878083901641,0],[{"x":0,"y":0},{"x":0,"y":0}],0.25,0,0.11436695172412732] as never,
+        ],
+      },
     );
 
     fc.assert(

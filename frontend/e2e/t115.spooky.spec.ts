@@ -158,6 +158,15 @@ for (const vp of VIEWPORTS) {
       // Resting on empty space makes the app say where the finger is, once, after a short dwell.
       // Let that happen before counting, so only something caused by the eyes could add to it.
       await page.clock.runFor(5000);
+      // That line can still arrive late on a busy machine, so wait until the count has stopped changing.
+      let settled = -1;
+      for (let i = 0; i < 10; i++) {
+        const now = await page.evaluate(() => window.__pt.utterances.length);
+        if (now === settled) break;
+        settled = now;
+        await page.clock.runFor(2000);
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(null))));
+      }
 
       const beforeHold = await page.evaluate(() => ({
         spokenLen: window.__pt.utterances.length,

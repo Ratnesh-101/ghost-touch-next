@@ -374,10 +374,31 @@ html.gt-spooky .gt-explore .gt-explore__canvas-container {
 }
 
 .gt-explore__actions {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: var(--gt-space-2xs, 4px);
   width: 100%;
+}
+
+/* Draw mode: the normal row keeps its layout box (so the canvas never resizes) but is hidden */
+.gt-explore__actions--drawing > :not(.gt-explore__draw-overlay) {
+  visibility: hidden;
+}
+
+/* Draw mode: Done and Cancel fill the footer area without taking part in its flow */
+.gt-explore__draw-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: var(--gt-space-2xs, 4px);
+  align-items: stretch;
+}
+
+.gt-explore__draw-overlay > .gt-control {
+  flex: 1 1 0;
+  min-width: 48px;
+  min-height: 48px;
 }
 
 .gt-explore .gt-explore__actions > button,

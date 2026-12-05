@@ -86,6 +86,8 @@ function distToSeg(p: Pt, a: Pt, b: Pt): number {
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
 
+const RDP_TIE = 1e-9; // in bbox-diagonal units
+
 /** Ramer-Douglas-Peucker, iterative. Keeps both ends (a closed stroke keeps its start twice). */
 export function rdp(pts: readonly Pt[], eps: number): Pt[] {
   if (pts.length < 3) return [...pts];
@@ -94,9 +96,14 @@ export function rdp(pts: readonly Pt[], eps: number): Pt[] {
   const stack: [number, number][] = [[0, pts.length - 1]];
   while (stack.length) {
     const [i, j] = stack.pop()!;
-    let best = -1, idx = -1;
-    for (let k = i + 1; k < j; k++) { const d = distToSeg(pts[k]!, pts[i]!, pts[j]!); if (d > best) { best = d; idx = k; } }
-    if (idx > 0 && best > eps) { keep[idx] = true; stack.push([i, idx], [idx, j]); }
+    const ds: number[] = [];
+    let best = -1;
+    for (let k = i + 1; k < j; k++) { const d = distToSeg(pts[k]!, pts[i]!, pts[j]!); ds[k] = d; if (d > best) best = d; }
+    if (!(best > eps)) continue;
+    // Near-equal distances are ties: take the first, so float noise from translate/scale cannot pick another vertex.
+    let idx = i + 1;
+    while (ds[idx]! < best - RDP_TIE) idx++;
+    keep[idx] = true; stack.push([i, idx], [idx, j]);
   }
   return pts.filter((_, k) => keep[k]);
 }
