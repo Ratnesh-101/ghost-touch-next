@@ -33,6 +33,7 @@ import { speakableName } from '../core/speakable';
 import { walkCommandOf } from '../core/walk';
 import { joinAnnouncements } from './explore';
 import { buildOverview } from './overview';
+import { drawBackPhrases } from './drawBack';
 import { walkPhrases } from './walk';
 import { t, tf } from '../i18n';
 
@@ -48,6 +49,9 @@ export type CommandType =
   | 'stop'
   | 'walk_start'
   | 'walk_next'
+  | 'draw_back'
+  | 'draw_done'
+  | 'draw_cancel'
   | 'landmark'
   | 'unknown';
 
@@ -300,8 +304,36 @@ const RATE_NORMAL_SPEC = makePhraseSpec(RATE_NORMAL_PHRASES);
 /** Pure parser for voice commands supporting English, Hindi, and Gujarati. */
 export function parseExploreCommand(
   transcript: string,
-  guideActiveOrOptions: boolean | { isGuideActive?: boolean; isWalkActive?: boolean } = false,
+  guideActiveOrOptions:
+    | boolean
+    | { isGuideActive?: boolean; isWalkActive?: boolean; isDrawActive?: boolean } = false,
 ): ParsedCommand {
+  const norm = normalizeInput(transcript);
+  const isDraw =
+    typeof guideActiveOrOptions === 'boolean'
+      ? false
+      : Boolean(guideActiveOrOptions?.isDrawActive);
+
+  if (isDraw) {
+    const doneList = drawBackPhrases('drawBack.donePhrases').map(normalizeInput);
+    if (doneList.includes(norm)) {
+      return { type: 'draw_done', raw: transcript };
+    }
+    const cancelList = drawBackPhrases('drawBack.cancelPhrases').map(normalizeInput);
+    if (cancelList.includes(norm)) {
+      return { type: 'draw_cancel', raw: transcript };
+    }
+  }
+
+  const drawBackList = drawBackPhrases('drawBack.phrases').map(normalizeInput).filter(Boolean);
+  if (
+    drawBackList.some(
+      (p) => norm === p || ` ${norm} `.includes(` ${p} `),
+    )
+  ) {
+    return { type: 'draw_back', raw: transcript };
+  }
+
   const walkCmd = walkCommandOf(transcript, walkPhrases());
   if (walkCmd === 'start') {
     return { type: 'walk_start', raw: transcript };
@@ -316,7 +348,6 @@ export function parseExploreCommand(
     return { type: 'landmark', landmark, raw: transcript };
   }
 
-  const norm = normalizeInput(transcript);
   const words = norm.length > 0 ? norm.split(' ') : [];
   const isGuide =
     typeof guideActiveOrOptions === 'boolean'
@@ -863,7 +894,10 @@ export function executeExploreCommand(
     }
 
     case 'walk_start':
-    case 'walk_next': {
+    case 'walk_next':
+    case 'draw_back':
+    case 'draw_done':
+    case 'draw_cancel': {
       return {
         speech: '',
       };
