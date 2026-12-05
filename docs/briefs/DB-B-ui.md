@@ -105,3 +105,6 @@ Done when: tsc is clean, the new tests pass, and the full `npm test` is as green
 
 ## Runner note
 Edit only the files on the FILES line plus docs/handoffs/DB-B-report.md. Do not open any env file. Do not commit. Do not run builds.
+
+## Second run
+The core (DB-A) is committed. Run only tsc and your two new test files' suite if allowed; do not run the full test suite (the reviewer does).

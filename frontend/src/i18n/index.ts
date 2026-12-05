@@ -678,6 +678,32 @@ const en: Record<string, string> = {
   'walk.hunt.none': 'There is no hunt for this picture.',
   'hunt.start': 'Ghost hunt',
 
+  // Draw It Back
+  'drawBack.phrases': 'draw it back, draw back, draw from memory',
+  'drawBack.donePhrases': 'done, finished, check it',
+  'drawBack.cancelPhrases': 'cancel, stop',
+  'drawBack.start':
+    'Draw it back. The diagram is hidden. Draw it from memory with one finger. Tap Done at the bottom when you finish, or Cancel. Back also cancels.',
+  'drawBack.done': 'Done',
+  'drawBack.cancel': 'Cancel',
+  'drawBack.cancelled': 'Drawing cancelled. The diagram is back.',
+  'drawBack.restored': 'The diagram is back.',
+  'drawBack.empty': 'I did not feel enough drawing. Draw again, or tap Cancel.',
+  'drawBack.unsure': 'Not sure. Your drawing is hard to match. Explore again and try once more.',
+  'drawBack.unsupported': 'Draw it back works for shapes with corners and for graphs.',
+  'drawBack.refuseInk': 'This curve may not match the page, so I will not check your drawing.',
+  'drawBack.cornersMatch': 'Corners: {n}, same as the diagram.',
+  'drawBack.peaksMatch': 'Peaks: {n}, same as the graph.',
+  'drawBack.cornerCount': 'Corners you drew: {got}. Corners in the diagram: {expected}.',
+  'drawBack.peakCount': 'Peaks you drew: {got}. Peaks in the graph: {expected}.',
+  'drawBack.misplaced': 'Corner {name} should be further {dir}.',
+  'drawBack.misplacedUnnamed': 'One corner should be further {dir}.',
+  'drawBack.noBigErrors': 'No big errors.',
+  'drawBack.dir.up': 'up',
+  'drawBack.dir.down': 'down',
+  'drawBack.dir.left': 'left',
+  'drawBack.dir.right': 'right',
+
   // Ghost Hand Build screen (Lane hi12, Requirement 52)
   'build.open': 'Make my own graph',
   'build.title': 'Plot a graph',
@@ -1405,6 +1431,33 @@ const hi: Record<string, string> = {
   'walk.hunt.none': 'इस चित्र के लिए कोई हंट नहीं है।',
   'hunt.start': 'घोस्ट हंट',
 
+  // Draw It Back
+  'drawBack.phrases': 'वापस बनाओ, याद से बनाओ, ड्रॉ इट बैक',
+  'drawBack.donePhrases': 'हो गया, बस, जाँचो',
+  'drawBack.cancelPhrases': 'रद्द करो, रुको',
+  'drawBack.start':
+    'याद से बनाइए। चित्र छिपा दिया गया है। एक उंगली से इसे याद से बनाइए। पूरा होने पर नीचे Done दबाइए, या Cancel। Back से भी रद्द होगा।',
+  'drawBack.done': 'हो गया',
+  'drawBack.cancel': 'रद्द करें',
+  'drawBack.cancelled': 'ड्रॉइंग रद्द हुई। चित्र वापस आ गया है।',
+  'drawBack.restored': 'चित्र वापस आ गया है।',
+  'drawBack.empty': 'मुझे काफ़ी ड्रॉइंग नहीं मिली। फिर से बनाइए, या Cancel दबाइए।',
+  'drawBack.unsure':
+    'पक्का नहीं। आपकी ड्रॉइंग मिलाना मुश्किल है। फिर से छूकर देखिए और दोबारा कोशिश कीजिए।',
+  'drawBack.unsupported': 'याद से बनाना कोनों वाली आकृतियों और ग्राफ़ के लिए है।',
+  'drawBack.refuseInk': 'यह वक्र शायद पेज से मेल न खाए, इसलिए मैं आपकी ड्रॉइंग नहीं जाँचूँगा।',
+  'drawBack.cornersMatch': 'कोने: {n}, चित्र जितने ही।',
+  'drawBack.peaksMatch': 'शिखर: {n}, ग्राफ़ जितने ही।',
+  'drawBack.cornerCount': 'आपके बनाए कोने: {got}। चित्र में कोने: {expected}।',
+  'drawBack.peakCount': 'आपके बनाए शिखर: {got}। ग्राफ़ में शिखर: {expected}।',
+  'drawBack.misplaced': 'कोना {name} और {dir} होना चाहिए।',
+  'drawBack.misplacedUnnamed': 'एक कोना और {dir} होना चाहिए।',
+  'drawBack.noBigErrors': 'कोई बड़ी गलती नहीं।',
+  'drawBack.dir.up': 'ऊपर',
+  'drawBack.dir.down': 'नीचे',
+  'drawBack.dir.left': 'बाएँ',
+  'drawBack.dir.right': 'दाएँ',
+
   // Ghost Hand Build screen (Lane hi12, Requirement 52)
   'build.open': 'मेरा अपना ग्राफ़ बनाएं',
   'build.title': 'ग्राफ़ बनाएं',
@@ -2118,6 +2171,33 @@ const gu: Record<string, string> = {
     'તમે બધા {count} ને પકડી લીધા. ફરી રમવા માટે ગોસ્ટ હન્ટ પર ટેપ કરો.',
   'walk.hunt.none': 'આ આકૃતિ માટે કોઈ હન્ટ નથી.',
   'hunt.start': 'ગોસ્ટ હન્ટ',
+
+  // Draw It Back
+  'drawBack.phrases': 'પાછું દોરો, યાદથી દોરો, ડ્રો ઇટ બેક',
+  'drawBack.donePhrases': 'થઈ ગયું, બસ, તપાસો',
+  'drawBack.cancelPhrases': 'રદ કરો, રોકો',
+  'drawBack.start':
+    'યાદથી દોરો. આકૃતિ છુપાવી દીધી છે. એક આંગળીથી તેને યાદથી દોરો. પૂરું થાય ત્યારે નીચે Done દબાવો, અથવા Cancel. Back થી પણ રદ થશે.',
+  'drawBack.done': 'થઈ ગયું',
+  'drawBack.cancel': 'રદ કરો',
+  'drawBack.cancelled': 'દોરવાનું રદ થયું. આકૃતિ પાછી આવી ગઈ છે.',
+  'drawBack.restored': 'આકૃતિ પાછી આવી ગઈ છે.',
+  'drawBack.empty': 'મને પૂરતું દોરેલું ન મળ્યું. ફરી દોરો, અથવા Cancel દબાવો.',
+  'drawBack.unsure':
+    'ખાતરી નથી. તમારું દોરેલું મેળવવું મુશ્કેલ છે. ફરી સ્પર્શ કરીને જુઓ અને ફરી પ્રયત્ન કરો.',
+  'drawBack.unsupported': 'યાદથી દોરવું ખૂણાવાળા આકારો અને ગ્રાફ માટે છે.',
+  'drawBack.refuseInk': 'આ વક્ર કદાચ પાના સાથે મેળ ન ખાય, તેથી હું તમારું દોરેલું નહીં તપાસું.',
+  'drawBack.cornersMatch': 'ખૂણા: {n}, આકૃતિ જેટલા જ.',
+  'drawBack.peaksMatch': 'શિખર: {n}, ગ્રાફ જેટલા જ.',
+  'drawBack.cornerCount': 'તમે દોરેલા ખૂણા: {got}. આકૃતિમાં ખૂણા: {expected}.',
+  'drawBack.peakCount': 'તમે દોરેલા શિખર: {got}. ગ્રાફમાં શિખર: {expected}.',
+  'drawBack.misplaced': 'ખૂણો {name} હજી {dir} હોવો જોઈએ.',
+  'drawBack.misplacedUnnamed': 'એક ખૂણો હજી {dir} હોવો જોઈએ.',
+  'drawBack.noBigErrors': 'કોઈ મોટી ભૂલ નથી.',
+  'drawBack.dir.up': 'ઉપર',
+  'drawBack.dir.down': 'નીચે',
+  'drawBack.dir.left': 'ડાબે',
+  'drawBack.dir.right': 'જમણે',
 
   // Ghost Hand Build screen (Lane hi12, Requirement 52)
   'build.open': 'મારો પોતાનો આલેખ બનાવો',

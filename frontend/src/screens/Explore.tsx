@@ -41,7 +41,10 @@ import { huntWalk } from '../core/hunt';
 import { cappedDpr, reconcileCanvasBox, type CanvasBox } from '../flow/canvasSize';
 import { GuideController } from '../flow/guide';
 import { resolveTarget, type ResolvedTarget } from '../guide';
+import { canDrawBack, DRAW_BACK, gradeDrawing, type Pt } from '../core/drawBack';
+import { pitchForY } from '../core/pitch';
 import { executeExploreCommand, parseExploreCommand, whereAmI } from '../flow/commands';
+import { drawBackSpeech } from '../flow/drawBack';
 import {
   templateWalk,
   startWalk,
@@ -630,6 +633,12 @@ export function Explore({
   const walkPhaseRef = useRef<WalkState['phase']>('idle');
   const [walkPhase, setWalkPhase] = useState<WalkState['phase']>('idle');
   const walkIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [drawActive, setDrawActive] = useState(false);
+  const drawActiveRef = useRef(false);
+  drawActiveRef.current = drawActive;
+  const strokesRef = useRef<Pt[][]>([]);
+  const totalDrawPtsRef = useRef(0);
+  const drawPointerIdRef = useRef<number | null>(null);
 
   const clearWalkInterval = useCallback((): void => {
     if (walkIntervalRef.current !== null) {
@@ -1284,12 +1293,176 @@ export function Explore({
     return lines;
   };
 
+  const startDrawBack = (): void => {
+    const lang = LANG_BCP47[getLang()] ?? 'en-IN';
+    const refused = canDrawBack(sceneRef.current, { raw: isRawScene });
+    if (refused) {
+      const msg = drawBackSpeech(refused);
+      try {
+        drivers.audio.playEarcon?.('error');
+        markSpeechStart();
+      } catch {
+        // ignore
+      }
+      setStatusMessage(msg);
+      try {
+        drivers.speech.speak(msg, lang);
+        markSpeechStart();
+      } catch {
+        // ignore
+      }
+      lastSpokenRef.current = msg;
+      return;
+    }
+
+    guideController.current?.stop('user');
+    clearWalkInterval();
+    walkRef.current = initialWalkState();
+    walkSpeechRef.current = false;
+    syncWalkPhase('idle');
+    drivers.haptics.stop();
+    try {
+      drivers.audio.setTone(null);
+    } catch {
+      // ignore
+    }
+    playingScanToneRef.current = false;
+    strokesRef.current = [];
+    totalDrawPtsRef.current = 0;
+    drawPointerIdRef.current = null;
+    drawActiveRef.current = true;
+    setDrawActive(true);
+
+    const msg = t('drawBack.start');
+    try {
+      drivers.audio.playEarcon?.('start');
+      markSpeechStart();
+    } catch {
+      // ignore
+    }
+    setStatusMessage(msg);
+    try {
+      drivers.speech.speak(msg, lang);
+      markSpeechStart();
+    } catch {
+      // ignore
+    }
+    lastSpokenRef.current = msg;
+  };
+
+  const finishDrawBack = (): void => {
+    const lang = LANG_BCP47[getLang()] ?? 'en-IN';
+    const v = gradeDrawing(sceneRef.current, strokesRef.current, { raw: isRawScene });
+    if (v.status === 'empty') {
+      const msg = drawBackSpeech(v);
+      setStatusMessage(msg);
+      try {
+        drivers.speech.speak(msg, lang);
+        markSpeechStart();
+      } catch {
+        // ignore
+      }
+      lastSpokenRef.current = msg;
+      return;
+    }
+
+    const msg = joinAnnouncements([drawBackSpeech(v), t('drawBack.restored')]);
+    if (v.status === 'graded' && v.errors.length === 0) {
+      try {
+        drivers.audio.playEarcon?.('success');
+        markSpeechStart();
+      } catch {
+        // ignore
+      }
+    }
+    try {
+      drivers.audio.setTone(null);
+    } catch {
+      // ignore
+    }
+    strokesRef.current = [];
+    totalDrawPtsRef.current = 0;
+    drawPointerIdRef.current = null;
+    drawActiveRef.current = false;
+    setDrawActive(false);
+    setStatusMessage(msg);
+    try {
+      drivers.speech.speak(msg, lang);
+      markSpeechStart();
+    } catch {
+      // ignore
+    }
+    lastSpokenRef.current = msg;
+  };
+
+  const cancelDrawBack = (): void => {
+    const lang = LANG_BCP47[getLang()] ?? 'en-IN';
+    try {
+      drivers.audio.setTone(null);
+    } catch {
+      // ignore
+    }
+    strokesRef.current = [];
+    totalDrawPtsRef.current = 0;
+    drawPointerIdRef.current = null;
+    drawActiveRef.current = false;
+    setDrawActive(false);
+    const msg = t('drawBack.cancelled');
+    try {
+      drivers.audio.playEarcon?.('back');
+      markSpeechStart();
+    } catch {
+      // ignore
+    }
+    setStatusMessage(msg);
+    try {
+      drivers.speech.speak(msg, lang);
+      markSpeechStart();
+    } catch {
+      // ignore
+    }
+    lastSpokenRef.current = msg;
+  };
+
+  const cancelDrawBackRef = useRef(cancelDrawBack);
+  cancelDrawBackRef.current = cancelDrawBack;
+  const doneTap = useTouchTap(finishDrawBack);
+  const cancelTap = useTouchTap(cancelDrawBack);
+
   /** T123: run an Explore command (Guide, stop, walk, help, ...) from a voice or typed phrase. True when handled locally. */
   const runLocalCommand = (transcript: string, lang: string): boolean => {
     const isGuide = isGuideActive();
     const isWalk = activeWalk !== null && walkRef.current.phase !== 'idle' && walkRef.current.phase !== 'done';
     // Check if recognized phrase is an Explore voice command
-    const cmd = parseExploreCommand(transcript, { isGuideActive: isGuide, isWalkActive: isWalk });
+    const cmd = parseExploreCommand(transcript, {
+      isGuideActive: isGuide,
+      isWalkActive: isWalk,
+      isDrawActive: drawActiveRef.current,
+    });
+    if (cmd.type === 'draw_back') {
+      if (drawActiveRef.current) {
+        const msg = t('drawBack.start');
+        setStatusMessage(msg);
+        try {
+          drivers.speech.speak(msg, lang);
+          markSpeechStart();
+        } catch {
+          // ignore
+        }
+        lastSpokenRef.current = msg;
+      } else {
+        startDrawBack();
+      }
+      return true;
+    }
+    if (cmd.type === 'draw_done') {
+      finishDrawBack();
+      return true;
+    }
+    if (cmd.type === 'draw_cancel') {
+      cancelDrawBack();
+      return true;
+    }
     if (cmd.type === 'walk_start') {
       if (walk !== null) {
         handleStartWalk(performance.now());
@@ -1668,6 +1841,26 @@ export function Explore({
     ctx.fillStyle = '#0b0e0c';
     ctx.fillRect(0, 0, w, h);
 
+    if (drawActiveRef.current) {
+      ctx.strokeStyle = '#39ff88';
+      ctx.lineWidth = 4;
+      ctx.shadowColor = '#39ff88';
+      ctx.shadowBlur = 12;
+      for (const stroke of strokesRef.current) {
+        if (stroke.length === 0) continue;
+        const first = toScreen(stroke[0]!, view);
+        ctx.beginPath();
+        ctx.moveTo(first.x, first.y);
+        for (let i = 1; i < stroke.length; i++) {
+          const sp = toScreen(stroke[i]!, view);
+          ctx.lineTo(sp.x, sp.y);
+        }
+        ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+      return;
+    }
+
     // Faint green dashed ring (CENTRE_RADIUS_PX) + 2px centre dot for sighted observers
     const cx = w / 2;
     const cy = h / 2;
@@ -1851,6 +2044,10 @@ export function Explore({
       ctx.drawImage(offscreen, 0, 0, w, h);
     }
 
+    if (drawActiveRef.current) {
+      return;
+    }
+
     // "Show me" highlight (Requirement 49, task 81)
     const hl = highlightRef.current;
     if (hl.kind !== 'none' && hl.id !== null) {
@@ -1947,6 +2144,14 @@ export function Explore({
     draw(view, pendingCursor.current);
   };
 
+  const prevDrawActiveRef = useRef(false);
+  useEffect(() => {
+    if (prevDrawActiveRef.current === drawActive) return;
+    prevDrawActiveRef.current = drawActive;
+    renderStaticScene(viewportRef.current, canvasBoxRef.current?.dpr ?? 1);
+    scheduleDraw(viewportRef.current, drawActive ? null : pendingCursor.current);
+  }, [drawActive]);
+
   useEffect(() => {
     pushExploreEntry();
 
@@ -1979,6 +2184,11 @@ export function Explore({
       sendProximityLift();
       if (guideController.current?.isGuiding()) {
         guideController.current.stop('back');
+        pushExploreEntry();
+        return;
+      }
+      if (drawActiveRef.current) {
+        cancelDrawBackRef.current();
         pushExploreEntry();
         return;
       }
@@ -2022,6 +2232,7 @@ export function Explore({
         clearLongPressTimer();
         activePointers.current.clear();
         primaryPointerId.current = null;
+        drawPointerIdRef.current = null;
         pageEdgeState.current = initialPageEdgeState();
         whereAmIDwellState.current = resetWhereAmIDwellOnLift();
         speechPacingState.current = resetBarRest(speechPacingState.current);
@@ -2498,6 +2709,26 @@ export function Explore({
 
   const handlePointerDown = (e: PointerEvent<HTMLCanvasElement>): void => {
     if (leaving.current) return;
+    if (drawActiveRef.current) {
+      if (drawPointerIdRef.current !== null) return;
+      drawPointerIdRef.current = e.pointerId;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+      drivers.audio.unlock();
+      const coords = getCanvasCoords(e);
+      const norm = toNorm(coords, viewportRef.current);
+      if (totalDrawPtsRef.current < DRAW_BACK.maxInkPoints) {
+        strokesRef.current.push([{ x: norm.x, y: norm.y }]);
+        totalDrawPtsRef.current += 1;
+      }
+      drivers.audio.setTone(pitchForY(norm.y));
+      renderStaticScene(viewportRef.current, canvasBoxRef.current?.dpr ?? 1);
+      scheduleDraw(viewportRef.current, null);
+      return;
+    }
     clearLiftSpeechQuietTimer();
     drivers.audio.unlock();
     directionsSettingRef.current = getStoredDirectionsSetting();
@@ -2695,6 +2926,20 @@ export function Explore({
 
   const handlePointerMove = (e: PointerEvent<HTMLCanvasElement>): void => {
     if (leaving.current) return;
+    if (drawActiveRef.current) {
+      if (e.pointerId !== drawPointerIdRef.current) return;
+      const coords = getCanvasCoords(e);
+      const norm = toNorm(coords, viewportRef.current);
+      const currentStroke = strokesRef.current[strokesRef.current.length - 1];
+      if (currentStroke && totalDrawPtsRef.current < DRAW_BACK.maxInkPoints) {
+        currentStroke.push({ x: norm.x, y: norm.y });
+        totalDrawPtsRef.current += 1;
+      }
+      drivers.audio.setTone(pitchForY(norm.y));
+      renderStaticScene(viewportRef.current, canvasBoxRef.current?.dpr ?? 1);
+      scheduleDraw(viewportRef.current, null);
+      return;
+    }
     const coords = getCanvasCoords(e);
     const now = performance.now();
     const view = viewportRef.current;
@@ -2826,6 +3071,12 @@ export function Explore({
   };
 
   const handlePointerLift = (e: PointerEvent<HTMLCanvasElement>): void => {
+    if (drawActiveRef.current) {
+      if (e.pointerId !== drawPointerIdRef.current) return;
+      drawPointerIdRef.current = null;
+      drivers.audio.setTone(null);
+      return;
+    }
     const now = performance.now();
     clearLongPressTimer();
     const isPrimaryLift = e.pointerId === primaryPointerId.current;
@@ -3268,97 +3519,130 @@ export function Explore({
 
       <footer className={`gt-explore__footer${showTextFallback ? ' gt-explore__footer--typing' : ''}`}>
         <div className="gt-explore__actions">
-          {offeredTarget && isGuideActive() && (
-            <AccessibleButton
-              data-testid="explore-guide-me"
-              className="gt-control gt-btn gt-btn--primary gt-explore__guide-me"
-              onClick={handleStartGuideFromOffer}
-              disabled={isBusy}
-              aria-label={t('ask.guideMe')}
-              style={{ minWidth: '48px', minHeight: '48px' }}
-            >
-              {t('ask.guideMe')}
-            </AccessibleButton>
+          {drawActive ? (
+            <>
+              <AccessibleButton
+                data-testid="explore-draw-done"
+                className="gt-control gt-explore__draw-done"
+                onPointerDown={doneTap.onPointerDown}
+                onPointerUp={doneTap.onPointerUp}
+                onPointerCancel={doneTap.onPointerCancel}
+                onClick={doneTap.onClick}
+                disabled={isBusy}
+                aria-label={t('drawBack.done')}
+                style={{ minWidth: '48px', minHeight: '48px' }}
+              >
+                {t('drawBack.done')}
+              </AccessibleButton>
+              <AccessibleButton
+                data-testid="explore-draw-cancel"
+                className="gt-control gt-explore__draw-cancel"
+                onPointerDown={cancelTap.onPointerDown}
+                onPointerUp={cancelTap.onPointerUp}
+                onPointerCancel={cancelTap.onPointerCancel}
+                onClick={cancelTap.onClick}
+                disabled={isBusy}
+                aria-label={t('drawBack.cancel')}
+                style={{ minWidth: '48px', minHeight: '48px' }}
+              >
+                {t('drawBack.cancel')}
+              </AccessibleButton>
+            </>
+          ) : (
+            <>
+              {offeredTarget && isGuideActive() && (
+                <AccessibleButton
+                  data-testid="explore-guide-me"
+                  className="gt-control gt-btn gt-btn--primary gt-explore__guide-me"
+                  onClick={handleStartGuideFromOffer}
+                  disabled={isBusy}
+                  aria-label={t('ask.guideMe')}
+                  style={{ minWidth: '48px', minHeight: '48px' }}
+                >
+                  {t('ask.guideMe')}
+                </AccessibleButton>
+              )}
+              {hunt !== null && !isWalkRunning && (
+                <AccessibleButton
+                  data-testid="explore-hunt"
+                  className="gt-control gt-explore__hunt"
+                  onPointerDown={huntTap.onPointerDown}
+                  onPointerUp={huntTap.onPointerUp}
+                  onPointerCancel={huntTap.onPointerCancel}
+                  onClick={huntTap.onClick}
+                  disabled={isBusy}
+                  aria-label={t('hunt.start')}
+                  style={{ minWidth: '48px', minHeight: '48px' }}
+                >
+                  {t('hunt.start')}
+                </AccessibleButton>
+              )}
+              {walk !== null && !(isWalkRunning && huntRunningRef.current) && (
+                <AccessibleButton
+                  data-testid="explore-walk"
+                  className="gt-control gt-explore__walk"
+                  onPointerDown={walkTap.onPointerDown}
+                  onPointerUp={walkTap.onPointerUp}
+                  onPointerCancel={walkTap.onPointerCancel}
+                  onClick={walkTap.onClick}
+                  disabled={isBusy}
+                  aria-label={isWalkRunning ? t('walk.next') : t('walk.start')}
+                  style={{ minWidth: '48px', minHeight: '48px' }}
+                >
+                  {isWalkRunning ? t('walk.next') : t('walk.start')}
+                </AccessibleButton>
+              )}
+              <AccessibleButton
+                data-testid="explore-where-am-i"
+                className="gt-control gt-explore__where-am-i"
+                onPointerDown={whereAmITap.onPointerDown}
+                onPointerUp={whereAmITap.onPointerUp}
+                onPointerCancel={whereAmITap.onPointerCancel}
+                onClick={whereAmITap.onClick}
+                disabled={isBusy}
+                aria-label={t('explore.whereAmI')}
+                style={{ minWidth: '48px', minHeight: '48px' }}
+              >
+                {t('explore.whereAmI')}
+              </AccessibleButton>
+              <AccessibleButton
+                ref={askButtonRef}
+                className={`gt-control gt-explore__ask${isListening ? ' gt-explore__ask--listening' : ''}`}
+                aria-pressed={isListening}
+                onClick={() => void handleVoiceAsk()}
+                disabled={isBusy}
+              >
+                {t('ask.button')}
+              </AccessibleButton>
+              <AccessibleButton
+                className="gt-control gt-explore__help"
+                onPointerDown={helpTap.onPointerDown}
+                onPointerUp={helpTap.onPointerUp}
+                onPointerCancel={helpTap.onPointerCancel}
+                onClick={helpTap.onClick}
+                aria-label={t('explore.help')}
+                style={{ minWidth: '48px', minHeight: '48px' }}
+              >
+                {t('explore.help')}
+              </AccessibleButton>
+              {onCorrect && (
+                <AccessibleButton
+                  className="gt-control gt-explore__correct"
+                  onClick={handleCorrectClick}
+                  disabled={isBusy}
+                >
+                  {t('explore.correct')}
+                </AccessibleButton>
+              )}
+              <AccessibleButton
+                ref={backButtonRef}
+                className="gt-control gt-explore__back"
+                onClick={handleExit}
+              >
+                {t('common.back')}
+              </AccessibleButton>
+            </>
           )}
-          {hunt !== null && !isWalkRunning && (
-            <AccessibleButton
-              data-testid="explore-hunt"
-              className="gt-control gt-explore__hunt"
-              onPointerDown={huntTap.onPointerDown}
-              onPointerUp={huntTap.onPointerUp}
-              onPointerCancel={huntTap.onPointerCancel}
-              onClick={huntTap.onClick}
-              disabled={isBusy}
-              aria-label={t('hunt.start')}
-              style={{ minWidth: '48px', minHeight: '48px' }}
-            >
-              {t('hunt.start')}
-            </AccessibleButton>
-          )}
-          {walk !== null && !(isWalkRunning && huntRunningRef.current) && (
-            <AccessibleButton
-              data-testid="explore-walk"
-              className="gt-control gt-explore__walk"
-              onPointerDown={walkTap.onPointerDown}
-              onPointerUp={walkTap.onPointerUp}
-              onPointerCancel={walkTap.onPointerCancel}
-              onClick={walkTap.onClick}
-              disabled={isBusy}
-              aria-label={isWalkRunning ? t('walk.next') : t('walk.start')}
-              style={{ minWidth: '48px', minHeight: '48px' }}
-            >
-              {isWalkRunning ? t('walk.next') : t('walk.start')}
-            </AccessibleButton>
-          )}
-          <AccessibleButton
-            data-testid="explore-where-am-i"
-            className="gt-control gt-explore__where-am-i"
-            onPointerDown={whereAmITap.onPointerDown}
-            onPointerUp={whereAmITap.onPointerUp}
-            onPointerCancel={whereAmITap.onPointerCancel}
-            onClick={whereAmITap.onClick}
-            disabled={isBusy}
-            aria-label={t('explore.whereAmI')}
-            style={{ minWidth: '48px', minHeight: '48px' }}
-          >
-            {t('explore.whereAmI')}
-          </AccessibleButton>
-          <AccessibleButton
-            ref={askButtonRef}
-            className={`gt-control gt-explore__ask${isListening ? ' gt-explore__ask--listening' : ''}`}
-            aria-pressed={isListening}
-            onClick={() => void handleVoiceAsk()}
-            disabled={isBusy}
-          >
-            {t('ask.button')}
-          </AccessibleButton>
-          <AccessibleButton
-            className="gt-control gt-explore__help"
-            onPointerDown={helpTap.onPointerDown}
-            onPointerUp={helpTap.onPointerUp}
-            onPointerCancel={helpTap.onPointerCancel}
-            onClick={helpTap.onClick}
-            aria-label={t('explore.help')}
-            style={{ minWidth: '48px', minHeight: '48px' }}
-          >
-            {t('explore.help')}
-          </AccessibleButton>
-          {onCorrect && (
-            <AccessibleButton
-              className="gt-control gt-explore__correct"
-              onClick={handleCorrectClick}
-              disabled={isBusy}
-            >
-              {t('explore.correct')}
-            </AccessibleButton>
-          )}
-          <AccessibleButton
-            ref={backButtonRef}
-            className="gt-control gt-explore__back"
-            onClick={handleExit}
-          >
-            {t('common.back')}
-          </AccessibleButton>
         </div>
         {showTextFallback && (
           <form
