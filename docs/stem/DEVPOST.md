@@ -14,6 +14,10 @@ Ghost Touch is a web app (PWA) for Android Chrome. A student photographs a diagr
 
 **New in this hackathon: graph landmarks.** For a graph curve the app now finds every local peak, trough and x-axis crossing (zero), not just the highest and lowest point. Commands: "next peak", "previous peak", "next trough", "next zero", and "how many peaks / troughs / zeros". Commands can be typed or spoken, in English, Hindi and Gujarati. Guide leads the finger to the landmark (Guide is on by default). Ask receives the counts and the left-to-right order, not numeric values. If a graph has no x-axis, zeros are reported as unknown.
 
+**Also new: Draw It Back.** The student redraws a triangle or graph from memory and hears what differs. It ignores position and size, reports only large errors and says when it is not sure. Checked on a computer only.
+
+**Tried and switched off: Ink Witness.** A server check that a graph matches the photo gave false warnings on photo-like test images, so it is off by default (`docs/stem/INK_WITNESS_EVAL.md`).
+
 ## Impact
 - Gives a blind or low-vision student a way to find and count the features of a graph by touch and sound, on an ordinary Android phone.
 - Before this work the app found only the highest and lowest point of a curve.
@@ -30,17 +34,17 @@ Ghost Touch is a web app (PWA) for Android Chrome. A student photographs a diagr
 In our test on 8 synthetic graph images (not real photographs; details in `docs/stem/EVALUATION.md`): the landmark counts were right on 7 of 8. Four of those 7 were luck. The backend computes the curve from an equation the model infers rather than tracing the curve in the picture, so counts are only as good as that inferred equation. This is a real limitation. We tried using an equation only when one is printed; on the live backend it got 4 of 8 right instead of 7 of 8, because the model's own tracing is too coarse, so we kept the original.
 
 ## Technologies
-React 19, Vite 8, TypeScript, Vitest, fast-check, Playwright, vite-plugin-pwa, FastAPI, Pydantic, Python, OpenCV (headless), Google Gemini (vision), Web Speech API, Web Audio API, Vibration API. Deployed on Vercel (frontend) and Render (backend). Live app: https://ghost-touch-iota.vercel.app. Full list: `ACKNOWLEDGMENTS.md`.
+React 19, Vite 8, TypeScript, Vitest, fast-check, Playwright, vite-plugin-pwa, FastAPI, Pydantic, Python, OpenCV (headless), Google Gemini (vision), Web Speech API, Web Audio API, Vibration API. Deployed on Vercel (frontend) and Render (backend). Live app: https://ghost-touch-iota.vercel.app (the earlier repository; deploy this one before submitting). Repository: https://github.com/Ratnesh-101/ghost-touch-next. Full list: `ACKNOWLEDGMENTS.md`.
 
 ## What is new and what is pre-existing
-- **New (30 Nov 2026 onward; commits after `b46a823`, 30 Nov 9:21 AM IST):** 48 commits; 57 files changed in `frontend/src` and `backend/app` (+6,056 / -246 lines). Includes graph landmarks and its commands; the spoken animated wake intro and creature visuals; corner heartbeat on by default; Guide my finger on by default and typed guide commands; Stay on line tuned; spoken side lengths; in-app camera; HEIC photos; usability and navigation fixes; a bar-chart "Centre" fix.
+- **New (30 Nov 2026 onward; commits after `b46a823`, 30 Nov 9:21 AM IST):** 66 commits; 64 files changed in `frontend/src` and `backend/app` (+7,214 / -342 lines). Includes graph landmarks and its commands; the spoken animated wake intro and creature visuals; corner heartbeat on by default; Guide my finger on by default and typed guide commands; Stay on line tuned; spoken side lengths; in-app camera; HEIC photos; usability and navigation fixes; a bar-chart "Centre" fix.
 - **Pre-existing (up to and including `b46a823`):** the core app: diagram capture and vision extraction, Raw Mode, touch haptics and tones, voice and typed Ask, and graph reading of the highest and lowest point. This work was also submitted to STEMergent and Kiroween 2026; the Kiroween submission (5 Dec) includes much of the new work. See `SUMMARY.md`.
 
 ## AI disclosure
 Most code in this project was written by AI tools: Kiro, Antigravity (`agy`, with Gemini models) and Claude Code (with Claude models). The owner, Ratnesh Singh, directed and reviewed the work. Graph landmarks was built by a Claude (Opus) agent, stress-tested by Antigravity and reviewed by Claude Code. Git author names do not show which tool wrote what. The git history was rewritten before this hackathon (co-author trailers removed, authorship corrected).
 
 ## Testing status
-- Verified on a computer: 3777 unit tests passed (1 todo) and 334 browser tests passed (2 skipped) on the latest local run; GitHub CI passed on the merge commit.
+- Verified on a computer: 3816 unit tests passed (1 todo) and 338 browser tests passed (2 skipped) on the latest local run; GitHub CI passed on the merge commit.
 - Checked on the owner's phone: the in-app camera takes a photo without the app restarting (5 Dec).
 - Not verified: real voice recognition, graph landmarks on a phone, or a real photographed graph.
 

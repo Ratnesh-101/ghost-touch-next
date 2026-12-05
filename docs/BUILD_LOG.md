@@ -5270,3 +5270,7 @@ Co-author trailers naming Claude were removed from 15 commit messages' range on 
 ## 2026-12-05: Equation-route change tested live, reverted
 **Tools:** Claude Code, with the owner's approval. Not Kiro's work.
 The owner redeployed Render by hand with `700f5fc` (equation only when printed). Live test with 10 new images: graph counts right on 4 of 8 (7 of 8 before); traced curves had only 11 to 22 points; the triangle with lengths and the bar chart read correctly apart from one bar value. Reverted on `main` (`c370e54`). **The live backend still runs `700f5fc` until the owner presses Manual Deploy again.** Details: `docs/stem/EVALUATION.md`.
+
+## 2026-12-05: New repository, Draw It Back, Ink Witness (off)
+**Tools:** Opus agents pitched, debated, judged, planned and diagnosed; Antigravity built; a Haiku agent evaluated; Claude Code orchestrated, reviewed and made small fixes. Not Kiro's work.
+Work now continues in `ghost-touch-next`, with the full history. Draw It Back was added. Ink Witness was built, found to raise false warnings (13 of 17) on photo-like images, and is shipped switched off. Nothing here has been tried on a phone.

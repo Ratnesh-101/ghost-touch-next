@@ -4,9 +4,9 @@
 
 # Ghost Touch
 
-[![CI](https://github.com/Ratnesh-101/ghost-touch/actions/workflows/ci.yml/badge.svg)](https://github.com/Ratnesh-101/ghost-touch/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/Ratnesh-101/ghost-touch/actions/workflows/codeql.yml/badge.svg)](https://github.com/Ratnesh-101/ghost-touch/actions/workflows/codeql.yml)
-[![Gitleaks](https://github.com/Ratnesh-101/ghost-touch/actions/workflows/gitleaks.yml/badge.svg)](https://github.com/Ratnesh-101/ghost-touch/actions/workflows/gitleaks.yml)
+[![CI](https://github.com/Ratnesh-101/ghost-touch-next/actions/workflows/ci.yml/badge.svg)](https://github.com/Ratnesh-101/ghost-touch-next/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/Ratnesh-101/ghost-touch-next/actions/workflows/codeql.yml/badge.svg)](https://github.com/Ratnesh-101/ghost-touch-next/actions/workflows/codeql.yml)
+[![Gitleaks](https://github.com/Ratnesh-101/ghost-touch-next/actions/workflows/gitleaks.yml/badge.svg)](https://github.com/Ratnesh-101/ghost-touch-next/actions/workflows/gitleaks.yml)
 
 Ghost Touch is a Frankenstein creature stitched from spare phone components: an inexpensive notification buzzer for tactile nerves, a vision LLM for eyes, and a Web Audio theremin synthesizer for voice. It turns photos, screenshots, or PDF pages of STEM diagrams into tactile graphics that blind and low-vision students explore by touch on an ordinary Android phone. Low-vision students use the same touch and sound; the screen has no large-print or contrast options yet. As students trace shapes on the screen, the phone vibrates along lines, pulses at corners, plays rising tones along curves, and answers spoken questions about the picture.
 
@@ -14,7 +14,9 @@ Ghost Touch is a Frankenstein creature stitched from spare phone components: an 
 
 Hackathon: "STEM for Tomorrow" on Devpost. Track: Biology & Healthcare (accessibility). Submission window: 30 Nov 2026 10:30 AM IST to 19 Dec 2026 1:30 PM IST (18 Dec 11:59 PM PST).
 
-New since commit `b46a823` (30 Nov 2026, 9:21 AM IST): 48 commits; 57 files changed in `frontend/src` and `backend/app` (+6,056 / -246 lines). Main additions:
+New since commit `b46a823` (30 Nov 2026, 9:21 AM IST): 66 commits; 64 files changed in `frontend/src` and `backend/app` (+7,214 / -342 lines). Main additions:
+- **Draw It Back:** after exploring a triangle or graph, type or say "draw it back", redraw it from memory with one finger, and hear what differs (corner count, a misplaced corner, peak count). Checked on a computer only; not tried on a phone or by a blind user.
+- **Ink Witness (off by default):** a server check that a graph drawing matches the photo. It raised false warnings on photo-like test images, so it ships switched off. See [docs/stem/INK_WITNESS_EVAL.md](docs/stem/INK_WITNESS_EVAL.md).
 - **Spoken wake intro and creature visuals:** the intro speaks every line and plays on each app launch; the Ghost Host's eyes wake one at a time; floating ghost and Halloween layer. Turn off with `VITE_FEATURE_INTRO=0` or `VITE_FEATURE_SPOOKY=0`.
 - **Corner heartbeat on by default.**
 - **Guide my finger on by default** (off only with `VITE_FEATURE_GUIDE=0`); typed guide commands work.
@@ -27,7 +29,7 @@ New since commit `b46a823` (30 Nov 2026, 9:21 AM IST): 48 commits; 57 files chan
 - **Commands:** "next peak", "previous peak", "next trough", "next zero", and "how many peaks / troughs / zeros", typed or by voice (English, Hindi and Gujarati; Hindi and Gujarati are machine translated).
 - **Guide** leads the finger to the chosen landmark (Guide must be on in Settings).
 - **Ask** receives landmark counts and left-to-right order (no numeric values). If a graph has no x-axis, zeros are reported as unknown.
-- **Verified only on a computer:** 3777 unit tests passed (1 todo) and 334 browser tests passed (2 skipped) on the latest local run; GitHub CI passed on the merge commit. **Not verified (apart from the in-app camera):** on a phone, real voice recognition, live Ask answers, or a real photographed graph.
+- **Verified only on a computer:** 3816 unit tests passed (1 todo) and 338 browser tests passed (2 skipped) on the latest local run; GitHub CI passed on the merge commit. **Not verified (apart from the in-app camera):** on a phone, real voice recognition, live Ask answers, or a real photographed graph.
 
 AI disclosure: most code in the project was written by AI tools (Kiro, Antigravity "agy" with Gemini models, and Claude Code with Claude models), directed and reviewed by the owner, Ratnesh Singh. The graph landmarks work was written by Claude (Opus) agents through Claude Code. Git author names do not show which tool wrote what. Full credits and licences: [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md).
 
@@ -38,6 +40,8 @@ Everything up to and including commit `b46a823` (30 Nov 2026, 9:21 AM IST) was b
 Third-party libraries, fonts, services and AI tools are listed in [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md).
 
 ## Try it
+
+> This repository is the continuation of [ghost-touch](https://github.com/Ratnesh-101/ghost-touch). The live address below runs that earlier repository, so it does **not** include Draw It Back until this one is deployed.
 
 ### Try it in 60 seconds
 1. Open the live URL ([https://ghost-touch-iota.vercel.app](https://ghost-touch-iota.vercel.app)) and tap **"Wake the creature"** (Chrome on Android recommended).
@@ -198,7 +202,7 @@ uvicorn app.main:app --app-dir backend --reload --port 8000
 
 ## Tests
 
-Latest local run: frontend unit tests 3,777 passed (plus 1 todo); Playwright 334 passed, 2 skipped, across two Galaxy phone viewports; GitHub CI passed on the merge commit; backend tests last recorded at 931 passed on 2026-12-03 (not re-run for this update); with emulated checks of the rows of docs/PHONE_TEST.md (see its results table); requirements 56 in `.kiro/specs/` (Requirement 57, the wake intro, is a Claude Code brief and not part of the Kiro spec); properties numbered to P208; tasks numbered to 97; commits 1,122, of which 134 carry the kiro: prefix.
+Latest local run: frontend unit tests 3,816 passed (plus 1 todo); Playwright 334 passed, 2 skipped, across two Galaxy phone viewports; GitHub CI passed on the merge commit; backend tests last recorded at 931 passed on 2026-12-03 (not re-run for this update); with emulated checks of the rows of docs/PHONE_TEST.md (see its results table); requirements 56 in `.kiro/specs/` (Requirement 57, the wake intro, is a Claude Code brief and not part of the Kiro spec); properties numbered to P208; tasks numbered to 97; commits 1,122, of which 134 carry the kiro: prefix.
 
 ```bash
 # Frontend: Vitest and fast-check property tests
@@ -245,7 +249,7 @@ Looking to make your first contribution? We actively welcome help with:
 - **Additional Indian Languages:** Add translations for other regional languages (e.g., Tamil, Telugu, Marathi, Bengali) in `frontend/src/i18n/`.
 - **Curate Offline STEM Diagrams:** Author vetted curriculum diagrams (geometry, kinematics, statistics) as JSON scenes in `frontend/public/samples/`.
 - **Hardware & TalkBack Testing:** Test tactile sensations, TalkBack pass-through gestures, and screen-reader announcements on physical Android devices and document results in `docs/PHONE_TEST.md`.
-- **Teacher Feedback:** Share your classroom experiences, lesson plans, or student feedback by opening an issue on our [GitHub Issue Tracker](https://github.com/Ratnesh-101/ghost-touch/issues).
+- **Teacher Feedback:** Share your classroom experiences, lesson plans, or student feedback by opening an issue on our [GitHub Issue Tracker](https://github.com/Ratnesh-101/ghost-touch-next/issues).
 
 ## Third-party code
 

@@ -22,7 +22,7 @@ The Frankenstein idea: the buzzer is the creature's nerves, the vision AI its ey
 |---|---|
 | Live app (use Chrome on Android) | https://ghost-touch-iota.vercel.app |
 | Backend health | https://ghost-touch-api.onrender.com/api/v1/health |
-| Source | https://github.com/Ratnesh-101/ghost-touch |
+| Source | https://github.com/Ratnesh-101/ghost-touch-next |
 
 ## What is in the repo
 | Folder | Contents |
