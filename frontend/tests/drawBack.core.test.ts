@@ -311,4 +311,51 @@ describe('drawBack core', () => {
       }).map((l) => l.key),
     ).toEqual(['drawBack.peakCount']);
   });
+  it('11. NIGHT-bughunt: a loop started mid-side is not an extra corner (triangle and square)', () => {
+    const exact = (sc: DiagramScene) => ({ status: 'graded', kind: 'polygon', expected: sc.points!.length, got: sc.points!.length, errors: [] });
+    for (const sc of [triangle, square]) {
+      const c = sc.points!;
+      const m = { x: (c[0]!.x + c[1]!.x) / 2, y: (c[0]!.y + c[1]!.y) / 2 };
+      const pts: Pt[] = [...densify(m, c[1]!)];
+      for (let i = 1; i < c.length; i++) pts.push(...densify(c[i]!, c[(i + 1) % c.length]!).slice(1));
+      pts.push(...densify(c[0]!, m).slice(1));
+      expect(gradeDrawing(sc, [pts])).toEqual(exact(sc));
+      // the same side drawn as two strokes that meet mid-side
+      const split = segStrokes(sc);
+      const ab = split.shift()!;
+      const half = Math.floor(ab.length / 2);
+      expect(gradeDrawing(sc, [ab.slice(0, half + 1), ...split, ab.slice(half).reverse()])).toEqual(exact(sc));
+    }
+  });
+
+  it('12. NIGHT-bughunt: running past the start to close the loop is not an extra corner', () => {
+    for (const sc of [triangle, square]) {
+      const c = sc.points!;
+      const m = { x: (c[0]!.x + c[1]!.x) / 2, y: (c[0]!.y + c[1]!.y) / 2 };
+      const pts = [...loopStroke(c), ...densify(c[0]!, m).slice(1)];
+      expect(gradeDrawing(sc, [pts])).toEqual({ status: 'graded', kind: 'polygon', expected: c.length, got: c.length, errors: [] });
+    }
+  });
+  it('13. NIGHT-bughunt: a stroke ending on a side (altitude foot) is still a corner', () => {
+    const alt: DiagramScene = {
+      ...triangle,
+      points: [
+        { id: 'A', x: 0.2, y: 0.8, label: 'A' },
+        { id: 'B', x: 0.5, y: 0.2, label: 'B' },
+        { id: 'C', x: 0.8, y: 0.8, label: 'C' },
+        { id: 'D', x: 0.5, y: 0.8, label: 'D' },
+      ],
+      segments: [
+        { id: 'AB', a: 'A', b: 'B' },
+        { id: 'BC', a: 'B', b: 'C' },
+        { id: 'AD', a: 'A', b: 'D' },
+        { id: 'DC', a: 'D', b: 'C' },
+        { id: 'BD', a: 'B', b: 'D' },
+      ],
+    };
+    const [a, b, c, d] = alt.points!;
+    expect(gradeDrawing(alt, [loopStroke([a!, b!, c!]), densify(d!, b!)])).toEqual({
+      status: 'graded', kind: 'polygon', expected: 4, got: 4, errors: [],
+    });
+  });
 });

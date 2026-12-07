@@ -33,6 +33,14 @@ export const DRAW_BACK = {
   misplacedMin: 0.35,     // in units where the target's RMS radius is 1
   misplacedRatio: 1.1,
   unsureRms: 0.3,
+  tapFrac: 0.05,         // a stroke smaller than this fraction of the largest stroke is a tap (TalkBack double-tap)
+  trimMax: 0.45,          // a stroke end past a crossing by <= this fraction of its end segment is trimmed back to it
+  trimAbs: 0.25,          // ... and by at most this, in bbox-diagonal units
+  trimMinDeg: 25,         // only crossings at least this steep are corners
+  trimSlack: 0.08,        // the crossed segment may stop this short of the crossing (bbox-diagonal units)
+  bevelRadius: 0.18,     // two corners up to this far from where their outer sides meet are one, if ink reaches it:
+  bevelInk: 0.7,         // ... ink within this fraction of the meeting point's distance from the cut (and coverTol)
+  coverTol: 0.1,          // every target side must have ink within this of the matched corners' line (bbox-diagonal units)
   graphMinWidth: 0.25,    // drawing x-span / max(x-span, y-span)
   fitBox: 0.9,            // graphs are fitted uniformly into [0.05, 0.95]
 } as const;
@@ -46,7 +54,7 @@ export function inkRefused(scene: DiagramScene): boolean {
 }
 
 /** Target corners: points used by segments, minus straight-through points. */
-export function polygonTarget(scene: DiagramScene): { pts: Pt[]; labels: (string | null)[] } | null {
+export function polygonTarget(scene: DiagramScene): { pts: Pt[]; labels: (string | null)[]; edges: [number, number][] } | null {
   if (scene.kind !== 'geometry') return null;
   const points = (scene.points ?? []).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
   const segs = scene.segments ?? [];
@@ -66,7 +74,21 @@ export function polygonTarget(scene: DiagramScene): { pts: Pt[]; labels: (string
     return ang < DRAW_BACK.collinearDeg;
   });
   if (corners.length < 3 || corners.length > DRAW_BACK.maxCorners) return null;
-  return { pts: corners.map((p) => ({ x: p.x, y: p.y })), labels: corners.map((p) => speakableName(p.label ?? undefined, p.id)) };
+  // Sides between corners, walking through straight-through points.
+  const ci = new Map(corners.map((p, i) => [p.id, i]));
+  const edges: [number, number][] = [];
+  corners.forEach((p, i) => {
+    const seen = new Set([p.id]), stack = [...(nbrs.get(p.id) ?? [])];
+    while (stack.length) {
+      const id = stack.pop()!;
+      if (seen.has(id) || !byId.has(id)) continue;
+      seen.add(id);
+      const j = ci.get(id);
+      if (j === undefined) stack.push(...(nbrs.get(id) ?? []));
+      else if (j > i) edges.push([i, j]);
+    }
+  });
+  return { pts: corners.map((p) => ({ x: p.x, y: p.y })), labels: corners.map((p) => speakableName(p.label ?? undefined, p.id)), edges };
 }
 
 function angleDeg(u: Pt, v: Pt): number {
@@ -86,54 +108,201 @@ function distToSeg(p: Pt, a: Pt, b: Pt): number {
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
 
+function distToLine(p: Pt, a: Pt, b: Pt): number {
+  const L = Math.hypot(b.x - a.x, b.y - a.y);
+  return L > 0 ? Math.abs(cross({ x: b.x - a.x, y: b.y - a.y }, { x: p.x - a.x, y: p.y - a.y })) / L : Math.hypot(p.x - a.x, p.y - a.y);
+}
+
 const RDP_TIE = 1e-9; // in bbox-diagonal units
 
 /** Ramer-Douglas-Peucker, iterative. Keeps both ends (a closed stroke keeps its start twice). */
 export function rdp(pts: readonly Pt[], eps: number): Pt[] {
   if (pts.length < 3) return [...pts];
-  const keep = new Array<boolean>(pts.length).fill(false);
-  keep[0] = keep[pts.length - 1] = true;
-  const stack: [number, number][] = [[0, pts.length - 1]];
+  const n = pts.length, xs = new Float64Array(n), ys = new Float64Array(n), ds = new Float64Array(n);
+  for (let k = 0; k < n; k++) { xs[k] = pts[k]!.x; ys[k] = pts[k]!.y; }
+  const keep = new Uint8Array(n);
+  keep[0] = keep[n - 1] = 1;
+  const stack: number[] = [0, n - 1];
   while (stack.length) {
-    const [i, j] = stack.pop()!;
-    const ds: number[] = [];
+    const j = stack.pop()!, i = stack.pop()!;
+    // Same arithmetic as distToSeg, inlined over typed arrays (a 5000-point zigzag is n^2/2 distance checks).
+    const ax = xs[i]!, ay = ys[i]!, dx = xs[j]! - ax, dy = ys[j]! - ay, L = dx * dx + dy * dy;
     let best = -1;
-    for (let k = i + 1; k < j; k++) { const d = distToSeg(pts[k]!, pts[i]!, pts[j]!); ds[k] = d; if (d > best) best = d; }
+    for (let k = i + 1; k < j; k++) {
+      const px = xs[k]! - ax, py = ys[k]! - ay;
+      const t = L === 0 ? 0 : Math.max(0, Math.min(1, (px * dx + py * dy) / L));
+      const ex = px - t * dx, ey = py - t * dy, d = Math.sqrt(ex * ex + ey * ey);
+      ds[k] = d; if (d > best) best = d;
+    }
     if (!(best > eps)) continue;
     // Near-equal distances are ties: take the first, so float noise from translate/scale cannot pick another vertex.
     let idx = i + 1;
     while (ds[idx]! < best - RDP_TIE) idx++;
-    keep[idx] = true; stack.push([i, idx], [idx, j]);
+    keep[idx] = 1; stack.push(i, idx, idx, j);
   }
-  return pts.filter((_, k) => keep[k]);
+  return pts.filter((_, k) => keep[k] === 1);
 }
 
+/** Finite points only; taps and tiny strokes (relative to the largest stroke) are dropped; first maxInkPoints kept. */
 function cleanStrokes(strokes: readonly Stroke[]): Pt[][] {
+  const fin = (Array.isArray(strokes) ? strokes : []).map((s) => (Array.isArray(s) ? s.filter(finite).map((p) => ({ x: p.x, y: p.y })) : []));
+  const size = fin.map((s) => (s.length ? bbox(s).diag : 0));
+  const ref = Math.max(0, ...size.filter(Number.isFinite));
   const out: Pt[][] = []; let budget = DRAW_BACK.maxInkPoints;
-  for (const s of Array.isArray(strokes) ? strokes : []) {
-    if (!Array.isArray(s) || budget <= 0) continue;
-    const c = s.filter(finite).slice(0, budget).map((p) => ({ x: p.x, y: p.y }));
+  fin.forEach((s, i) => {
+    if (budget <= 0 || !(size[i]! > DRAW_BACK.tapFrac * ref)) return;
+    const c = s.slice(0, budget);
     budget -= c.length;
-    if (c.length > 0) out.push(c);
-  }
+    out.push(c);
+  });
   return out;
+}
+
+const cross = (u: Pt, v: Pt): number => u.x * v.y - u.y * v.x;
+
+/** Stroke ends that run past a steep crossing (overshot corner) are trimmed back to the crossing. */
+function trimOvershoots(paths: Pt[][]): Pt[][] {
+  const segs: { si: number; k: number; a: Pt; b: Pt }[] = [];
+  paths.forEach((p, si) => { for (let k = 1; k < p.length; k++) segs.push({ si, k: k - 1, a: p[k - 1]!, b: p[k]! }); });
+  // Uniform grid over each segment's box (the segment run on by trimSlack at both ends, as the crossing test
+  // allows), so a tip only tests segments near it (2500 short strokes were 12.5M pair tests). The nearest
+  // crossing (smallest t) wins, so test order cannot change the result.
+  const G = Math.max(1, Math.min(64, Math.ceil(Math.sqrt(segs.length)))), sl = DRAW_BACK.trimSlack;
+  const box = segs.map((s) => {
+    const dx = s.b.x - s.a.x, dy = s.b.y - s.a.y, E = Math.hypot(dx, dy) || 1, ox = (sl * Math.abs(dx)) / E + 1e-9, oy = (sl * Math.abs(dy)) / E + 1e-9;
+    return [Math.min(s.a.x, s.b.x) - ox, Math.min(s.a.y, s.b.y) - oy, Math.max(s.a.x, s.b.x) + ox, Math.max(s.a.y, s.b.y) + oy] as const;
+  });
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const b of box) { x0 = Math.min(x0, b[0]); y0 = Math.min(y0, b[1]); x1 = Math.max(x1, b[2]); y1 = Math.max(y1, b[3]); }
+  const cw = (x1 - x0) / G || 1, ch = (y1 - y0) / G || 1;
+  const cx = (x: number): number => Math.max(0, Math.min(G - 1, Math.floor((x - x0) / cw)));
+  const cy = (y: number): number => Math.max(0, Math.min(G - 1, Math.floor((y - y0) / ch)));
+  const grid: number[][] = Array.from({ length: G * G }, () => []);
+  box.forEach((b, n) => {
+    for (let gx = cx(b[0]); gx <= cx(b[2]); gx++) for (let gy = cy(b[1]); gy <= cy(b[3]); gy++) grid[gx * G + gy]!.push(n);
+  });
+  const seen = new Uint32Array(segs.length); let stamp = 0;
+  const sinMin = Math.sin((DRAW_BACK.trimMinDeg * Math.PI) / 180);
+  const tipFor = (si: number, k: number, adj: number, tip: Pt, next: Pt): Pt => {
+    const d = { x: next.x - tip.x, y: next.y - tip.y }, L = Math.hypot(d.x, d.y);
+    if (!(L > 0)) return tip;
+    const tMax = Math.min(DRAW_BACK.trimMax, DRAW_BACK.trimAbs / L);
+    // Any crossing lies on the ray tip + t*d, t in [0, tMax], inside some segment's grown box.
+    const rx = tip.x + tMax * d.x, ry = tip.y + tMax * d.y;
+    let best = Infinity; stamp++;
+    for (let gx = cx(Math.min(tip.x, rx)); gx <= cx(Math.max(tip.x, rx)); gx++)
+      for (let gy = cy(Math.min(tip.y, ry)); gy <= cy(Math.max(tip.y, ry)); gy++)
+        for (const n of grid[gx * G + gy]!) {
+          if (seen[n] === stamp) continue;
+          seen[n] = stamp;
+          const s = segs[n]!;
+          if (s.si === si && (s.k === k || s.k === adj)) continue;
+          const ex = s.b.x - s.a.x, ey = s.b.y - s.a.y, E = Math.hypot(ex, ey), den = d.x * ey - d.y * ex;
+          if (!(E > 0) || Math.abs(den) < sinMin * L * E) continue;
+          const wx = s.a.x - tip.x, wy = s.a.y - tip.y;
+          const t = (wx * ey - wy * ex) / den, u = (wx * d.y - wy * d.x) / den, slack = sl / E;
+          if (t >= 0 && t <= tMax && u >= -slack && u <= 1 + slack && t < best) best = t;
+        }
+    return best === Infinity ? tip : { x: tip.x + best * d.x, y: tip.y + best * d.y };
+  };
+  return paths.map((p, si) => {
+    if (p.length < 2) return p;
+    const n = p.length, q = [...p];
+    q[0] = tipFor(si, 0, 1, p[0]!, p[1]!);
+    q[n - 1] = tipFor(si, n - 2, n - 3, p[n - 1]!, p[n - 2]!);
+    return q;
+  });
 }
 
 /** Corners of a drawing, in bbox-diagonal units (translation and scale invariant). */
 export function drawnCorners(strokes: readonly Stroke[]): Pt[] {
+  return drawing(strokes).corners;
+}
+
+const snap9 = (v: number): number => Math.round(v * 1e9) / 1e9;
+
+/** Corners and ink of a drawing, both in bbox-diagonal units. */
+function drawing(strokes: readonly Stroke[]): { corners: Pt[]; ink: Pt[][] } {
   const ss = cleanStrokes(strokes);
   const all = ss.flat();
   const b = bbox(all);
-  if (all.length < DRAW_BACK.minInkPoints || !(b.diag > 0)) return [];
+  if (all.length < DRAW_BACK.minInkPoints || !(b.diag > 0)) return { corners: [], ink: [] };
+  const ink = ss.map((s) => s.map((p) => ({ x: snap9((p.x - b.minX) / b.diag), y: snap9((p.y - b.minY) / b.diag) })));
   const clusters: { sx: number; sy: number; n: number }[] = [];
-  for (const s of ss) {
-    const ns = s.map((p) => ({ x: (p.x - b.minX) / b.diag, y: (p.y - b.minY) / b.diag }));
-    for (const v of rdp(ns, DRAW_BACK.rdpEps)) {
-      const c = clusters.find((c) => Math.hypot(c.sx / c.n - v.x, c.sy / c.n - v.y) <= DRAW_BACK.clusterRadius);
-      if (c) { c.sx += v.x; c.sy += v.y; c.n++; } else clusters.push({ sx: v.x, sy: v.y, n: 1 });
+  const paths: number[][] = []; // cluster index of each simplified vertex, per stroke
+  for (const simple of trimOvershoots(ink.map((ns) => rdp(ns, DRAW_BACK.rdpEps)))) {
+    const path: number[] = [];
+    for (const v of simple) {
+      let ci = clusters.findIndex((c) => Math.hypot(c.sx / c.n - v.x, c.sy / c.n - v.y) <= DRAW_BACK.clusterRadius);
+      if (ci >= 0) { const c = clusters[ci]!; c.sx += v.x; c.sy += v.y; c.n++; } else { ci = clusters.length; clusters.push({ sx: v.x, sy: v.y, n: 1 }); }
+      path.push(ci);
     }
+    paths.push(path);
   }
-  return clusters.map((c) => ({ x: c.sx / c.n, y: c.sy / c.n }));
+  const pts = clusters.map((c) => ({ x: c.sx / c.n, y: c.sy / c.n }));
+  const nbrs = pts.map(() => new Set<number>());
+  for (const path of paths) for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1]!, c = path[i]!;
+    if (a !== c) { nbrs[a]!.add(c); nbrs[c]!.add(a); }
+  }
+  // Stroke ends are not corners when they only join a straight side (loop started mid-side, side drawn in two
+  // strokes) or stop on a side already drawn (running past the start to close the loop).
+  const isCorner = pts.map((p, i) => {
+    const n = [...nbrs[i]!];
+    // A wobble on a side is not a corner: it must turn sharply and stand off the line between its neighbours.
+    if (n.length === 2) return angleDeg({ x: pts[n[0]!]!.x - p.x, y: pts[n[0]!]!.y - p.y }, { x: pts[n[1]!]!.x - p.x, y: pts[n[1]!]!.y - p.y }) < DRAW_BACK.collinearDeg
+      && distToSeg(p, pts[n[0]!]!, pts[n[1]!]!) > DRAW_BACK.rdpEps;
+    if (n.length === 1) return ![...nbrs[n[0]!]!].some((m) => m !== i && distToSeg(p, pts[n[0]!]!, pts[m]!) <= DRAW_BACK.clusterRadius);
+    return true;
+  });
+  // One corner drawn as two (a shaky hand cuts it off): two corners joined by a side, both within clusterRadius
+  // of where their outer sides meet (or within bevelRadius when the ink reaches that point), are one corner there.
+  const pos = [...pts], gone = pts.map(() => false);
+  pts.forEach((p, i) => {
+    if (!isCorner[i] || gone[i] || nbrs[i]!.size !== 2) return;
+    for (const j of nbrs[i]!) {
+      if (j < i || !isCorner[j] || gone[j] || nbrs[j]!.size !== 2) continue;
+      const a = [...nbrs[i]!].find((m) => m !== j), b = [...nbrs[j]!].find((m) => m !== i);
+      if (a === undefined || b === undefined) continue;
+      const q = pts[j]!, u = { x: p.x - pts[a]!.x, y: p.y - pts[a]!.y }, v = { x: q.x - pts[b]!.x, y: q.y - pts[b]!.y };
+      const den = cross(u, v);
+      if (Math.abs(den) < 1e-12) continue;
+      const t = cross({ x: pts[b]!.x - pts[a]!.x, y: pts[b]!.y - pts[a]!.y }, v) / den;
+      const x = { x: pts[a]!.x + t * u.x, y: pts[a]!.y + t * u.y };
+      const far = Math.max(Math.hypot(x.x - p.x, x.y - p.y), Math.hypot(x.x - q.x, x.y - q.y));
+      // A heavy wobble can cut the corner wider than clusterRadius; it is still one corner if the ink itself runs
+      // well past the cut toward the meeting point. A drawn bevel's ink lies on the cut (distance ~ h from the
+      // meeting point, h >= ~0.1 for sides >= 1/4 of the diagonal), so it is never closer than bevelInk * h.
+      const h = distToLine(x, p, q);
+      if (far <= DRAW_BACK.clusterRadius || (far <= DRAW_BACK.bevelRadius && inkNear(x, ink, Math.min(DRAW_BACK.coverTol, DRAW_BACK.bevelInk * h)))) {
+        pos[i] = x; gone[j] = true; break;
+      }
+    }
+  });
+  return { corners: pos.filter((_, i) => isCorner[i] && !gone[i]), ink };
+}
+
+function inkNear(p: Pt, ink: Pt[][], tol: number): boolean {
+  for (const s of ink) {
+    if (s.length === 1 && Math.hypot(p.x - s[0]!.x, p.y - s[0]!.y) <= tol) return true;
+    for (let i = 1; i < s.length; i++) if (distToSeg(p, s[i - 1]!, s[i]!) <= tol) return true;
+  }
+  return false;
+}
+
+/** True when ink runs along the whole line a-b (sampled at 10% steps). */
+function covered(a: Pt, b: Pt, ink: Pt[][]): boolean {
+  for (let k = 1; k < 10; k++) {
+    const p = { x: a.x + (k / 10) * (b.x - a.x), y: a.y + (k / 10) * (b.y - a.y) };
+    let near = false;
+    for (const s of ink) {
+      if (s.length === 1 && Math.hypot(p.x - s[0]!.x, p.y - s[0]!.y) <= DRAW_BACK.coverTol) near = true;
+      for (let i = 1; i < s.length && !near; i++) if (distToSeg(p, s[i - 1]!, s[i]!) <= DRAW_BACK.coverTol) near = true;
+      if (near) break;
+    }
+    if (!near) return false;
+  }
+  return true;
 }
 
 /** Centre on the centroid, divide by the RMS radius. */
@@ -174,8 +343,8 @@ function directionOf(v: Pt): Direction {
   return Math.abs(v.x) >= Math.abs(v.y) ? (v.x > 0 ? 'right' : 'left') : v.y > 0 ? 'down' : 'up';
 }
 
-function gradePolygon(target: { pts: Pt[]; labels: (string | null)[] }, strokes: readonly Stroke[]): DrawBackVerdict {
-  const drawn = drawnCorners(strokes);
+function gradePolygon(target: { pts: Pt[]; labels: (string | null)[]; edges: [number, number][] }, strokes: readonly Stroke[]): DrawBackVerdict {
+  const { corners: drawn, ink } = drawing(strokes);
   if (drawn.length === 0) return { status: 'empty' };
   const expected = target.pts.length, got = drawn.length;
   if (got < 3 || got > 2 * expected + 2) return { status: 'unsure' };
@@ -189,6 +358,8 @@ function gradePolygon(target: { pts: Pt[]; labels: (string | null)[] }, strokes:
     const m = greedyMatch(t, d0.map((p) => rot(p, th)));
     if (m.cost < best.cost - 1e-12) best = { th, ...m };
   }
+  // Every side of the target must be drawn between the matched corners (catches a missing side, a Z, a bow-tie).
+  if (!target.edges.every(([i, j]) => covered(drawn[best.match[i]!]!, drawn[best.match[j]!]!, ink))) return { status: 'unsure' };
   const d = best.match.map((j) => d0[j]!); // d[i] pairs with t[i]
   const map = procrustes(t, d);
   const res = t.map((p, i) => { const q = map(d[i]!); return Math.hypot(p.x - q.x, p.y - q.y); });
@@ -208,11 +379,14 @@ function gradePolygon(target: { pts: Pt[]; labels: (string | null)[] }, strokes:
   return { status: 'graded', kind: 'polygon', expected, got, errors: [] };
 }
 
+const FIT_GRID = 1e9; // fitted coords are snapped to 1e-9, so float noise from translate/scale cannot cross a threshold
+
 /** Fit point lists uniformly into [0.05, 0.95] (same transform for all lists). */
 function fitUnit(lists: Pt[][]): Pt[][] {
   const b = bbox(lists.flat());
   const k = DRAW_BACK.fitBox / Math.max(b.w, b.h);
-  return lists.map((l) => l.map((p) => ({ x: 0.05 + (p.x - b.minX) * k, y: 0.05 + (p.y - b.minY) * k })));
+  const snap = (v: number): number => Math.round(v * FIT_GRID) / FIT_GRID;
+  return lists.map((l) => l.map((p) => ({ x: snap(0.05 + (p.x - b.minX) * k), y: snap(0.05 + (p.y - b.minY) * k) })));
 }
 function peaksOf(lists: Pt[][]): number | null {
   const scene = { kind: 'function_graph', polylines: lists.filter((l) => l.length >= 2).map((l, i) => ({ id: `d${i}`, points: l.map((p) => [p.x, p.y] as [number, number]) })) } as DiagramScene;

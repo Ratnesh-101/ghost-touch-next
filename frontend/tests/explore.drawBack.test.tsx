@@ -188,4 +188,50 @@ describe('Explore Draw It Back UI (DB-B)', () => {
       expect(findButtonByLabel(rig, t('drawBack.done'))).toBeDefined();
     });
   });
+  it('8. NIGHT-bughunt: hides the corner list from TalkBack while drawing and brings it back after', async () => {
+    await withExplore({ scene: triangle }, async (rig) => {
+      const tree = () => rig.container.querySelector('[data-testid="explore-a11y-tree"]');
+      const canvas = rig.container.querySelector('canvas')!;
+      const sceneLabel = canvas.getAttribute('aria-label');
+      expect(tree()?.querySelectorAll('button').length).toBeGreaterThan(0);
+
+      await sendCommand(rig, 'draw it back');
+      expect(tree()).toBeNull();
+      expect(canvas.getAttribute('aria-label')).not.toBe(sceneLabel);
+
+      act(() => findButtonByLabel(rig, t('drawBack.cancel'))!.click());
+      expect(tree()?.querySelectorAll('button').length).toBeGreaterThan(0);
+      expect(canvas.getAttribute('aria-label')).toBe(sceneLabel);
+    });
+  });
+
+  it('9. NIGHT-bughunt: focus moves to Done on entry and to the canvas on exit', async () => {
+    await withExplore({ scene: triangle }, async (rig) => {
+      await sendCommand(rig, 'draw it back');
+      expect(document.activeElement).toBe(findButtonByLabel(rig, t('drawBack.done')));
+
+      traceTriangle(rig);
+      act(() => findButtonByLabel(rig, t('drawBack.done'))!.click());
+      expect(document.activeElement).toBe(rig.container.querySelector('canvas'));
+
+      await sendCommand(rig, 'draw it back');
+      act(() => findButtonByLabel(rig, t('drawBack.cancel'))!.click());
+      expect(document.activeElement).toBe(rig.container.querySelector('canvas'));
+    });
+  });
+
+  it('10. NIGHT-bughunt: a window blur mid-stroke (lost pointerup) does not jam drawing', async () => {
+    await withExplore({ scene: triangle }, async (rig) => {
+      await sendCommand(rig, 'draw it back');
+      rig.down(0.25 * SIZE, 0.25 * SIZE, 5);
+      act(() => {
+        window.dispatchEvent(new Event('blur'));
+      });
+      rig.clearCalls();
+
+      traceTriangle(rig);
+      act(() => findButtonByLabel(rig, t('drawBack.done'))!.click());
+      expect(rig.spoken().join(' ')).toContain(t('drawBack.noBigErrors'));
+    });
+  });
 });
