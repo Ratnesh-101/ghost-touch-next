@@ -175,9 +175,13 @@ describe('T121: Explore logo goes Home', () => {
     sessionStorage.clear();
     window.location.hash = '';
     window.history.replaceState(null, '', '/');
-    // jsdom fires popstate for the hash reset in a later task; let it land before any screen
-    // registers a Back listener, or it reads as a system Back mid-test.
-    await new Promise((r) => setTimeout(r, 0));
+    // The hash reset is a fragment navigation: jsdom queues its popstate with setImmediate. A
+    // setTimeout(0) wait can resolve first (timer phase precedes check phase once 1 ms has passed),
+    // and the popstate then lands on Capture's Back listener mid-test. Drain the setImmediate queue.
+    const { setImmediate: nextImmediate } = globalThis as unknown as {
+      setImmediate: (cb: () => void) => void;
+    };
+    for (let i = 0; i < 3; i++) await new Promise<void>((r) => nextImmediate(r));
     restoreCanvas = mockCanvasEnv();
     container = document.createElement('div');
     document.body.appendChild(container);
