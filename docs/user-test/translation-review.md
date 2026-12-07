@@ -989,3 +989,103 @@ Hindi and Gujarati are plain and joke-free on purpose. Please check they read na
 | `landmark.count.zero.many` | The curve crosses the x-axis {n} times. | वक्र x-अक्ष को {n} बार काटता है। | વક્ર x-અક્ષને {n} વાર છેદે છે. | | | | Graph landmarks; machine, needs review |
 | `landmark.count.zero.aboutOne` | The curve crosses the x-axis about once. | वक्र x-अक्ष को लगभग एक बार काटता है। | વક્ર x-અક્ષને આશરે એક વાર છેદે છે. | | | | Graph landmarks; machine, needs review |
 | `landmark.count.zero.aboutMany` | The curve crosses the x-axis about {n} times. | वक्र x-अक्ष को लगभग {n} बार काटता है। | વક્ર x-અક્ષને આશરે {n} વાર છેદે છે. | | | | Graph landmarks; machine, needs review |
+
+## 37. Angle at a corner (`angle.*`, NIGHT-angle)
+
+Spoken when a student says or types "angle at B". Check the words for acute (न्यून / લઘુ), right (समकोण / કાટખૂણો) and obtuse (अधिक / ગુરુ), and whether people really say the listed phrases.
+
+| Key | English | Hindi | Gujarati | Hindi OK? | Gujarati OK? | Better wording | Notes |
+|---|---|---|---|---|---|---|---|
+| `angle.printed` | The angle at corner {name} is {deg} degrees, as printed on the diagram. | कोने {name} पर कोण {deg} डिग्री है, जैसा चित्र पर लिखा है। | ખૂણા {name} પરનો ખૂણો {deg} અંશ છે, જેમ આકૃતિ પર લખ્યું છે. | | | | Angle at a corner (NIGHT-angle); machine, needs review |
+| `angle.computed` | The angle at corner {name} is about {deg} degrees, measured from the drawing. | कोने {name} पर कोण लगभग {deg} डिग्री है, चित्र से मापा गया। | ખૂણા {name} પરનો ખૂણો આશરે {deg} અંશ છે, આકૃતિ પરથી માપેલો. | | | | Angle at a corner (NIGHT-angle); machine, needs review |
+| `angle.kind.acute` | An acute angle. | यह न्यून कोण है। | આ લઘુકોણ છે. | | | | Angle at a corner (NIGHT-angle); machine, needs review |
+| `angle.kind.right` | A right angle. | यह समकोण है। | આ કાટખૂણો છે. | | | | Angle at a corner (NIGHT-angle); machine, needs review |
+| `angle.kind.obtuse` | An obtuse angle. | यह अधिक कोण है। | આ ગુરુકોણ છે. | | | | Angle at a corner (NIGHT-angle); machine, needs review |
+| `angle.kind.straight` | A straight line. | यह सीधी रेखा है। | આ સીધી રેખા છે. | | | | Angle at a corner (NIGHT-angle); machine, needs review |
+| `angle.refuse.raw` | Angles are not measured in Raw Mode. These are only outlines from the photo. | रॉ मोड में कोण नहीं मापे जाते। ये फ़ोटो से ली गई केवल रूपरेखाएँ हैं। | રૉ મોડમાં ખૂણા મપાતા નથી. આ ફોટામાંથી લીધેલી ફક્ત રૂપરેખાઓ છે. | | | | Angle at a corner (NIGHT-angle); machine, needs review |
+| `angle.refuse.notGeometry` | Angles are only measured on geometry diagrams. | कोण केवल ज्यामिति चित्रों पर मापे जाते हैं। | ખૂણા ફક્ત ભૂમિતિની આકૃતિઓ પર મપાય છે. | | | | Angle at a corner (NIGHT-angle); machine, needs review |
+| `angle.refuse.unknownCorner` | There is no corner {name} in this diagram. | इस चित्र में कोई कोना {name} नहीं है। | આ આકૃતિમાં કોઈ ખૂણો {name} નથી. | | | | Angle at a corner (NIGHT-angle); machine, needs review |
+| `angle.refuse.edgesFew` | Corner {name} is not between two lines, so there is no angle to measure. | कोना {name} दो रेखाओं के बीच नहीं है, इसलिए मापने के लिए कोई कोण नहीं है। | ખૂણો {name} બે રેખાઓ વચ્ચે નથી, તેથી માપવા માટે કોઈ ખૂણો નથી. | | | | Angle at a corner (NIGHT-angle); machine, needs review |
+| `angle.refuse.edgesMany` | More than two lines meet at corner {name}, so I cannot tell which angle you mean. | कोने {name} पर दो से अधिक रेखाएँ मिलती हैं, इसलिए पता नहीं कौन-सा कोण चाहिए। | ખૂણા {name} પર બે કરતાં વધુ રેખાઓ મળે છે, તેથી કયો ખૂણો જોઈએ તે ખબર નથી. | | | | Angle at a corner (NIGHT-angle); machine, needs review |
+| `angle.refuse.notToScale` | This diagram is not drawn to scale and no angle at {name} is printed, so I cannot measure it. | यह चित्र पैमाने पर नहीं बना है और {name} पर कोई कोण लिखा नहीं है, इसलिए मैं इसे नहीं माप सकता। | આ આકૃતિ માપસર દોરેલી નથી અને {name} પર કોઈ ખૂણો લખેલો નથી, તેથી હું તે માપી શકતો નથી. | | | | Angle at a corner (NIGHT-angle); machine, needs review |
+| `angle.refuse.aspect` | I do not know the true shape of this photo, so I cannot measure the angle at {name} safely. | मुझे इस फ़ोटो का असली आकार नहीं पता, इसलिए मैं {name} पर कोण भरोसे से नहीं माप सकता। | મને આ ફોટાનો સાચો આકાર ખબર નથી, તેથી હું {name} પરનો ખૂણો વિશ્વાસથી માપી શકતો નથી. | | | | Angle at a corner (NIGHT-angle); machine, needs review |
+| `angle.phrases (heard)` | angle B / angle at B / what is the angle at B | कोण B / B पर कोण / B पर कोण कितना है / B का कोण / कोण B कितना है | ખૂણો B / ખૂણો B કેટલો છે / B પરનો ખૂણો / B પરનો ખૂણો કેટલો છે / B નો ખૂણો | | | | Angle at a corner (NIGHT-angle); machine, needs review |
+
+## 38. Bar chart questions (which is biggest, difference, total)
+
+| Key | English | Hindi | Gujarati | Hindi OK? | Gujarati OK? | Better wording | Notes |
+| :--- | :--- | :--- | :--- | :---: | :---: | :--- | :--- |
+| `bars.none (spoken)` | This diagram has no bars. | इस चित्र में कोई बार नहीं है। | આ આકૃતિમાં કોઈ બાર નથી. | | | | Bar chart questions; machine, needs review |
+| `bars.noValues (spoken)` | No bar has a value written on it, so I cannot compare them. Trace the bars to feel their heights. | किसी भी बार पर मान लिखा नहीं है, इसलिए मैं उनकी तुलना नहीं कर सकता। ऊँचाई महसूस करने के लिए बार पर उंगली फेरें। | કોઈ પણ બાર પર કિંમત લખેલી નથી, તેથી હું તેમની સરખામણી કરી શકતો નથી. ઊંચાઈ અનુભવવા માટે બાર પર આંગળી ફેરવો. | | | | Bar chart questions; machine, needs review |
+| `bars.max.one (spoken)` | {name} is the biggest, at {value}. | {name} सबसे बड़ा है: {value}। | {name} સૌથી મોટો છે: {value}. | | | | Bar chart questions; machine, needs review; I18N-audit wording fix |
+| `bars.max.tie (spoken)` | Tied for biggest, at {value}: {names}. | {value} पर सबसे बड़े बराबर हैं: {names}। | {value} પર સૌથી મોટા સરખા છે: {names}. | | | | Bar chart questions; machine, needs review |
+| `bars.min.one (spoken)` | {name} is the smallest, at {value}. | {name} सबसे छोटा है: {value}। | {name} સૌથી નાનો છે: {value}. | | | | Bar chart questions; machine, needs review; I18N-audit wording fix |
+| `bars.min.tie (spoken)` | Tied for smallest, at {value}: {names}. | {value} पर सबसे छोटे बराबर हैं: {names}। | {value} પર સૌથી નાના સરખા છે: {names}. | | | | Bar chart questions; machine, needs review |
+| `bars.notCounted (spoken)` | No value for {names}, so not counted. | {names} का कोई मान नहीं है, इसलिए गिना नहीं गया। | {names} ની કોઈ કિંમત નથી, તેથી ગણ્યું નથી. | | | | Bar chart questions; machine, needs review |
+| `bars.total (spoken)` | The total is {value}, from {n} bars. | कुल {value} है, {n} स्तंभों से। | કુલ {value} છે, {n} સ્તંભમાંથી. | | | | Bar chart questions; machine, needs review; I18N-audit wording fix |
+| `bars.totalPartial (spoken)` | I cannot give a full total. No value for {names}. The other {n} bars add up to {value}. | मैं पूरा योग नहीं बता सकता। {names} का कोई मान नहीं है। बाकी {n} स्तंभों का योग {value} है। | હું પૂરો સરવાળો કહી શકતો નથી. {names} ની કોઈ કિંમત નથી. બાકીના {n} સ્તંભનો સરવાળો {value} છે. | | | | Bar chart questions; machine, needs review; I18N-audit wording fix |
+| `bars.diff.more (spoken)` | {big} is {bigValue} and {small} is {smallValue}, so {big} is {diff} more. | {big} {bigValue} है और {small} {smallValue} है, इसलिए {big} {diff} ज़्यादा है। | {big} {bigValue} છે અને {small} {smallValue} છે, તેથી {big} {diff} વધુ છે. | | | | Bar chart questions; machine, needs review |
+| `bars.diff.equal (spoken)` | {a} and {b} are both {value}, so there is no difference. | {a} और {b} दोनों {value} हैं, इसलिए कोई अंतर नहीं है। | {a} અને {b} બંને {value} છે, તેથી કોઈ તફાવત નથી. | | | | Bar chart questions; machine, needs review |
+| `bars.unknownName (spoken)` | I cannot find a bar called {name}. The bars are {names}. | {name} नाम का कोई बार नहीं मिला। बार हैं: {names}। | {name} નામનો કોઈ બાર મળ્યો નહીં. બાર છે: {names}. | | | | Bar chart questions; machine, needs review |
+| `bars.diffMissing (spoken)` | No value for {names}, so I cannot work out the difference. | {names} का कोई मान नहीं है, इसलिए मैं अंतर नहीं निकाल सकता। | {names} ની કોઈ કિંમત નથી, તેથી હું તફાવત કાઢી શકતો નથી. | | | | Bar chart questions; machine, needs review |
+| `bars.unnamed (spoken)` | bar {n} | स्तंभ {n} | સ્તંભ {n} | | | | Bar chart questions; machine, needs review; I18N-audit wording fix |
+
+## 39. Help for new features and Draw It Back start (NIGHT2-help)
+
+Hindi and Gujarati are machine translations. `drawBack.start` was rewritten (TalkBack gesture, real button names).
+
+| Key | English | Hindi | Gujarati | Hindi OK? | Gujarati OK? | Better wording | Notes |
+| :--- | :--- | :--- | :--- | :---: | :---: | :--- | :--- |
+| `drawBack.start (spoken)` | Draw it back. The diagram is hidden. Draw it from memory with one finger. With TalkBack, double-tap and hold, then drag; do this again for each line. When you finish, tap Done at the bottom, or Cancel. The phone's Back also cancels. | याद से बनाइए। चित्र छिपा दिया गया है। एक उंगली से इसे याद से बनाइए। स्क्रीन रीडर (TalkBack) के साथ, दो बार टैप करके दबाए रखें, फिर खींचें; हर रेखा के लिए ऐसा फिर करें। पूरा होने पर नीचे हो गया दबाइए, या रद्द करें। फ़ोन के बैक से भी रद्द होगा। | યાદથી દોરો. આકૃતિ છુપાવી દીધી છે. એક આંગળીથી તેને યાદથી દોરો. સ્ક્રીન રીડર (TalkBack) સાથે, બે વાર ટૅપ કરીને દબાવી રાખો, પછી ખેંચો; દરેક રેખા માટે આવું ફરી કરો. પૂરું થાય ત્યારે નીચે થઈ ગયું દબાવો, અથવા રદ કરો. ફોનના બેકથી પણ રદ થશે. | | | | NIGHT2-help; machine, needs review; I18N-audit wording fix |
+| `help.drawBack (spoken)` | Press Ask and say draw it back, to draw the diagram from memory. | चित्र याद से बनाने के लिए पूछें दबाकर बोलें याद से बनाओ। | આકૃતિ યાદથી દોરવા માટે પૂછો દબાવીને બોલો યાદથી દોરો. | | | | NIGHT2-help; machine, needs review |
+| `help.angle (spoken)` | Ask angle at B to hear the angle at a corner. | किसी कोने का कोण सुनने के लिए पूछें, B पर कोण। | કોઈ ખૂણાનું માપ સાંભળવા માટે પૂછો, B પરનો ખૂણો. | | | | NIGHT2-help; machine, needs review |
+| `help.bars (spoken)` | Ask which bar is biggest, the total, or the difference between two bars. | पूछें, कौन सा बार सबसे बड़ा है, कुल कितना है, या दो स्तंभों में अंतर। | પૂછો, સૌથી મોટો કયો છે, કુલ કેટલું છે, અથવા બે સ્તંભ વચ્ચે તફાવત. | | | | NIGHT2-help; machine, needs review; I18N-audit wording fix |
+
+## 40. Strings missing from this sheet (I18N audit)
+
+Found missing by the i18n audit (`docs/stem/I18N_AUDIT.md`, defect 1). Hindi and Gujarati are machine translations and have not had native review.
+
+| Key | English | Hindi | Gujarati | Hindi OK? | Gujarati OK? | Better wording | Notes |
+| :--- | :--- | :--- | :--- | :---: | :---: | :--- | :--- |
+| `ask.closeBox` | Close box | बॉक्स बंद करें | બોક્સ બંધ કરો | | | | I18N-audit; machine-translated, needs native review |
+| `ask.errorTimeout.typed` | That took too long. Your question is still in the box. Press Send to try again. | बहुत समय लग गया। आपका प्रश्न अभी भी बॉक्स में है। पुनः प्रयास करने के लिए भेजें दबाएँ। | ઘણો સમય લાગી ગયો. તમારો પ્રશ્ન હજી પણ બોક્સમાં છે. ફરી પ્રયાસ કરવા માટે મોકલો દબાવો. | | | | I18N-audit; machine-translated, needs native review |
+| `ask.errorBusy.typed` | Many students are asking at once. Wait a minute, then press Send again. | अभी बहुत से विद्यार्थी पूछ रहे हैं। एक मिनट रुकें, फिर से भेजें दबाएँ। | હમણાં ઘણા વિદ્યાર્થીઓ પૂછી રહ્યા છે. એક મિનિટ રાહ જુઓ, પછી ફરીથી મોકલો દબાવો. | | | | I18N-audit; machine-translated, needs native review |
+| `ask.errorServer.typed` | The answer service had a problem. Wait a little, then press Send again. | उत्तर देने वाली सेवा में समस्या आई। थोड़ा रुकें, फिर से भेजें दबाएँ। | જવાબ આપતી સેવામાં સમસ્યા આવી. થોડીવાર રાહ જુઓ, પછી ફરીથી મોકલો દબાવો. | | | | I18N-audit; machine-translated, needs native review |
+| `ask.errorBadResponse.typed` | I got an answer I couldn't read. Press Send to ask again. | मुझे उत्तर मिला, पर मैं उसे पढ़ नहीं सका। फिर से पूछने के लिए भेजें दबाएँ। | મને જવાબ મળ્યો, પણ હું તે વાંચી શક્યો નહીં. ફરી પૂછવા માટે મોકલો દબાવો. | | | | I18N-audit; machine-translated, needs native review |
+| `ask.errorServerUnreachable.typed` | I couldn't reach the answer service. Wait a few seconds, then press Send again. | मैं उत्तर देने वाली सेवा तक नहीं पहुँच सका। कुछ सेकंड रुकें, फिर से भेजें दबाएँ। | હું જવાબ આપતી સેવા સુધી પહોંચી શક્યો નહીં. થોડી સેકંડ રાહ જુઓ, પછી ફરીથી મોકલો દબાવો. | | | | I18N-audit; machine-translated, needs native review |
+| `capture.photoLost (spoken)` | The app restarted while the camera was open, so the photo was lost. Please try again, or use Choose image. | कैमरा खुला होने पर ऐप फिर से शुरू हो गया, इसलिए फ़ोटो खो गई। कृपया फिर से कोशिश करें, या छवि चुनें का उपयोग करें। | કેમેરા ખુલ્લો હતો ત્યારે એપ ફરી શરૂ થઈ, તેથી ફોટો ખોવાઈ ગયો. કૃપા કરીને ફરી પ્રયાસ કરો, અથવા ઇમેજ પસંદ કરો વાપરો. | | | | I18N-audit; machine-translated, needs native review |
+| `explore.readAll` | Read all | पूरा पढ़ें | બધું વાંચો | | | | I18N-audit; machine-translated, needs native review |
+| `explore.readAllTitle` | Full message | पूरा संदेश | પૂરો સંદેશ | | | | I18N-audit; machine-translated, needs native review |
+| `explore.readAllClose` | Close | बंद करें | બંધ કરો | | | | I18N-audit; machine-translated, needs native review |
+| `overview.geometry.lengths (spoken)` | Sides: {items} | भुजाएं: {items} | બાજુઓ: {items} | | | | I18N-audit; machine-translated, needs native review |
+| `compass.sideLength (spoken)` | {side}, {length} | {side}, {length} | {side}, {length} | | | | I18N-audit; machine-translated, needs native review |
+| `drawBack.phrases` | draw it back, draw back, draw from memory | वापस बनाओ, याद से बनाओ, ड्रॉ इट बैक | પાછું દોરો, યાદથી દોરો, ડ્રો ઇટ બેક | | | | I18N-audit; machine-translated, needs native review; voice command phrases, comma separated |
+| `drawBack.donePhrases` | done, finished, check it | हो गया, बस, जाँचो | થઈ ગયું, બસ, તપાસો | | | | I18N-audit; machine-translated, needs native review; voice command phrases, comma separated |
+| `drawBack.cancelPhrases` | cancel, stop | रद्द करो, रुको | રદ કરો, રોકો | | | | I18N-audit; machine-translated, needs native review; voice command phrases, comma separated |
+| `drawBack.done` | Done | हो गया | થઈ ગયું | | | | I18N-audit; machine-translated, needs native review |
+| `drawBack.cancel` | Cancel | रद्द करें | રદ કરો | | | | I18N-audit; machine-translated, needs native review |
+| `drawBack.cancelled (spoken)` | Drawing cancelled. The diagram is back. | ड्रॉइंग रद्द हुई। चित्र वापस आ गया है। | દોરવાનું રદ થયું. આકૃતિ પાછી આવી ગઈ છે. | | | | I18N-audit; machine-translated, needs native review |
+| `drawBack.restored (spoken)` | The diagram is back. | चित्र वापस आ गया है। | આકૃતિ પાછી આવી ગઈ છે. | | | | I18N-audit; machine-translated, needs native review |
+| `drawBack.empty (spoken)` | I did not feel enough drawing. Draw again, or tap Cancel. | मुझे काफ़ी ड्रॉइंग नहीं मिली। फिर से बनाइए, या रद्द करें दबाइए। | મને પૂરતું દોરેલું ન મળ્યું. ફરી દોરો, અથવા રદ કરો દબાવો. | | | | I18N-audit; machine-translated, needs native review |
+| `drawBack.unsure (spoken)` | Not sure. Your drawing is hard to match. Explore again and try once more. | पक्का नहीं। आपकी ड्रॉइंग मिलाना मुश्किल है। फिर से छूकर देखिए और दोबारा कोशिश कीजिए। | ખાતરી નથી. તમારું દોરેલું મેળવવું મુશ્કેલ છે. ફરી સ્પર્શ કરીને જુઓ અને ફરી પ્રયત્ન કરો. | | | | I18N-audit; machine-translated, needs native review |
+| `drawBack.unsupported (spoken)` | Draw it back works for shapes with corners and for graphs. | याद से बनाना कोनों वाली आकृतियों और ग्राफ़ के लिए है। | યાદથી દોરવું ખૂણાવાળા આકારો અને ગ્રાફ માટે છે. | | | | I18N-audit; machine-translated, needs native review |
+| `drawBack.refuseInk (spoken)` | This curve may not match the page, so I will not check your drawing. | यह वक्र शायद पेज से मेल न खाए, इसलिए मैं आपकी ड्रॉइंग नहीं जाँचूँगा। | આ વક્ર કદાચ પાના સાથે મેળ ન ખાય, તેથી હું તમારું દોરેલું નહીં તપાસું. | | | | I18N-audit; machine-translated, needs native review |
+| `drawBack.cornersMatch (spoken)` | Corners: {n}, same as the diagram. | कोने: {n}, चित्र जितने ही। | ખૂણા: {n}, આકૃતિ જેટલા જ. | | | | I18N-audit; machine-translated, needs native review |
+| `drawBack.peaksMatch (spoken)` | Peaks: {n}, same as the graph. | शिखर: {n}, ग्राफ़ जितने ही। | શિખર: {n}, ગ્રાફ જેટલા જ. | | | | I18N-audit; machine-translated, needs native review |
+| `drawBack.cornerCount (spoken)` | Corners you drew: {got}. Corners in the diagram: {expected}. | आपके बनाए कोने: {got}। चित्र में कोने: {expected}। | તમે દોરેલા ખૂણા: {got}. આકૃતિમાં ખૂણા: {expected}. | | | | I18N-audit; machine-translated, needs native review |
+| `drawBack.peakCount (spoken)` | Peaks you drew: {got}. Peaks in the graph: {expected}. | आपके बनाए शिखर: {got}। ग्राफ़ में शिखर: {expected}। | તમે દોરેલા શિખર: {got}. ગ્રાફમાં શિખર: {expected}. | | | | I18N-audit; machine-translated, needs native review |
+| `drawBack.misplaced (spoken)` | Corner {name} should be further {dir}. | कोना {name} थोड़ा और {dir} होना चाहिए। | ખૂણો {name} હજી {dir} હોવો જોઈએ. | | | | I18N-audit; machine-translated, needs native review |
+| `drawBack.misplacedUnnamed (spoken)` | One corner should be further {dir}. | एक कोना थोड़ा और {dir} होना चाहिए। | એક ખૂણો હજી {dir} હોવો જોઈએ. | | | | I18N-audit; machine-translated, needs native review |
+| `drawBack.noBigErrors (spoken)` | No big errors. | कोई बड़ी गलती नहीं। | કોઈ મોટી ભૂલ નથી. | | | | I18N-audit; machine-translated, needs native review |
+| `drawBack.dir.up (spoken)` | up | ऊपर | ઉપર | | | | I18N-audit; machine-translated, needs native review |
+| `drawBack.dir.down (spoken)` | down | नीचे | નીચે | | | | I18N-audit; machine-translated, needs native review |
+| `drawBack.dir.left (spoken)` | left | बाएँ | ડાબે | | | | I18N-audit; machine-translated, needs native review |
+| `drawBack.dir.right (spoken)` | right | दाएँ | જમણે | | | | I18N-audit; machine-translated, needs native review |
+| `camera.title` | Camera | कैमरा | કેમેરા | | | | I18N-audit; machine-translated, needs native review |
+| `camera.open` | Camera open. Hold the phone above the diagram, then press Take picture at the bottom of the screen. Cancel is just above it. | कैमरा खुला है। फ़ोन को चित्र के ऊपर रखें, फिर स्क्रीन के नीचे तस्वीर लें दबाएं। रद्द करें उसके ठीक ऊपर है। | કેમેરા ખુલ્લો છે. ફોનને આકૃતિની ઉપર રાખો, પછી સ્ક્રીનના નીચે તસવીર લો દબાવો. રદ કરો તેની બરાબર ઉપર છે. | | | | I18N-audit; machine-translated, needs native review |
+| `camera.take` | Take picture | तस्वीर लें | તસવીર લો | | | | I18N-audit; machine-translated, needs native review |
+| `camera.cancel` | Cancel | रद्द करें | રદ કરો | | | | I18N-audit; machine-translated, needs native review |
+| `camera.notReady (spoken)` | The camera is still starting. Try again in a moment. | कैमरा अभी शुरू हो रहा है। थोड़ी देर में फिर कोशिश करें। | કેમેરા હજી શરૂ થઈ રહ્યો છે. થોડી વારમાં ફરી પ્રયાસ કરો. | | | | I18N-audit; machine-translated, needs native review |
+| `camera.denied (spoken)` | Camera permission was blocked. Press Take photo again to use the phone camera app instead. | कैमरे की अनुमति रोकी गई। फ़ोन का कैमरा ऐप इस्तेमाल करने के लिए फोटो लें फिर से दबाएं। | કેમેરાની પરવાનગી અવરોધિત છે. ફોનની કેમેરા એપ વાપરવા માટે ફરીથી ફોટો લો દબાવો. | | | | I18N-audit; machine-translated, needs native review |
+| `camera.failed (spoken)` | The camera could not start. Press Take photo again to use the phone camera app instead. | कैमरा शुरू नहीं हो सका। फ़ोन का कैमरा ऐप इस्तेमाल करने के लिए फोटो लें फिर से दबाएं। | કેમેરા શરૂ થઈ શક્યો નહીં. ફોનની કેમેરા એપ વાપરવા માટે ફરીથી ફોટો લો દબાવો. | | | | I18N-audit; machine-translated, needs native review |
+| `ink.mismatch (spoken)` | This curve may not match the page. | यह वक्र शायद पेज से मेल न खाए। | આ વક્ર કદાચ પાના સાથે મેળ ન ખાય. | | | | I18N-audit; machine-translated, needs native review |

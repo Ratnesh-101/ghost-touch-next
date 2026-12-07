@@ -944,6 +944,16 @@ export function LabSettings({
                 >
                   {t('lab.settings.guide')}
                 </AccessibleButton>
+                {/* NIGHT3: visible On / Off text, so the state is not shown by colour only. The switch
+                    keeps its fixed name; screen readers already hear aria-checked, so this is aria-hidden. */}
+                <p
+                  className="gt-lab-settings__state"
+                  data-testid="lab-settings-guide-state"
+                  aria-hidden="true"
+                  style={{ margin: 'var(--gt-space-xs, 4px) 0 0 0', fontWeight: 600 }}
+                >
+                  {guideEnabled ? t('lab.settings.stateOn') : t('lab.settings.stateOff')}
+                </p>
               </section>
             )}
 

@@ -19,8 +19,27 @@ export type HelpKey = (typeof HELP_KEYS)[number];
 /** The Help button's own name. */
 export const HELP_BUTTON_KEY = 'explore.help';
 
+/**
+ * Per-diagram sentences spoken after the gesture sentences (NIGHT2-help). Kept out of HELP_KEYS
+ * so `helpSentences` and its properties (P155-P157) are unchanged.
+ */
+export const HELP_EXTRA_KEYS = ['help.drawBack', 'help.angle', 'help.bars'] as const;
+
+export type HelpExtraKey = (typeof HELP_EXTRA_KEYS)[number];
+
+/**
+ * NIGHT3: the graph commands sentence (how many peaks / zeros, next peak), spoken after the extras on a
+ * function graph. Kept out of HELP_EXTRA_KEYS so `helpExtras` and its NIGHT2 tests are unchanged.
+ */
+export const HELP_GRAPH_KEY = 'help.graph';
+
 /** Every i18n key the Help feature needs in en, hi and gu. */
-export const HELP_I18N_KEYS: readonly string[] = [HELP_BUTTON_KEY, ...HELP_KEYS];
+export const HELP_I18N_KEYS: readonly string[] = [
+  HELP_BUTTON_KEY,
+  ...HELP_KEYS,
+  ...HELP_EXTRA_KEYS,
+  HELP_GRAPH_KEY,
+];
 
 export interface HelpContext {
   /** The scene is a Raw Mode scene. */
@@ -31,7 +50,7 @@ export interface HelpContext {
   askOn: boolean;
 }
 
-function on(ctx: unknown, field: keyof HelpContext): boolean {
+function on(ctx: unknown, field: keyof HelpContext | keyof HelpExtrasContext): boolean {
   return typeof ctx === 'object' && ctx !== null && (ctx as Record<string, unknown>)[field] === true;
 }
 
@@ -53,4 +72,40 @@ export function helpSentences(ctx: HelpContext): HelpKey[] {
         return true;
     }
   });
+}
+
+export interface HelpExtrasContext {
+  /** The scene kind. */
+  kind: string;
+  /** The scene is a Raw Mode scene. */
+  raw: boolean;
+  /** Draw It Back can start on this scene (the screen asks `canDrawBack`). */
+  drawBack: boolean;
+  /** The scene has at least one bar. */
+  hasBars: boolean;
+}
+
+/** The per-diagram Help keys, in declared order. Raw Mode and junk give none. */
+export function helpExtras(ctx: HelpExtrasContext): HelpExtraKey[] {
+  if (typeof ctx !== 'object' || ctx === null) return [];
+  const raw = (ctx as { raw?: unknown }).raw;
+  const kind = (ctx as { kind?: unknown }).kind;
+  if (raw !== false || kind === 'unknown') return [];
+  return HELP_EXTRA_KEYS.filter((key) => {
+    switch (key) {
+      case 'help.drawBack':
+        return on(ctx, 'drawBack');
+      case 'help.angle':
+        return kind === 'geometry';
+      case 'help.bars':
+        return kind === 'bar_chart' && on(ctx, 'hasBars');
+    }
+  });
+}
+
+/** NIGHT3: the graph commands key on a function graph that is not Raw Mode; junk gives none. */
+export function helpGraphKeys(ctx: { kind: string; raw: boolean }): Array<typeof HELP_GRAPH_KEY> {
+  if (typeof ctx !== 'object' || ctx === null) return [];
+  const { kind, raw } = ctx as { kind?: unknown; raw?: unknown };
+  return kind === 'function_graph' && raw === false ? [HELP_GRAPH_KEY] : [];
 }

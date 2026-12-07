@@ -304,7 +304,12 @@ html.gt-spooky .gt-explore .gt-explore__canvas-container {
   outline-offset: 2px;
 }
 
-.gt-explore__status--help {
+/* Two extra selectors so this beats the clamped .gt-explore__status in global.css (loaded
+   later) and in the compact media query below; otherwise Help stays clamped to 3 lines, the
+   card never overflows and Read all never appears. */
+.gt-explore__status--help,
+.gt-explore__status.gt-explore__status--help,
+.gt-explore .gt-explore__status.gt-explore__status--help {
   display: block;
   -webkit-line-clamp: unset;
   -webkit-box-orient: unset;
@@ -628,7 +633,15 @@ html.gt-spooky .gt-explore .gt-explore__canvas-container {
 
 .gt-explore__status-card--clipped.gt-explore__status-card--help {
   display: flex;
-  overflow: hidden;
+  /* Help runs past the card: it starts at its first line and still scrolls to the end
+     (e2e/explore.help-fixes test b); Read all sits at the top beside it. */
+  align-items: flex-start;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.gt-explore__status-card--clipped.gt-explore__status-card--help .gt-explore__status-open {
+  align-self: flex-start;
 }
 
 .gt-explore__status-card--clipped .gt-explore__status {

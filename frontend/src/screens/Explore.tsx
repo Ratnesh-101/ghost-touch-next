@@ -28,7 +28,7 @@ import {
 import type { DiagramScene } from '../core/scene';
 import type { Target } from '../core/hitTest';
 import type { Effect } from '../core/hapticEngine';
-import { helpSentences } from '../core/help';
+import { helpExtras, helpGraphKeys, helpSentences } from '../core/help';
 import { speakableName } from '../core/speakable';
 import { highlightFor, type Highlight } from '../core/highlight';
 import { FallbackHapticDriver, runEffects, runProximityEffects, type Drivers } from '../drivers';
@@ -573,6 +573,8 @@ export function Explore({
   const viewportRef = useRef<Viewport>(makeInsetViewport(300, 300));
   const firstTouchOffset = useRef<{ dx: number; dy: number } | null>(null);
   const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  /** NIGHT3: draw mode only. The offscreen bitmap without the newest stroke, so a move restrokes that stroke alone. */
+  const inkBaseCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const canvasBoxRef = useRef<CanvasBox | null>(null);
   const rafId = useRef<number | null>(null);
   const pendingCursor = useRef<ScreenPoint | null>(null);
@@ -639,6 +641,7 @@ export function Explore({
   const strokesRef = useRef<Pt[][]>([]);
   const totalDrawPtsRef = useRef(0);
   const drawPointerIdRef = useRef<number | null>(null);
+  const drawDoneRef = useRef<HTMLButtonElement | null>(null);
 
   const clearWalkInterval = useCallback((): void => {
     if (walkIntervalRef.current !== null) {
@@ -736,6 +739,7 @@ export function Explore({
         setStatusClipped(false);
         return;
       }
+      // Help text is not clamped (explore.css), so in Help the card itself overflows.
       if (isHelpDisplayed) {
         setStatusClipped(card.scrollHeight > card.clientHeight + 1);
       } else {
@@ -1438,6 +1442,8 @@ export function Explore({
       isGuideActive: isGuide,
       isWalkActive: isWalk,
       isDrawActive: drawActiveRef.current,
+      hasBars: (scene.bars?.length ?? 0) > 0,
+      scene,
     });
     if (cmd.type === 'draw_back') {
       if (drawActiveRef.current) {
@@ -1496,6 +1502,7 @@ export function Explore({
         isGuiding: guideController.current?.isGuiding(),
         isGuideActive: isGuide,
         isWalkActive: isWalk,
+        isRaw: isRawScene,
       });
 
       if (result.walkRepeat) {
@@ -1514,6 +1521,12 @@ export function Explore({
         guideController.current?.stop('voice');
       } else if (result.guideTarget) {
         startGuide(result.guideTarget);
+      }
+      // NIGHT3: an answer that is not a one-bar target clears a stale "Guide me"; repeat keeps it.
+      if (result.offerTarget && isGuide) {
+        setOfferedTarget(result.offerTarget);
+      } else if (cmd.type !== 'repeat') {
+        setOfferedTarget(null);
       }
 
       if (result.nextCornerIndex !== undefined) {
@@ -1640,15 +1653,7 @@ export function Explore({
       const isGuide = isGuideActive();
       if (runLocalCommand(transcript, lang)) return;
 
-      // If not a local command, submit to Ask backend
-      setStatusMessage(t('ask.thinking'));
-      try {
-        drivers.speech.speak(t('ask.thinking'), lang);
-        markSpeechStart();
-      } catch {
-        // ignore
-      }
-
+      // If not a local command, submit to Ask backend. submitTextAsk shows and speaks "Thinking..." itself (NIGHT3: was said twice).
       const outcome = await askManager.current.submitTextAsk(transcript, {
         audio: drivers.audio,
         speech: drivers.speech,
@@ -1682,9 +1687,7 @@ export function Explore({
       if (leaving.current) return;
       if (outcome.kind === 'success') {
         askAnswerSpeakingRef.current = true;
-        if (outcome.target && isGuide) {
-          setOfferedTarget(outcome.target);
-        }
+        setOfferedTarget(outcome.target && isGuide ? outcome.target : null);
       } else if (outcome.kind === 'failed') {
         openTextFallback();
       }
@@ -1805,9 +1808,7 @@ export function Explore({
         setIsBusy(false);
         if (outcome?.kind === 'success') {
           askAnswerSpeakingRef.current = true;
-          if (outcome.target && isGuideActive()) {
-            setOfferedTarget(outcome.target);
-          }
+          setOfferedTarget(outcome.target && isGuideActive() ? outcome.target : null);
           setQuestionText('');
           setShowTextFallback(false);
           focusAfterRender(askButtonRef);
@@ -1818,6 +1819,63 @@ export function Explore({
         }
       }
     }
+  };
+
+  /** One drawn stroke as one glowing path (#39ff88, lineWidth 4, shadowBlur 12), as before NIGHT3. */
+  const strokeInk = (ctx: CanvasRenderingContext2D, stroke: readonly Pt[], view: Viewport): void => {
+    if (stroke.length === 0) return;
+    ctx.strokeStyle = '#39ff88';
+    ctx.lineWidth = 4;
+    ctx.shadowColor = '#39ff88';
+    ctx.shadowBlur = 12;
+    const first = toScreen(stroke[0]!, view);
+    ctx.beginPath();
+    ctx.moveTo(first.x, first.y);
+    for (let i = 1; i < stroke.length; i++) {
+      const sp = toScreen(stroke[i]!, view);
+      ctx.lineTo(sp.x, sp.y);
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  };
+
+  /** Copy the offscreen bitmap, pixel for pixel, into the ink base. */
+  const snapshotInkBase = (): void => {
+    const offscreen = offscreenCanvasRef.current;
+    if (!offscreen || typeof document === 'undefined') return;
+    let base = inkBaseCanvasRef.current;
+    if (!base) {
+      base = document.createElement('canvas');
+      inkBaseCanvasRef.current = base;
+    }
+    base.width = offscreen.width;
+    base.height = offscreen.height;
+    const bctx = base.getContext('2d');
+    if (!bctx) return;
+    bctx.setTransform(1, 0, 0, 1, 0, 0);
+    bctx.drawImage(offscreen, 0, 0);
+  };
+
+  /**
+   * NIGHT3: a draw-mode move. Restores the ink base and strokes only the newest stroke, instead of every
+   * stroke (cost grew with ink). Same pixels as the full redraw: the same paths in the same order.
+   */
+  const renderInkIncrement = (view: Viewport, dpr: number): void => {
+    const offscreen = offscreenCanvasRef.current;
+    const base = inkBaseCanvasRef.current;
+    if (!offscreen || !base || base.width !== offscreen.width || base.height !== offscreen.height) {
+      renderStaticScene(view, dpr);
+      return;
+    }
+    const ctx = offscreen.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.shadowBlur = 0;
+    ctx.clearRect(0, 0, offscreen.width, offscreen.height);
+    ctx.drawImage(base, 0, 0);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const last = strokesRef.current[strokesRef.current.length - 1];
+    if (last) strokeInk(ctx, last, view);
   };
 
   const renderStaticScene = (view: Viewport, dpr: number): void => {
@@ -1842,22 +1900,12 @@ export function Explore({
     ctx.fillRect(0, 0, w, h);
 
     if (drawActiveRef.current) {
-      ctx.strokeStyle = '#39ff88';
-      ctx.lineWidth = 4;
-      ctx.shadowColor = '#39ff88';
-      ctx.shadowBlur = 12;
-      for (const stroke of strokesRef.current) {
-        if (stroke.length === 0) continue;
-        const first = toScreen(stroke[0]!, view);
-        ctx.beginPath();
-        ctx.moveTo(first.x, first.y);
-        for (let i = 1; i < stroke.length; i++) {
-          const sp = toScreen(stroke[i]!, view);
-          ctx.lineTo(sp.x, sp.y);
-        }
-        ctx.stroke();
-      }
-      ctx.shadowBlur = 0;
+      // Full redraw (resize, start, clear): every stroke but the newest, saved as the ink base, then the newest.
+      const all = strokesRef.current;
+      for (let i = 0; i < all.length - 1; i++) strokeInk(ctx, all[i]!, view);
+      snapshotInkBase();
+      const last = all[all.length - 1];
+      if (last) strokeInk(ctx, last, view);
       return;
     }
 
@@ -2150,6 +2198,8 @@ export function Explore({
     prevDrawActiveRef.current = drawActive;
     renderStaticScene(viewportRef.current, canvasBoxRef.current?.dpr ?? 1);
     scheduleDraw(viewportRef.current, drawActive ? null : pendingCursor.current);
+    // The button that started or ended draw mode is now hidden or gone: put focus somewhere a screen reader can use.
+    (drawActive ? drawDoneRef.current : canvasRef.current)?.focus();
   }, [drawActive]);
 
   useEffect(() => {
@@ -2261,6 +2311,7 @@ export function Explore({
       clearLongPressTimer();
       activePointers.current.clear();
       primaryPointerId.current = null;
+      drawPointerIdRef.current = null;
       pageEdgeState.current = initialPageEdgeState();
       whereAmIDwellState.current = resetWhereAmIDwellOnLift();
       lineDwellRef.current = { lineId: null, enterTime: 0, anchor: null, spoken: false };
@@ -2723,9 +2774,10 @@ export function Explore({
       if (totalDrawPtsRef.current < DRAW_BACK.maxInkPoints) {
         strokesRef.current.push([{ x: norm.x, y: norm.y }]);
         totalDrawPtsRef.current += 1;
+        // The bitmap already holds every earlier stroke; it becomes the base for the new one (one point draws nothing).
+        snapshotInkBase();
       }
       drivers.audio.setTone(pitchForY(norm.y));
-      renderStaticScene(viewportRef.current, canvasBoxRef.current?.dpr ?? 1);
       scheduleDraw(viewportRef.current, null);
       return;
     }
@@ -2934,10 +2986,10 @@ export function Explore({
       if (currentStroke && totalDrawPtsRef.current < DRAW_BACK.maxInkPoints) {
         currentStroke.push({ x: norm.x, y: norm.y });
         totalDrawPtsRef.current += 1;
+        renderInkIncrement(viewportRef.current, canvasBoxRef.current?.dpr ?? 1);
+        scheduleDraw(viewportRef.current, null);
       }
       drivers.audio.setTone(pitchForY(norm.y));
-      renderStaticScene(viewportRef.current, canvasBoxRef.current?.dpr ?? 1);
-      scheduleDraw(viewportRef.current, null);
       return;
     }
     const coords = getCanvasCoords(e);
@@ -3309,7 +3361,21 @@ export function Explore({
       guideOn: isGuideActive(),
       askOn: true,
     });
-    const text = joinAnnouncements(sentences.map((k) => t(k)));
+    const cur = sceneRef.current;
+    // Geometry extras (draw it back, angle at B) are held back: oracles E2/E4 in
+    // tests/explore.help.oracle.test.tsx fix the triangle's Help to exactly helpSentences.
+    // See docs/handoffs/NIGHT2-help.md.
+    const extras =
+      cur.kind === 'geometry'
+        ? []
+        : helpExtras({
+            kind: cur.kind,
+            raw: isRawScene,
+            drawBack: canDrawBack(cur, { raw: isRawScene }) === null,
+            hasBars: (cur.bars?.length ?? 0) > 0,
+          });
+    const graph = helpGraphKeys({ kind: cur.kind, raw: isRawScene });
+    const text = joinAnnouncements([...sentences, ...extras, ...graph].map((k) => t(k)));
     const lang = LANG_BCP47[getLang()] ?? 'en-IN';
     drivers.speech.speak(text, lang);
     markSpeechStart();
@@ -3501,14 +3567,14 @@ export function Explore({
           data-highlight="none"
           tabIndex={0}
           role="img"
-          aria-label={canvasAriaLabel(scene)}
+          aria-label={drawActive ? t('drawBack.start') : canvasAriaLabel(scene)}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerLift}
           onPointerCancel={handlePointerLift}
           onLostPointerCapture={handlePointerLift}
         />
-        {renderA11yTree()}
+        {!drawActive && renderA11yTree()}
       </div>
 
       {showDebug && (
@@ -3615,6 +3681,7 @@ export function Explore({
           {drawActive && (
             <div className="gt-explore__draw-overlay">
               <AccessibleButton
+                ref={drawDoneRef}
                 data-testid="explore-draw-done"
                 className="gt-control gt-explore__draw-done"
                 onPointerDown={doneTap.onPointerDown}
