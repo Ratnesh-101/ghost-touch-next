@@ -5274,3 +5274,19 @@ The owner redeployed Render by hand with `700f5fc` (equation only when printed).
 ## 2026-12-05: New repository, Draw It Back, Ink Witness (off)
 **Tools:** Opus agents pitched, debated, judged, planned and diagnosed; Antigravity built; a Haiku agent evaluated; Claude Code orchestrated, reviewed and made small fixes. Not Kiro's work.
 Work now continues in `ghost-touch-next`, with the full history. Draw It Back was added. Ink Witness was built, found to raise false warnings (13 of 17) on photo-like images, and is shipped switched off. Nothing here has been tried on a phone.
+
+## 2026-12-06: Help for new features (NIGHT2-help)
+**Tools:** Claude Code. Not Kiro's work.
+Draw It Back's start line now explains the TalkBack gesture and Done / Cancel / Back (hi/gu now use the real button names). Help adds draw it back (graphs) and bar questions (bar charts). Geometry Help is held back by older oracle tests (E2/E4) until the owner decides. Fixed Read all never appearing for Help. Details: `docs/handoffs/NIGHT2-help.md`.
+
+## 2026-12-06: Claude Code: docs for overnight work
+**Tools:** Claude Code, documenting work by Claude (Opus and Haiku) agents run overnight via Claude Code. Not Kiro's work.
+**What:** "angle at B" on geometry; bar questions (biggest, smallest, difference, total); Draw It Back grading and focus fixes (`docs/handoffs/NIGHT-*.md`, `NIGHT2-grading.md`). Not tried on a phone or by a blind user. Help does not yet mention the new commands on geometry diagrams.
+**Verified:** orchestrator, 2026-12-06 02:13 IST, uncommitted tree: 4,002 frontend unit tests, 352 browser tests, backend pytest and ruff; `tsc` and build OK.
+**Files:** `README.md`, `docs/stem/DEVPOST.md`, `SUMMARY.md`, `docs/BUILD_LOG.md`.
+
+## 2026-12-06: Claude Code: NIGHT3 rehearsal fixes
+**Tools:** Claude Code. Not Kiro's work.
+**What:** (1) a later answer without a one-bar target clears the stale "Guide me" button; (2) "Thinking..." spoken once on online voice questions (Explore no longer speaks it before `submitTextAsk` does); (3) graph Help (button and "help" command) names how many peaks / zeros and next peak (en/hi/gu, machine translated), geometry Help unchanged; (4) Guide my finger shows On/Off text beside the switch (switch name fixed by older tests); (5) draw mode restrokes only the newest stroke over a saved base, same pixels as a full redraw.
+**Verified:** 4,048 unit tests, `tsc` clean, 106 Playwright tests (explore specs + new draw spec). Not tried on a phone.
+**Files:** `frontend/src/screens/Explore.tsx`, `src/core/help.ts`, `src/flow/commands.ts`, `src/i18n/index.ts`, `src/components/LabSettings.tsx`, `tests/night3.fixes.test.tsx`, `e2e/drawback.night3-incremental.spec.ts`.

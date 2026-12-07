@@ -1,6 +1,6 @@
 # Ghost Touch: demo video script (STEM for Tomorrow)
 
-Required length: 2 to 5 minutes. This script runs about 3.5 minutes; trim section 1 if needed.
+Required length: 2 to 5 minutes. This script runs about 3.5 to 4 minutes: in a rehearsal (6 Dec, emulated phone) section 3 took about 1:40 with the app's own speech, a little over its 1:30 slot. Trim section 1 if needed, and add at most one optional extra.
 
 Only claims that are true are in this script. The graph landmarks feature was tested on a computer only. Say so on camera if the phone run is not done yet.
 
@@ -18,20 +18,28 @@ Only claims that are true are in this script. The graph landmarks feature was te
 ## 3. Live demo: graph landmarks (about 1:20 to 2:50)
 Exact phone steps (Chrome on Android). Deploy this repository first (the old live address lacks Draw It Back); then close and reopen it once so the newest version is active.
 
-1. Open the app and tap **"Wake the creature"**.
-2. Open **Capture** and choose the **Sample: sine graph** (Sine wave) sample. It loads without a network call.
-3. Open **Settings**. Check that **Guide** is on (it is on by default). Close Settings.
-4. Back on the diagram, open **Ask**.
-5. Ask: **"how many peaks"**. Let the answer play. Point out that it gives a count only.
-6. Ask: **"how many zeros"**. Let the answer play. Point out that zeros are the x-axis crossings.
-7. Ask: **"next peak"**. Point out that Guide leads the finger to the peak and the phone buzzes there.
+1. Open the app and tap **"Wake the creature"**. A spoken intro (about 12 seconds) plays and ends on the Capture screen by itself. Tap the screen or **Skip** to cut it short.
+2. On **Capture**, under **Sample diagrams**, tap **Sine wave** (TalkBack reads it as "Sample: sine graph"). It loads without a network call and speaks a summary (about 13 seconds).
+3. Tap **Settings: English, 1.0x** at the top, then **More settings**, and scroll to **Guide my finger**. **Switch it ON first:** it starts OFF on a new phone. The button shows no on/off text; it turns bright green and the phone says "Finger guidance enabled." Then tap **Close settings**.
+4. Back on the diagram, tap **Ask**. Ask starts listening at once: speak the question. To type instead, type in the box and tap **Send** (see the note below).
+5. Ask: **"how many peaks"**. Expected answer: "There is 1 peak." Point out that it gives a count only.
+6. Ask: **"how many zeros"**. Expected answer: "The curve crosses the x-axis 3 times." Point out that zeros are the x-axis crossings.
+7. Ask: **"next peak"**. The app says "Guiding to peak 1 of 1." Put a finger on the screen and follow the spoken hints ("Move up and left") until it says **"Arrived at peak 1 of 1"** with a double buzz. Do not skip this: until it arrives, or you say "stop", or 20 seconds pass, the hints keep talking and will cover step 8. There is no Stop button on screen.
 8. Trace the curve with one finger, eyes closed if possible, and show the tone rising and falling.
+
+Optional extras (add about 75 seconds; the whole video then runs close to 5 minutes, so pick one):
+- **Triangle:** tap **Home** (top left), then **Right triangle**. Ask **"angle at C"**: "The angle at corner C is 90 degrees, as printed on the diagram. A right angle." The right angle in the sample is at **C**, not B. "angle at B" says "about 55 degrees, measured from the drawing."
+- **Draw it back** (triangle): ask **"draw it back"**. The diagram hides and a long spoken instruction plays (about 20 seconds). Draw the triangle with one finger, then tap **Done**. A good drawing gives "Corners: 3, same as the diagram. No big errors. The diagram is back."
+- **Bar chart:** tap **Home**, then **Bar chart**. Ask **"which bar is biggest"**: "Q4 is the biggest, at 32." Ask **"difference between Q1 and Q4"**: "Q4 is 32 and Q1 is 10, so Q4 is 22 more." Ask **"total"**: "The total is 85, from 4 bars." With Guide on, a "Guide me" button stays on screen after later answers and still points at the earlier bar; ignore it on camera.
+- "How long is AC?" goes to the online Ask and needs the backend (the first request after idle can take 30 to 60 seconds). The side lengths are already in the spoken summary when the triangle opens.
 
 Notes for the narrator:
 - Voice recognition has not been tested on a phone yet. If voice fails on camera, use the typed Ask box and say so.
+- Tapping Ask always starts listening. If you type instead, "I didn't hear anything. Try again, or type your question..." may be spoken while you type (after about 6 seconds of silence). Type quickly, or speak.
+- The spoken Help on the sine graph lists only general commands (where am I, repeat, next corner, describe, rate, help). It does not mention peaks or zeros, so say the commands on camera.
 - Ask answers use the landmark counts and their left-to-right order. They do not give numeric values.
 - If the graph has no x-axis, the app says zeros are unknown. Do not demo this unless it has been checked.
-- Do not claim the counts are accurate for photographs. On 8 synthetic graphs the counts were right on 7 of 8, but 4 of those 7 were luck: the backend infers an equation rather than tracing the curve. Say this on camera if you mention accuracy.
+- Do not claim the counts are accurate for photographs. On 8 synthetic graphs the counts were right on 7 of 8 (6 of 8 on the first try), but 4 of those 7 were luck: the backend infers an equation rather than tracing the curve. Say this on camera if you mention accuracy.
 
 ## 4. Impact and what is next (about 2:50 to 3:30)
 - What is true today: the feature works in the desktop test suite and in the browser tests. It is not yet proven on a phone with a real photographed graph.

@@ -1,6 +1,6 @@
 # Ghost Touch: project summary
 
-Written by Claude Code on 2026-12-04; updated 2026-12-05 for STEM for Tomorrow. Details and evidence are in `docs/BUILD_LOG.md`.
+Written by Claude Code on 2026-12-04; updated 2026-12-06 for STEM for Tomorrow. Details and evidence are in `docs/BUILD_LOG.md`.
 
 ## In one line
 Ghost Touch lets blind and low-vision students **feel STEM diagrams** on an ordinary Android phone.
@@ -20,7 +20,7 @@ The Frankenstein idea: the buzzer is the creature's nerves, the vision AI its ey
 ## Links
 | What | Where |
 |---|---|
-| Live app (use Chrome on Android) | https://ghost-touch-iota.vercel.app |
+| Live app (use Chrome on Android; it runs the earlier `ghost-touch` repository, so it lacks Draw It Back until this one is deployed) | https://ghost-touch-iota.vercel.app |
 | Backend health | https://ghost-touch-api.onrender.com/api/v1/health |
 | Source | https://github.com/Ratnesh-101/ghost-touch-next |
 
@@ -41,7 +41,8 @@ The Frankenstein idea: the buzzer is the creature's nerves, the vision AI its ey
 - **Kiro:** the spec (56 requirements, properties up to P208), steering, hooks, most of the pure core and most property tests, plus a few fixes. 134 commits carry the `kiro:` prefix, out of more than 1,100.
 - **Antigravity (agy):** most screens, drivers, the backend, and nearly all changes from 2 to 4 December.
 - **Claude Code:** planning, review, testing, documents, and some small direct fixes.
-- **Opus agents:** planned and judged the recent work.
+- **Opus agents:** planned and judged the recent work, including graph landmarks, Draw It Back and Ink Witness. Graph landmarks was built with Claude Code; Antigravity built Draw It Back and Ink Witness.
+- **Haiku agents:** drafted the submission documents and evaluated Ink Witness.
 
 ## What we did from 2 to 4 December
 
@@ -54,7 +55,7 @@ The Frankenstein idea: the buzzer is the creature's nerves, the vision AI its ey
 - Corner heartbeat on by default.
 - Bar chart says the bar, not "Centre.", at the screen's middle.
 - Stay on line made noticeable (hold 60 ms, reach 32 px).
-- Guide my finger switched on by default; typed "guide me to A" now works.
+- Guide my finger is allowed by default in the build; each student switches it on in Settings (it starts off). Typed "guide me to A" works.
 - Help explains what the buzzes and tones mean.
 
 **App polish**
@@ -71,11 +72,22 @@ The Frankenstein idea: the buzzer is the creature's nerves, the vision AI its ey
 - Removed testing sessions that never happened.
 - Corrected test counts and claims about who wrote the hooks.
 
+## 5 Dec: Draw It Back and Ink Witness (STEM for Tomorrow)
+- **Draw It Back:** after exploring a triangle or graph, the student says or types "draw it back", redraws it from memory with one finger, and hears what differs (corner count, a misplaced corner, peak count). Checked on a computer only.
+- **Ink Witness:** a server check that a graph drawing matches its photo. It raised false warnings on photo-like test images (13 of 17), so it ships switched off. See `docs/stem/INK_WITNESS_EVAL.md`.
+
+## 6 Dec: overnight work (STEM for Tomorrow)
+- **Geometry:** "angle at B" (typed or spoken; en, hi, gu) speaks the printed angle, or a measured one to about 5 degrees; it refuses when unsure, in Raw Mode and on unknown corners.
+- **Bar charts:** "biggest", "smallest", "difference" and "total" are answered offline from bar values only.
+- **Draw It Back fixes:** taps and overshoots are not corners, wobble is ignored, open or crossed drawings say "not sure", and hidden corner names no longer leak to TalkBack.
+- Built overnight by Claude (Opus and Haiku) agents via Claude Code. Not tried on a phone or by a blind user. Help does not yet mention these commands on geometry diagrams.
+- Verified 2026-12-06, 12:45 IST, on the uncommitted tree: 4,048 frontend unit tests, 354 browser tests, backend pytest and ruff, `tsc` and build.
+
 ## 30 Nov to 5 Dec: graph landmarks (STEM for Tomorrow)
 - Finds every peak, trough and x-axis crossing on a graph curve (before: only the highest and lowest point).
 - Commands, typed or spoken: next or previous peak, next trough, next zero, and how many peaks, troughs or zeros.
 - Guide leads the finger to the landmark. Ask receives the counts and left-to-right order, not numeric values.
-- Accuracy (our test with the live backend, synthetic images, not photos): counts right on 7 of 8; 4 of those 7 were luck, because the backend infers an equation rather than tracing the curve. Using only printed equations was tried live: 4 of 8 right, worse, so it was reverted.
+- Accuracy (our test with the live backend, synthetic images, not photos): counts right on 7 of 8 (6 of 8 on the first try); 4 of those 7 were luck, because the backend infers an equation rather than tracing the curve. Using only printed equations was tried live: 4 of 8 right, worse, so it was reverted.
 
 ## Where the work departs from Kiro's spec
 `.kiro/` was **not** updated. A judge who reads it could notice:
@@ -90,7 +102,7 @@ The Frankenstein idea: the buzzer is the creature's nerves, the vision AI its ey
 
 ## Honest limitations
 - **No blind or low-vision student has tried it.**
-- **Graph landmarks:** computer-only checks; 7 of 8 counts were right on synthetic images, but 4 of those 7 were luck, because the backend infers an equation rather than tracing the curve.
+- **Graph landmarks:** computer-only checks; 7 of 8 counts were right on synthetic images (6 of 8 on the first try), but 4 of those 7 were luck, because the backend infers an equation rather than tracing the curve.
 - Most recent changes were checked only in an emulated phone and automated tests.
 - TalkBack, real vibration strength, device voices and the microphone need a real phone.
 - Hindi and Gujarati text is machine-translated and not reviewed.
