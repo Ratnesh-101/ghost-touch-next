@@ -9,6 +9,9 @@
  * - "help" (list commands)
  * - "faster" / "slower" / "normal speed" (speech rate setting)
  * - "next peak" / "previous trough" / "next zero" / "how many peaks" (graph landmarks)
+ * - "angle at B" / "what is the angle at B" (angle at a geometry corner, core/angle)
+ * - "which bar is biggest" / "which is smallest" / "difference between Q1 and Q4" / "total"
+ *   (bar charts only, when the caller passes hasBars; answered from bar values)
  *
  * All functions are pure and use scene data and geometry public exports only.
  */
@@ -26,7 +29,12 @@ import {
   resolveLandmarkStep,
   landmarkCountSpeech,
   type LandmarkCommand,
+  type GuideTarget,
 } from '../guide';
+import { angleAtCorner, hasCorner } from '../core/angle';
+import { canDrawBack } from '../core/drawBack';
+import { answerBarQuery, diffMeansBars, matchBarQuery, type BarQuery } from '../core/barQuery';
+import { barAnswerSpeech } from './barQuery';
 import { directionOf, nearestElement, type NearestElement } from '../core/compass';
 import { DEFAULT_RADII, hitTest } from '../core/hitTest';
 import { speakableName } from '../core/speakable';
@@ -53,6 +61,8 @@ export type CommandType =
   | 'draw_done'
   | 'draw_cancel'
   | 'landmark'
+  | 'angle_at'
+  | 'bar_query'
   | 'unknown';
 
 export interface ParsedCommand {
@@ -62,6 +72,7 @@ export interface ParsedCommand {
   readonly targetLabel?: string;
   readonly semanticTarget?: SemanticName;
   readonly landmark?: LandmarkCommand;
+  readonly barQuery?: BarQuery;
 }
 
 export interface ExploreCommandContext {
@@ -74,6 +85,8 @@ export interface ExploreCommandContext {
   readonly isGuiding?: boolean;
   readonly isGuideActive?: boolean;
   readonly isWalkActive?: boolean;
+  /** Raw Mode scene: angles are refused. */
+  readonly isRaw?: boolean;
 }
 
 export interface ExploreCommandResult {
@@ -86,6 +99,8 @@ export interface ExploreCommandResult {
   readonly stopGuide?: boolean;
   readonly stopWalk?: boolean;
   readonly walkRepeat?: boolean;
+  /** A bar answer with Guide on: show the usual "Guide me" offer for this target, as Ask does. */
+  readonly offerTarget?: GuideTarget;
 }
 
 function normalizeInput(input: string): string {
@@ -301,14 +316,52 @@ const RATE_FAST_SPEC = makePhraseSpec(RATE_FAST_PHRASES);
 const RATE_SLOW_SPEC = makePhraseSpec(RATE_SLOW_PHRASES);
 const RATE_NORMAL_SPEC = makePhraseSpec(RATE_NORMAL_PHRASES);
 
+/**
+ * "angle at B" phrases in en / hi / gu. The whole phrase must match (Requirement 45), with the
+ * corner name in the `(.+?)` group. Hindi: कोण; Gujarati: ખૂણો (also "corner"); both also take
+ * the English loan word as speech recognisers write it.
+ */
+const ANGLE_PATTERNS: readonly RegExp[] = [
+  /^(?:(?:what is|what's|whats|how big is|how large is) )?(?:the )?angle (?:at |of )?(?:the )?(?:corner |vertex |point )?(.+?)$/,
+  /^(?:कोण|एंगल) (.+?)(?: कितना है| कितने डिग्री है| क्या है)?$/,
+  /^(.+?) (?:पर|का) (?:कोण|एंगल)(?: कितना है| कितने डिग्री है| क्या है)?$/,
+  /^(?:ખૂણો|ખૂણા|એંગલ) (.+?)(?: કેટલો છે| કેટલા અંશ છે| શું છે)?$/,
+  /^(.+?) (?:પરનો|પર|નો) (?:ખૂણો|એંગલ)(?: કેટલો છે| કેટલા અંશ છે| શું છે)?$/,
+];
+
+/**
+ * The corner name of an angle command, lower-case Latin ("b", "abc"), or null. A name is one
+ * letter with up to two digits, or three letters ("angle ABC" means the corner in the middle).
+ * Spoken letters ("बी", "a b c") are joined into one name.
+ */
+export function matchAngleCommand(norm: string): string | null {
+  for (const re of ANGLE_PATTERNS) {
+    const m = re.exec(norm);
+    if (!m || !m[1]) continue;
+    let name = toPhoneticLatin(m[1]);
+    const tokens = name.split(' ');
+    if (tokens.length > 1 && tokens.every((tok) => /^[a-z]$/.test(tok))) name = tokens.join('');
+    if (/^(?:[a-z][0-9]{0,2}|[a-z]{3})$/.test(name)) return name;
+  }
+  return null;
+}
+
 /** Pure parser for voice commands supporting English, Hindi, and Gujarati. */
 export function parseExploreCommand(
   transcript: string,
   guideActiveOrOptions:
     | boolean
-    | { isGuideActive?: boolean; isWalkActive?: boolean; isDrawActive?: boolean } = false,
+    | {
+        isGuideActive?: boolean;
+        isWalkActive?: boolean;
+        isDrawActive?: boolean;
+        hasBars?: boolean;
+        /** The current scene: angle and bar-difference commands then need a real corner or bar. */
+        scene?: DiagramScene;
+      } = false,
 ): ParsedCommand {
   const norm = normalizeInput(transcript);
+  const scene = typeof guideActiveOrOptions === 'boolean' ? undefined : guideActiveOrOptions?.scene;
   const isDraw =
     typeof guideActiveOrOptions === 'boolean'
       ? false
@@ -346,6 +399,25 @@ export function parseExploreCommand(
   const landmark = matchLandmarkCommand(transcript);
   if (landmark) {
     return { type: 'landmark', landmark, raw: transcript };
+  }
+
+  // Angle at a corner works with Guide or Walk on; it only speaks.
+  // With a scene, only a real corner makes it the command; "angle sum", "angle at the top" go to Ask.
+  const angleLabel = matchAngleCommand(norm);
+  if (angleLabel !== null && (!scene || hasCorner(scene, angleLabel))) {
+    return { type: 'angle_at', targetLabel: angleLabel, raw: transcript };
+  }
+  // Bar-chart questions, only when the scene has bars. With Guide on, a bare "tallest bar"
+  // stays a Guide command below; a question ("which bar is tallest") is answered here.
+  if (typeof guideActiveOrOptions !== 'boolean' && guideActiveOrOptions?.hasBars) {
+    const barQuery = matchBarQuery(transcript);
+    if (
+      barQuery &&
+      (barQuery.question || !guideActiveOrOptions.isGuideActive) &&
+      (!scene || diffMeansBars(scene, barQuery))
+    ) {
+      return { type: 'bar_query', barQuery, raw: transcript };
+    }
   }
 
   const words = norm.length > 0 ? norm.split(' ') : [];
@@ -877,6 +949,34 @@ export function executeExploreCommand(
       };
     }
 
+    case 'angle_at': {
+      const name = cmd.targetLabel ?? '';
+      const ans = angleAtCorner(scene, name, { raw: ctx.isRaw });
+      if (ans.status === 'refused') {
+        const corner = ans.label ?? name.toUpperCase();
+        const key =
+          ans.reason === 'edgeCount'
+            ? (ans.edgeCount ?? 0) > 2
+              ? 'angle.refuse.edgesMany'
+              : 'angle.refuse.edgesFew'
+            : `angle.refuse.${ans.reason}`;
+        return { speech: tf(key, { name: corner }), earcon: 'error' };
+      }
+      const said = tf(ans.status === 'printed' ? 'angle.printed' : 'angle.computed', {
+        name: ans.label,
+        deg: String(ans.degrees),
+      });
+      const speech = ans.kind ? `${said} ${t(`angle.kind.${ans.kind}`)}` : said;
+      return { speech, earcon: 'success' };
+    }
+
+    case 'bar_query': {
+      if (!cmd.barQuery) {
+        return { speech: t('commands.unrecognized'), earcon: 'error' };
+      }
+      return barAnswerSpeech(answerBarQuery(scene, cmd.barQuery), Boolean(ctx.isGuideActive));
+    }
+
     case 'where_am_i': {
       const speech = whereAmI(scene, view, cursorNorm);
       return { speech, earcon: 'success' };
@@ -966,6 +1066,12 @@ export function executeExploreCommand(
     }
 
     case 'help': {
+      // NIGHT3: on a graph, list the graph commands (no "next corner"), plus draw it back where it can start.
+      if (scene.kind === 'function_graph' && !ctx.isRaw) {
+        const parts = [t('commands.helpGraph')];
+        if (canDrawBack(scene, { raw: false }) === null) parts.push(t('help.drawBack'));
+        return { speech: joinAnnouncements(parts), earcon: 'success' };
+      }
       return { speech: t('commands.help'), earcon: 'success' };
     }
 

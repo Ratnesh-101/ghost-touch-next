@@ -649,13 +649,17 @@ const LANDMARK_PHRASES: ReadonlyArray<readonly [LandmarkAction, LandmarkKind, re
   ['next', 'zero', [
     'next zero', 'next zero crossing', 'next crossing', 'next root', 'next x intercept', 'next xintercept',
     'अगला शून्य', 'अगले शून्य', 'अगला शून्य बिंदु',
+    'अगला कटान', 'अगले कटान', 'अगला x-अक्ष कटान',
     'આગલું શૂન્ય', 'આગળનું શૂન્ય', 'આગલા શૂન્ય',
+    'આગલું છેદન', 'આગળનું છેદન', 'આગલા છેદન', 'આગલું x-અક્ષ છેદન',
   ]],
   ['previous', 'zero', [
     'previous zero', 'previous zero crossing', 'previous crossing', 'previous root',
     'previous x intercept', 'previous xintercept',
     'पिछला शून्य', 'पिछले शून्य',
+    'पिछला कटान', 'पिछले कटान', 'पिछला x-अक्ष कटान',
     'પાછલું શૂન્ય', 'પાછલા શૂન્ય',
+    'પાછલું છેદન', 'પાછલા છેદન', 'પાછલું x-અક્ષ છેદન',
   ]],
   ['count', 'peak', [
     'how many peaks', 'how many peaks are there', 'count peaks', 'count the peaks', 'number of peaks',
@@ -673,7 +677,9 @@ const LANDMARK_PHRASES: ReadonlyArray<readonly [LandmarkAction, LandmarkKind, re
     'how many zeros', 'how many zeros are there', 'how many zero crossings', 'how many roots',
     'count zeros', 'count the zeros', 'number of zeros', 'how many crossings',
     'कितने शून्य', 'कितने शून्य हैं', 'शून्य कितने हैं',
+    'कितने कटान', 'कितने कटान हैं', 'कटान कितने हैं',
     'કેટલા શૂન્ય', 'કેટલા શૂન્ય છે', 'શૂન્ય કેટલા છે',
+    'કેટલા છેદન', 'કેટલા છેદન છે', 'છેદન કેટલા છે',
   ]],
 ];
 
