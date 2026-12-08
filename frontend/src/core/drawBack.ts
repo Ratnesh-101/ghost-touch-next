@@ -39,7 +39,7 @@ export const DRAW_BACK = {
   trimMinDeg: 25,         // only crossings at least this steep are corners
   trimSlack: 0.08,        // the crossed segment may stop this short of the crossing (bbox-diagonal units)
   bevelRadius: 0.18,     // two corners up to this far from where their outer sides meet are one, if ink reaches it:
-  bevelInk: 0.7,         // ... ink within this fraction of the meeting point's distance from the cut (and coverTol)
+  bevelInk: 0.8,         // ... ink within this fraction of the meeting point's distance from the cut (and coverTol)
   coverTol: 0.1,          // every target side must have ink within this of the matched corners' line (bbox-diagonal units)
   graphMinWidth: 0.25,    // drawing x-span / max(x-span, y-span)
   fitBox: 0.9,            // graphs are fitted uniformly into [0.05, 0.95]
