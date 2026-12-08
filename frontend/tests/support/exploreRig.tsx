@@ -61,6 +61,9 @@ export interface Rig {
   playEarcon: ReturnType<typeof vi.fn>;
   vibrate: ReturnType<typeof vi.fn>;
   setTone: ReturnType<typeof vi.fn>;
+  /** The panned guide tone and the click cue (Guide, near-line click, Sound Sketch). */
+  setGuideTone: ReturnType<typeof vi.fn>;
+  playClick: ReturnType<typeof vi.fn>;
   onBack: ReturnType<typeof vi.fn>;
   container: HTMLDivElement;
   down: (x: number, y: number, id?: number) => void;
@@ -178,6 +181,8 @@ export async function withExplore(
   const playEarcon = vi.fn();
   const vibrate = vi.fn(() => true);
   const setTone = vi.fn();
+  const setGuideTone = vi.fn();
+  const playClick = vi.fn();
   const onBack = vi.fn();
   let resolveListenRaw: (text: string) => void = () => {};
   const listen = vi.fn(
@@ -192,10 +197,10 @@ export async function withExplore(
     audio: {
       unlock: vi.fn(),
       setTone,
-      setGuideTone: vi.fn(),
+      setGuideTone,
       beep: vi.fn(),
       playEarcon,
-      playClick: vi.fn(),
+      playClick,
       state: 'running',
     },
     speech: {
@@ -237,6 +242,8 @@ export async function withExplore(
     playEarcon,
     vibrate,
     setTone,
+    setGuideTone,
+    playClick,
     onBack,
     container,
     down: (x, y, id = 1) => fire(canvas, 'pointerdown', x, y, id),

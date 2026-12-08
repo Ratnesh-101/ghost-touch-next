@@ -415,6 +415,7 @@ html.gt-spooky .gt-explore .gt-explore__canvas-container {
 .gt-explore .gt-explore__actions .gt-explore__correct,
 .gt-explore .gt-explore__actions .gt-explore__back,
 .gt-explore .gt-explore__actions .gt-explore__walk,
+.gt-explore .gt-explore__actions .gt-explore__sketch,
 .gt-explore .gt-explore__actions .gt-explore__guide-me {
   flex: 1 1 calc(25% - var(--gt-space-2xs, 4px));
   min-height: var(--gt-target, 48px);
@@ -491,7 +492,8 @@ html.gt-spooky .gt-explore .gt-explore__canvas-container {
   background: var(--gt-surface-hover, #1c1c2a);
 }
 
-.gt-explore__walk {
+.gt-explore__walk,
+.gt-explore__sketch {
   min-height: var(--gt-target, 48px);
   min-width: var(--gt-target, 48px);
   font-size: var(--gt-text-sm, 0.875rem);
@@ -502,7 +504,8 @@ html.gt-spooky .gt-explore .gt-explore__canvas-container {
   color: var(--gt-text, #eafff5);
 }
 
-.gt-explore__walk:hover:not(:disabled) {
+.gt-explore__walk:hover:not(:disabled),
+.gt-explore__sketch:hover:not(:disabled) {
   border-color: var(--gt-copper, var(--gt-line, #39ff88));
   background: var(--gt-surface-hover, #1c1c2a);
 }
@@ -1255,6 +1258,7 @@ html.gt-spooky .gt-explore .gt-explore__canvas-container {
   .gt-explore .gt-explore__actions .gt-explore__correct,
   .gt-explore .gt-explore__actions .gt-explore__back,
   .gt-explore .gt-explore__actions .gt-explore__walk,
+  .gt-explore .gt-explore__actions .gt-explore__sketch,
   .gt-explore .gt-explore__actions .gt-explore__guide-me {
     min-height: 48px;
     height: 48px;

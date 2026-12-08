@@ -28,7 +28,7 @@ import {
 import type { DiagramScene } from '../core/scene';
 import type { Target } from '../core/hitTest';
 import type { Effect } from '../core/hapticEngine';
-import { helpExtras, helpGraphKeys, helpSentences } from '../core/help';
+import { HELP_SKETCH_KEY, helpExtras, helpGraphKeys, helpSentences } from '../core/help';
 import { speakableName } from '../core/speakable';
 import { highlightFor, type Highlight } from '../core/highlight';
 import { FallbackHapticDriver, runEffects, runProximityEffects, type Drivers } from '../drivers';
@@ -45,6 +45,9 @@ import { canDrawBack, DRAW_BACK, gradeDrawing, type Pt } from '../core/drawBack'
 import { pitchForY } from '../core/pitch';
 import { executeExploreCommand, parseExploreCommand, whereAmI } from '../flow/commands';
 import { drawBackSpeech } from '../flow/drawBack';
+import { buildSketch } from '../core/sketch';
+import { sketchSummaryText } from '../flow/sketch';
+import { playSketch, type SketchPlayback } from '../drivers/sketchPlayer';
 import {
   templateWalk,
   startWalk,
@@ -636,6 +639,19 @@ export function Explore({
   const [walkPhase, setWalkPhase] = useState<WalkState['phase']>('idle');
   const walkIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [drawActive, setDrawActive] = useState(false);
+  // Sound Sketch ("Hear the shape"): the running playback, if any.
+  const sketchPlaybackRef = useRef<SketchPlayback | null>(null);
+  const sketchButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [isSketching, setIsSketching] = useState(false);
+  /** Stop a running Sound Sketch: tone off, timers cleared, no summary. True when one was running. */
+  const stopSketch = useCallback((): boolean => {
+    const playback = sketchPlaybackRef.current;
+    if (playback === null) return false;
+    sketchPlaybackRef.current = null;
+    playback.stop();
+    setIsSketching(false);
+    return true;
+  }, []);
   const drawActiveRef = useRef(false);
   drawActiveRef.current = drawActive;
   const strokesRef = useRef<Pt[][]>([]);
@@ -776,6 +792,7 @@ export function Explore({
   const hunt = useMemo(() => (isHuntEnvOn() ? huntWalk(scene, { raw: isRawScene }) : null), [scene, isRawScene]);
   const huntRunningRef = useRef<boolean>(false);
   const activeWalk = walk ?? hunt;
+  const sketch = useMemo(() => buildSketch(scene, { raw: isRawScene }), [scene, isRawScene]);
 
   const deriveAnnouncement = useCallback((): string => {
     const mode = isRawScene ? 'raw' : verified ? 'shared' : 'ai';
@@ -877,6 +894,7 @@ export function Explore({
   useEffect(() => {
     if (prevSceneRef.current !== scene) {
       prevSceneRef.current = scene;
+      stopSketch();
       if (guideController.current?.isGuiding()) {
         guideController.current.stop('user');
       }
@@ -1012,6 +1030,7 @@ export function Explore({
   };
 
   const startGuide = (target: ResolvedTarget): void => {
+    stopSketch();
     keepAliveTimer.current?.stop();
     sendProximityLift();
     drivers.haptics.stop();
@@ -1042,6 +1061,7 @@ export function Explore({
 
   const teardownForLeave = (): void => {
     leaving.current = true;
+    stopSketch();
     try {
       drivers.speech.cancelListen?.();
     } catch {
@@ -1147,6 +1167,7 @@ export function Explore({
 
   const handleStartHunt = (now = performance.now()): void => {
     if (hunt === null) return;
+    stopSketch();
     clearWalkInterval();
     walkRef.current = initialWalkState();
     walkSpeechRef.current = false;
@@ -1161,6 +1182,7 @@ export function Explore({
   };
 
   const handleStartWalk = (now = performance.now()): void => {
+    stopSketch();
     huntRunningRef.current = false;
     if (!walk) {
       speakWalkKey('walk.none', now);
@@ -1259,6 +1281,115 @@ export function Explore({
   };
   const huntTap = useTouchTap(handleHuntClick);
 
+  /** Speak one Sound Sketch line (unavailable / stopped / the summary) and show it. */
+  const speakSketchLine = (text: string): void => {
+    clearLiftSpeechQuietTimer();
+    const lang = LANG_BCP47[getLang()] ?? 'en-IN';
+    setStatusMessage(text);
+    try {
+      drivers.speech.speak(text, lang);
+      markSpeechStart();
+    } catch {
+      // speech is best-effort
+    }
+    lastSpokenRef.current = text;
+  };
+
+  /** Sound Sketch: play the ~4 s overview, then speak the count. Other modes and speech stop first. */
+  const startSketch = (): void => {
+    if (leaving.current) return;
+    stopSketch();
+    if (drawActiveRef.current) {
+      // The diagram is hidden while drawing it back; repeat how to finish instead.
+      speakSketchLine(t('drawBack.start'));
+      return;
+    }
+    if (sketch.status !== 'ok') {
+      speakSketchLine(t('sketch.unavailable'));
+      return;
+    }
+    const played = sketch;
+    guideController.current?.stop('user');
+    setOfferedTarget(null);
+    clearWalkInterval();
+    walkRef.current = initialWalkState();
+    walkSpeechRef.current = false;
+    huntRunningRef.current = false;
+    syncWalkPhase('idle');
+    keepAliveTimer.current?.stop();
+    sendProximityLift();
+    drivers.haptics.stop();
+    drivers.audio.unlock();
+    drivers.audio.setTone(null);
+    playingScanToneRef.current = false;
+    // Never sound the sweep over speech: whatever is being said stops now.
+    try {
+      drivers.speech.stopSpeaking?.();
+    } catch {
+      // ignore
+    }
+    setStatusMessage(t('sketch.playing'));
+    sketchPlaybackRef.current = playSketch(played.events, drivers.audio, () => {
+      sketchPlaybackRef.current = null;
+      setIsSketching(false);
+      if (leaving.current) return;
+      speakSketchLine(sketchSummaryText(played.summary));
+    });
+    setIsSketching(true);
+  };
+
+  const handleSketchClick = (): void => {
+    if (isBusy || leaving.current) return;
+    if (stopSketch()) {
+      speakSketchLine(t('sketch.stopped'));
+      return;
+    }
+    startSketch();
+  };
+  const sketchTap = useTouchTap(handleSketchClick);
+
+  // Any other touch, key or click anywhere stops a running Sound Sketch, as do a hidden tab and blur.
+  useEffect(() => {
+    if (!isSketching) return undefined;
+    const onInput = (e: Event): void => {
+      const btn = sketchButtonRef.current;
+      if (btn && e.target instanceof Node && btn.contains(e.target)) return;
+      stopSketch();
+    };
+    const onHidden = (): void => {
+      if (document.hidden) stopSketch();
+    };
+    const onBlur = (): void => {
+      stopSketch();
+    };
+    document.addEventListener('pointerdown', onInput, true);
+    document.addEventListener('keydown', onInput, true);
+    document.addEventListener('click', onInput, true);
+    document.addEventListener('visibilitychange', onHidden);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      document.removeEventListener('pointerdown', onInput, true);
+      document.removeEventListener('keydown', onInput, true);
+      document.removeEventListener('click', onInput, true);
+      document.removeEventListener('visibilitychange', onHidden);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [isSketching, stopSketch]);
+
+  // A new timeline (scene or Raw Mode changed) stops the old one.
+  useEffect(() => {
+    stopSketch();
+  }, [sketch, stopSketch]);
+
+  // Leaving the screen (unmount) stops it too.
+  useEffect(
+    () => () => {
+      sketchPlaybackRef.current?.stop();
+      sketchPlaybackRef.current = null;
+    },
+    [],
+  );
+
   const stepWalkTouch = (
     target: Target,
     finger: ScreenPoint,
@@ -1298,6 +1429,7 @@ export function Explore({
   };
 
   const startDrawBack = (): void => {
+    stopSketch();
     const lang = LANG_BCP47[getLang()] ?? 'en-IN';
     const refused = canDrawBack(sceneRef.current, { raw: isRawScene });
     if (refused) {
@@ -1465,6 +1597,10 @@ export function Explore({
       finishDrawBack();
       return true;
     }
+    if (cmd.type === 'sound_sketch') {
+      startSketch();
+      return true;
+    }
     if (cmd.type === 'draw_cancel') {
       cancelDrawBack();
       return true;
@@ -1566,6 +1702,7 @@ export function Explore({
   const handleVoiceAsk = async (): Promise<void> => {
     // GT-01: Re-entry guard for handleVoiceAsk
     if (busyRef.current || askManager.current.isBusy()) return;
+    stopSketch();
     busyRef.current = true;
     clearLongPressTimer();
     keepAliveTimer.current?.stop();
@@ -1730,6 +1867,7 @@ export function Explore({
   const handleTextSubmit = async (): Promise<void> => {
     // GT-01: Re-entry guard
     if (busyRef.current || askManager.current.isBusy()) return;
+    stopSketch();
     if (!questionText.trim()) {
       const msg = t('ask.errorEmpty');
       setStatusMessage(msg);
@@ -2230,6 +2368,7 @@ export function Explore({
     guideController.current = gc;
 
     const unbindBack = subscribeBack(() => {
+      stopSketch();
       keepAliveTimer.current?.stop();
       sendProximityLift();
       if (guideController.current?.isGuiding()) {
@@ -2271,6 +2410,7 @@ export function Explore({
     // GT-04: Clear active pointers, primary pointer, and engine tone on visibilitychange hidden or window blur
     const handleVisibilityChange = (): void => {
       if (document.hidden) {
+        stopSketch();
         keepAliveTimer.current?.stop();
         sendProximityLift();
         if (guideController.current?.isGuiding()) {
@@ -2300,6 +2440,7 @@ export function Explore({
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     const handleWindowBlur = (): void => {
+      stopSketch();
       keepAliveTimer.current?.stop();
       sendProximityLift();
       if (guideController.current?.isGuiding()) {
@@ -2992,6 +3133,8 @@ export function Explore({
       drivers.audio.setTone(pitchForY(norm.y));
       return;
     }
+    // A finger that was already down when Sound Sketch started still stops it when it moves.
+    stopSketch();
     const coords = getCanvasCoords(e);
     const now = performance.now();
     const view = viewportRef.current;
@@ -3289,6 +3432,7 @@ export function Explore({
    * (corner pulse + label, line buzz, bar label + pitch, curve tone) through the drivers.
    */
   const handleFeatureFocus = (feature: A11yFeature): void => {
+    stopSketch();
     if (leaving.current || askActive.current) return;
     const lang = LANG_BCP47[getLang()] ?? 'en-IN';
     try {
@@ -3375,7 +3519,9 @@ export function Explore({
             hasBars: (cur.bars?.length ?? 0) > 0,
           });
     const graph = helpGraphKeys({ kind: cur.kind, raw: isRawScene });
-    const text = joinAnnouncements([...sentences, ...extras, ...graph].map((k) => t(k)));
+    // Sound Sketch: named on graphs and bar charts; geometry Help stays fixed (oracles E2/E4).
+    const sketchHelp = cur.kind !== 'geometry' && sketch.status === 'ok' ? [HELP_SKETCH_KEY] : [];
+    const text = joinAnnouncements([...sentences, ...extras, ...graph, ...sketchHelp].map((k) => t(k)));
     const lang = LANG_BCP47[getLang()] ?? 'en-IN';
     drivers.speech.speak(text, lang);
     markSpeechStart();
@@ -3626,6 +3772,22 @@ export function Explore({
                   style={{ minWidth: '48px', minHeight: '48px' }}
                 >
                   {isWalkRunning ? t('walk.next') : t('walk.start')}
+                </AccessibleButton>
+              )}
+              {sketch.status === 'ok' && (
+                <AccessibleButton
+                  ref={sketchButtonRef}
+                  data-testid="explore-sketch"
+                  className="gt-control gt-explore__sketch"
+                  onPointerDown={sketchTap.onPointerDown}
+                  onPointerUp={sketchTap.onPointerUp}
+                  onPointerCancel={sketchTap.onPointerCancel}
+                  onClick={sketchTap.onClick}
+                  disabled={isBusy}
+                  aria-label={t('sketch.button')}
+                  style={{ minWidth: '48px', minHeight: '48px' }}
+                >
+                  {t('sketch.button')}
                 </AccessibleButton>
               )}
               <AccessibleButton

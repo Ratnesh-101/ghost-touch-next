@@ -33,12 +33,19 @@ export type HelpExtraKey = (typeof HELP_EXTRA_KEYS)[number];
  */
 export const HELP_GRAPH_KEY = 'help.graph';
 
+/**
+ * Sound Sketch ("Hear the shape"): spoken last on graphs and bar charts that can play it. Geometry
+ * Help is fixed by older oracles (E2/E4), so the screen does not add it there.
+ */
+export const HELP_SKETCH_KEY = 'help.sketch';
+
 /** Every i18n key the Help feature needs in en, hi and gu. */
 export const HELP_I18N_KEYS: readonly string[] = [
   HELP_BUTTON_KEY,
   ...HELP_KEYS,
   ...HELP_EXTRA_KEYS,
   HELP_GRAPH_KEY,
+  HELP_SKETCH_KEY,
 ];
 
 export interface HelpContext {

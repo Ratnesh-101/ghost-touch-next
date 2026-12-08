@@ -42,6 +42,7 @@ import { walkCommandOf } from '../core/walk';
 import { joinAnnouncements } from './explore';
 import { buildOverview } from './overview';
 import { drawBackPhrases } from './drawBack';
+import { sketchPhrases } from './sketch';
 import { walkPhrases } from './walk';
 import { t, tf } from '../i18n';
 
@@ -63,6 +64,7 @@ export type CommandType =
   | 'landmark'
   | 'angle_at'
   | 'bar_query'
+  | 'sound_sketch'
   | 'unknown';
 
 export interface ParsedCommand {
@@ -376,6 +378,11 @@ export function parseExploreCommand(
     if (cancelList.includes(norm)) {
       return { type: 'draw_cancel', raw: transcript };
     }
+  }
+
+  // Sound Sketch: the whole phrase only ("hear the shape"), never a word inside a question.
+  if (sketchPhrases().map(normalizeInput).includes(norm)) {
+    return { type: 'sound_sketch', raw: transcript };
   }
 
   const drawBackList = drawBackPhrases('drawBack.phrases').map(normalizeInput).filter(Boolean);

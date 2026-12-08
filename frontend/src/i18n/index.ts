@@ -660,6 +660,7 @@ const en: Record<string, string> = {
   'help.angle': 'Ask angle at B to hear the angle at a corner.',
   'help.bars': 'Ask which bar is biggest, the total, or the difference between two bars.',
   'help.graph': 'Ask how many peaks, how many zeros, or next peak.',
+  'help.sketch': 'Press Hear the shape for a short sound picture of the whole diagram.',
 
   // Planchette "Walk me through" (Requirement 51, Lane hi10)
   'walk.start': 'Walk me through',
@@ -711,6 +712,13 @@ const en: Record<string, string> = {
   'walk.hunt.done': 'You caught all {count}. Tap Ghost hunt to play again.',
   'walk.hunt.none': 'There is no hunt for this picture.',
   'hunt.start': 'Ghost hunt',
+
+  // Sound Sketch (Hear the shape)
+  'sketch.button': 'Hear the shape',
+  'sketch.phrases': 'hear the shape, play the shape, sound sketch, hear the diagram',
+  'sketch.playing': 'Listen: the shape from left to right.',
+  'sketch.stopped': 'Stopped hearing the shape.',
+  'sketch.unavailable': 'Hear the shape is not available for this diagram.',
 
   // Draw It Back
   'drawBack.phrases': 'draw it back, draw back, draw from memory',
@@ -1447,6 +1455,7 @@ const hi: Record<string, string> = {
   'help.angle': 'किसी कोने का कोण सुनने के लिए पूछें, B पर कोण।',
   'help.bars': 'पूछें, कौन सा बार सबसे बड़ा है, कुल कितना है, या दो स्तंभों में अंतर।',
   'help.graph': 'पूछें, कितने शिखर, कितने कटान, या अगला शिखर।',
+  'help.sketch': 'पूरे चित्र की छोटी ध्वनि-तस्वीर के लिए आकार सुनें दबाएँ।',
 
   // Planchette "Walk me through" (Requirement 51, Lane hi10)
   'walk.start': 'मुझे समझाएं',
@@ -1499,6 +1508,13 @@ const hi: Record<string, string> = {
     'आपने सभी {count} को पकड़ लिया। फिर से खेलने के लिए घोस्ट हंट पर टैप करें।',
   'walk.hunt.none': 'इस चित्र के लिए कोई हंट नहीं है।',
   'hunt.start': 'घोस्ट हंट',
+
+  // Sound Sketch (Hear the shape)
+  'sketch.button': 'आकार सुनें',
+  'sketch.phrases': 'आकार सुनें, आकार सुनाओ, आकार सुनो, साउंड स्केच',
+  'sketch.playing': 'सुनिए: आकार, बाएँ से दाएँ।',
+  'sketch.stopped': 'आकार सुनाना बंद।',
+  'sketch.unavailable': 'इस चित्र के लिए आकार सुनना उपलब्ध नहीं है।',
 
   // Draw It Back
   'drawBack.phrases': 'वापस बनाओ, याद से बनाओ, ड्रॉ इट बैक',
@@ -2223,6 +2239,7 @@ const gu: Record<string, string> = {
   'help.angle': 'કોઈ ખૂણાનું માપ સાંભળવા માટે પૂછો, B પરનો ખૂણો.',
   'help.bars': 'પૂછો, સૌથી મોટો કયો છે, કુલ કેટલું છે, અથવા બે સ્તંભ વચ્ચે તફાવત.',
   'help.graph': 'પૂછો, કેટલા શિખર, કેટલા છેદન, અથવા આગલું શિખર.',
+  'help.sketch': 'આખી આકૃતિના ટૂંકા ધ્વનિ-ચિત્ર માટે આકાર સાંભળો દબાવો.',
 
   // Planchette "Walk me through" (Requirement 51, Lane hi10)
   'walk.start': 'મને સમજાવો',
@@ -2275,6 +2292,13 @@ const gu: Record<string, string> = {
     'તમે બધા {count} ને પકડી લીધા. ફરી રમવા માટે ગોસ્ટ હન્ટ પર ટેપ કરો.',
   'walk.hunt.none': 'આ આકૃતિ માટે કોઈ હન્ટ નથી.',
   'hunt.start': 'ગોસ્ટ હન્ટ',
+
+  // Sound Sketch (Hear the shape)
+  'sketch.button': 'આકાર સાંભળો',
+  'sketch.phrases': 'આકાર સાંભળો, આકાર સંભળાવો, સાઉન્ડ સ્કેચ',
+  'sketch.playing': 'સાંભળો: આકાર, ડાબેથી જમણે.',
+  'sketch.stopped': 'આકાર સંભળાવવાનું બંધ.',
+  'sketch.unavailable': 'આ આકૃતિ માટે આકાર સાંભળવું ઉપલબ્ધ નથી.',
 
   // Draw It Back
   'drawBack.phrases': 'પાછું દોરો, યાદથી દોરો, ડ્રો ઇટ બેક',

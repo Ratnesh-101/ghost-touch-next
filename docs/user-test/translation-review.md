@@ -1089,3 +1089,16 @@ Found missing by the i18n audit (`docs/stem/I18N_AUDIT.md`, defect 1). Hindi and
 | `camera.denied (spoken)` | Camera permission was blocked. Press Take photo again to use the phone camera app instead. | कैमरे की अनुमति रोकी गई। फ़ोन का कैमरा ऐप इस्तेमाल करने के लिए फोटो लें फिर से दबाएं। | કેમેરાની પરવાનગી અવરોધિત છે. ફોનની કેમેરા એપ વાપરવા માટે ફરીથી ફોટો લો દબાવો. | | | | I18N-audit; machine-translated, needs native review |
 | `camera.failed (spoken)` | The camera could not start. Press Take photo again to use the phone camera app instead. | कैमरा शुरू नहीं हो सका। फ़ोन का कैमरा ऐप इस्तेमाल करने के लिए फोटो लें फिर से दबाएं। | કેમેરા શરૂ થઈ શક્યો નહીં. ફોનની કેમેરા એપ વાપરવા માટે ફરીથી ફોટો લો દબાવો. | | | | I18N-audit; machine-translated, needs native review |
 | `ink.mismatch (spoken)` | This curve may not match the page. | यह वक्र शायद पेज से मेल न खाए। | આ વક્ર કદાચ પાના સાથે મેળ ન ખાય. | | | | I18N-audit; machine-translated, needs native review |
+
+## 41. Sound Sketch (Hear the shape)
+
+Hindi and Gujarati are machine translations and have not had native review. The spoken count after the sound reuses existing reviewed-or-pending keys (`overview.geometry.corners_*`, `overview.bars.count_*`, `overview.function.curves_*`, `landmark.count.peak.*`, `landmark.none.peak`).
+
+| Key | English | Hindi | Gujarati | Hindi OK? | Gujarati OK? | Better wording | Notes |
+| :--- | :--- | :--- | :--- | :---: | :---: | :--- | :--- |
+| `sketch.button` | Hear the shape | आकार सुनें | આકાર સાંભળો | | | | Sound Sketch; machine-translated, needs native review |
+| `sketch.phrases` | hear the shape, play the shape, sound sketch, hear the diagram | आकार सुनें, आकार सुनाओ, आकार सुनो, साउंड स्केच | આકાર સાંભળો, આકાર સંભળાવો, સાઉન્ડ સ્કેચ | | | | Sound Sketch; machine-translated, needs native review |
+| `sketch.playing` | Listen: the shape from left to right. | सुनिए: आकार, बाएँ से दाएँ। | સાંભળો: આકાર, ડાબેથી જમણે. | | | | Sound Sketch; machine-translated, needs native review |
+| `sketch.stopped (spoken)` | Stopped hearing the shape. | आकार सुनाना बंद। | આકાર સંભળાવવાનું બંધ. | | | | Sound Sketch; machine-translated, needs native review |
+| `sketch.unavailable (spoken)` | Hear the shape is not available for this diagram. | इस चित्र के लिए आकार सुनना उपलब्ध नहीं है। | આ આકૃતિ માટે આકાર સાંભળવું ઉપલબ્ધ નથી. | | | | Sound Sketch; machine-translated, needs native review |
+| `help.sketch (spoken)` | Press Hear the shape for a short sound picture of the whole diagram. | पूरे चित्र की छोटी ध्वनि-तस्वीर के लिए आकार सुनें दबाएँ। | આખી આકૃતિના ટૂંકા ધ્વનિ-ચિત્ર માટે આકાર સાંભળો દબાવો. | | | | Sound Sketch; machine-translated, needs native review |
