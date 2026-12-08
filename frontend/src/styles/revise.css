@@ -1,0 +1,271 @@
+/**
+ * Styles for Revise from memory screen in Frankenstein Lab Theme.
+ *
+ * Fixed layout invariant:
+ * - Status card has a fixed height (`5.5rem`) and footer has a fixed height (`64px`).
+ * - Non-quiz states render inside `.gt-revise__overlay` (`position: absolute; inset: 0`)
+ *   over the canvas container rather than reflowing the flex column.
+ * - Therefore the `<canvas>` box never changes size or position across states.
+ */
+
+.gt-revise {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding-top: max(var(--gt-space-sm, 12px), env(safe-area-inset-top, 0px));
+  padding-right: max(var(--gt-space-md, 16px), env(safe-area-inset-right, 0px));
+  padding-bottom: max(var(--gt-space-md, 16px), env(safe-area-inset-bottom, 0px));
+  padding-left: max(var(--gt-space-md, 16px), env(safe-area-inset-left, 0px));
+  box-sizing: border-box;
+  overflow-y: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  color: var(--gt-text, #eafff5);
+}
+
+.gt-revise::-webkit-scrollbar {
+  display: none;
+}
+
+.gt-revise__header {
+  flex: 0 0 auto;
+  margin-bottom: var(--gt-space-xs, 8px);
+  padding-bottom: var(--gt-space-xs, 8px);
+  border-bottom: 1px dashed var(--gt-bone, var(--gt-border-subtle, #30363d));
+}
+
+.gt-revise__heading {
+  margin: 0;
+  font-size: var(--gt-text-xl, 1.25rem);
+  font-weight: 800;
+  color: var(--gt-line, var(--gt-green, #39ff88));
+  text-shadow: 0 0 12px var(--gt-green-glow, rgba(57, 255, 136, 0.35));
+}
+
+.gt-revise__status-card {
+  position: relative;
+  flex: 0 0 auto;
+  height: 5.5rem;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: var(--gt-space-xs, 8px);
+  background: var(--gt-surface-card, #12121b);
+  border: 2px solid var(--gt-line, #39ff88);
+  border-radius: var(--gt-radius-md, 12px);
+  padding: 8px var(--gt-space-md, 16px);
+  margin-bottom: var(--gt-space-xs, 8px);
+  box-shadow: 0 2px 10px var(--gt-shadow-ambient, rgba(0, 0, 0, 0.5));
+}
+
+.gt-revise__status {
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--gt-text-sm, 0.875rem);
+  line-height: 1.45;
+  color: var(--gt-text, #eafff5);
+  font-weight: 500;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.gt-revise__canvas-container {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: var(--gt-bg, #0b0e0c);
+  border: 2px solid var(--gt-line, #39ff88);
+  border-radius: var(--gt-radius-lg, 16px);
+  touch-action: none;
+}
+
+.gt-revise__canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  background-color: var(--gt-bg, #0b0e0c);
+  border-radius: var(--gt-radius-sm, 8px);
+  outline: none;
+  cursor: crosshair;
+}
+
+.gt-revise__canvas:focus-visible {
+  outline: 3px solid var(--gt-focus, #39ff88);
+  outline-offset: -3px;
+}
+
+.gt-revise__canvas--locked {
+  pointer-events: none;
+  cursor: default;
+}
+
+.gt-revise__overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--gt-space-md, 16px);
+  padding: var(--gt-space-lg, 20px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  background: var(--gt-bg, #0b0e0c);
+  color: var(--gt-text, #eafff5);
+}
+
+.gt-revise__overlay--choices {
+  justify-content: flex-start;
+  padding: var(--gt-space-md, 16px);
+}
+
+.gt-revise__choices-inner {
+  margin: auto 0;
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--gt-space-sm, 12px);
+}
+
+.gt-revise__overlay-prompt {
+  margin: 0;
+  font-size: var(--gt-text-base, 1rem);
+  line-height: 1.4;
+  font-weight: 700;
+  color: var(--gt-text, #eafff5);
+}
+
+.gt-revise__choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gt-space-xs, 8px);
+  width: 100%;
+}
+
+.gt-revise__choice-btn {
+  width: 100%;
+  min-width: max(var(--gt-target, 48px), 48px);
+  min-height: max(var(--gt-target, 48px), 52px);
+  padding: 12px 16px;
+  font-family: inherit;
+  font-size: var(--gt-text-base, 1rem);
+  line-height: 1.25;
+  font-weight: 700;
+  border-radius: var(--gt-radius-md, 12px);
+  border: 2px solid var(--gt-copper, var(--gt-border-subtle, #30363d));
+  background: var(--gt-surface, #141c17);
+  color: var(--gt-text, #eafff5);
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.gt-revise__choice-btn:hover:not(:disabled) {
+  border-color: var(--gt-cyan, var(--gt-line, #39ff88));
+  background: var(--gt-surface-hover, #1b261f);
+}
+
+.gt-revise__choice-btn:focus,
+.gt-revise__choice-btn:focus-visible {
+  outline: 3px solid var(--gt-focus, var(--gt-cyan, #39ff88));
+  outline-offset: 2px;
+}
+
+.gt-revise__overlay-text {
+  margin: 0;
+  max-width: 34ch;
+  font-size: var(--gt-text-base, 1rem);
+  line-height: 1.5;
+  color: var(--gt-bone, var(--gt-text-muted, #a8c5b5));
+}
+
+.gt-revise__mascot {
+  color: var(--gt-line, #39ff88);
+  opacity: 0.9;
+}
+
+.gt-revise__footer {
+  flex: 0 0 auto;
+  height: 64px;
+  margin-top: var(--gt-space-xs, 8px);
+  display: flex;
+  align-items: stretch;
+  gap: var(--gt-space-2xs, 4px);
+  width: 100%;
+}
+
+.gt-revise__btn {
+  flex: 1 1 0;
+  min-width: var(--gt-target, 48px);
+  min-height: var(--gt-target, 48px);
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: var(--gt-text-sm, 0.875rem);
+  line-height: 1.15;
+  font-weight: 700;
+  border-radius: var(--gt-radius-md, 12px);
+  border: 2px solid var(--gt-copper, var(--gt-border-subtle, #30363d));
+  background: var(--gt-surface, #141c17);
+  color: var(--gt-text, #eafff5);
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.gt-revise__btn--primary {
+  border-color: var(--gt-cyan, var(--gt-line, #39ff88));
+  background: var(--gt-surface-active, #183324);
+  color: var(--gt-text-primary, var(--gt-text, #eafff5));
+}
+
+.gt-revise__btn--stop {
+  flex: 0 0 auto;
+  min-width: 72px;
+  border-color: var(--gt-copper, var(--gt-border-subtle, #30363d));
+}
+
+.gt-revise__btn:hover:not(:disabled) {
+  border-color: var(--gt-cyan, var(--gt-line, #39ff88));
+  background: var(--gt-surface-hover, #1b261f);
+}
+
+.gt-revise__btn:focus,
+.gt-revise__btn:focus-visible {
+  outline: 3px solid var(--gt-focus, var(--gt-cyan, #39ff88));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gt-revise,
+  .gt-revise * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

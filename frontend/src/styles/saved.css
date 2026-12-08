@@ -319,6 +319,30 @@ html.gt-spooky .gt-saved__empty-state {
   outline-offset: 2px;
 }
 
+.gt-saved__revise-row {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.gt-saved__btn--revise {
+  min-width: var(--gt-target, 48px);
+  min-height: var(--gt-target, 48px);
+  width: 100%;
+  background: var(--gt-surface-active, #183324);
+  border: 2px solid var(--gt-cyan, var(--gt-line, #39ff88));
+  color: var(--gt-text-primary, var(--gt-text, #eafff5));
+}
+
+.gt-saved__btn--revise:hover {
+  background: var(--gt-surface-hover, #1c1c2a);
+}
+
+.gt-saved__btn--revise:focus,
+.gt-saved__btn--revise:focus-visible {
+  outline: 3px solid var(--gt-focus, var(--gt-cyan, var(--gt-green, #39ff88)));
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .gt-saved,
   .gt-saved * {

@@ -20,6 +20,7 @@ import {
 } from '../flow/saved';
 import { joinAnnouncements } from '../flow/explore';
 import type { DiagramStore } from '../drivers/diagramStore';
+import type { ReviseStore } from '../drivers/reviseStore';
 import type { SpeechDriver } from '../drivers/speech';
 import { AccessibleButton } from '../components/AccessibleButton';
 import { BackChevron } from '../components/BackChevron';
@@ -36,6 +37,8 @@ export interface SavedDiagramsProps {
   speech: SpeechDriver;
   onOpen: (scene: DiagramScene, title: string, id?: string) => void;
   onBack: () => void;
+  onRevise?: () => void;
+  reviseStore?: ReviseStore;
   lang?: Lang;
 }
 
@@ -44,6 +47,8 @@ export function SavedDiagrams({
   speech,
   onOpen,
   onBack,
+  onRevise,
+  reviseStore,
   lang: propLang,
 }: SavedDiagramsProps): JSX.Element {
   const currentLang = useSyncExternalStore(subscribeLang, getLang, getLang);
@@ -134,6 +139,7 @@ export function SavedDiagrams({
       entry.id,
       () => activeRef.current,
       () => {
+        reviseStore?.removeDiagram(entry.id);
         // One message, spoken once: a state updater must stay pure, and a second `say` would
         // cut the first one off (CORE-07).
         const remaining = entriesRef.current.filter((e) => e.id !== entry.id);
@@ -185,6 +191,19 @@ export function SavedDiagrams({
           {status}
         </StatusText>
       </div>
+
+      {onRevise && (
+        <div className="gt-saved__revise-row">
+          <AccessibleButton
+            data-testid="saved-revise"
+            className="gt-saved__btn gt-saved__btn--revise gt-control"
+            aria-label={t('revise.button')}
+            onClick={onRevise}
+          >
+            {t('revise.button')}
+          </AccessibleButton>
+        </div>
+      )}
 
       {loading ? null : entries.length === 0 ? (
         <div className="gt-saved__empty-state">

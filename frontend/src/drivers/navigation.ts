@@ -22,12 +22,16 @@ export interface NavigationDriver {
   leaveCaptureEntry(): void;
   onCaptureBack(handler: () => void): () => void;
   replaceSavedEntryWithExplore(): void;
+  pushReviseEntry(): void;
+  leaveReviseEntry(): void;
+  onReviseBack(handler: () => void): () => void;
   leaveBuildEntry(): void;
   leaveExploreAndBuildEntries(): void;
 }
 
 let explorePushed = false;
 let savedPushed = false;
+let revisePushed = false;
 let correctPushed = false;
 let capturePushed = false;
 
@@ -171,6 +175,58 @@ export function replaceSavedEntry(): void {
     savedPushed = false;
     window.history.replaceState({ screen: 'capture' }, '', window.location.href);
   }
+}
+
+/**
+ * Pushes a history entry marked with `{ screen: 'revise' }`.
+ * Guarded against double effect runs in React StrictMode.
+ */
+export function pushReviseEntry(): void {
+  if (typeof window !== 'undefined' && window.history) {
+    if (revisePushed || window.history.state?.screen === 'revise') {
+      revisePushed = true;
+      return;
+    }
+    window.history.pushState({ screen: 'revise' }, '', window.location.href);
+    revisePushed = true;
+  }
+}
+
+/**
+ * Pops the revise history entry when leaving Revise by an on-screen UI action.
+ */
+export function leaveReviseEntry(): void {
+  if (typeof window !== 'undefined' && window.history) {
+    if (revisePushed) {
+      revisePushed = false;
+      armSuppression();
+      window.history.back();
+    }
+  }
+}
+
+/**
+ * Listens for back navigation away from Revise back to SavedDiagrams.
+ */
+export function onReviseBack(handler: () => void): () => void {
+  if (typeof window === 'undefined') {
+    return () => undefined;
+  }
+  const listener = (event: PopStateEvent): void => {
+    if (suppressNextPop) {
+      clearSuppression();
+      return;
+    }
+    if (event.state?.screen === 'revise') {
+      return;
+    }
+    revisePushed = false;
+    handler();
+  };
+  window.addEventListener('popstate', listener);
+  return () => {
+    window.removeEventListener('popstate', listener);
+  };
 }
 
 /**
@@ -325,6 +381,7 @@ export function leaveExploreAndBuildEntries(): void {
 export function _resetNavigationState(): void {
   explorePushed = false;
   savedPushed = false;
+  revisePushed = false;
   correctPushed = false;
   capturePushed = false;
   clearSuppression();
@@ -338,6 +395,9 @@ export function createBrowserNavigation(): NavigationDriver {
     pushSavedEntry,
     leaveSavedEntry,
     onSavedBack,
+    pushReviseEntry,
+    leaveReviseEntry,
+    onReviseBack,
     pushCorrectEntry,
     leaveCorrectEntry,
     leaveCorrectAndExploreEntries,

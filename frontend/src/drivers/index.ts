@@ -14,6 +14,10 @@ import { t, tf } from '../i18n';
 import { WebAudioDriver, type AudioContextFactory, type AudioDriver } from './audio';
 import { IDBDiagramStore, type DiagramStore } from './diagramStore';
 import {
+  LocalStorageReviseStore,
+  type ReviseStore,
+} from './reviseStore';
+import {
   FallbackHapticDriver,
   WebHapticDriver,
   type HapticDriver,
@@ -26,6 +30,12 @@ export { getEarconSteps, WebAudioDriver } from './audio';
 export type { ProximityEffect } from '../core/proximity';
 export type { DiagramStore, StoreResult } from './diagramStore';
 export { IDBDiagramStore, MemoryDiagramStore } from './diagramStore';
+export type { ReviseStore } from './reviseStore';
+export {
+  LocalStorageReviseStore,
+  MemoryReviseStore,
+  STORAGE_KEY_REVISE_STATE,
+} from './reviseStore';
 export type { HapticDriver } from './haptics';
 export { FallbackHapticDriver, WebHapticDriver } from './haptics';
 export {
@@ -55,6 +65,7 @@ export interface Drivers {
   audio: AudioDriver;
   speech: SpeechDriver;
   diagramStore: DiagramStore;
+  reviseStore?: ReviseStore;
 }
 
 export function createBrowserDrivers(
@@ -72,6 +83,7 @@ export function createBrowserDrivers(
     audio,
     speech: new WebSpeechDriver(),
     diagramStore: new IDBDiagramStore(),
+    reviseStore: new LocalStorageReviseStore(),
   };
 }
 

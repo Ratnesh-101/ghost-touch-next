@@ -68,6 +68,30 @@ function localizedKind(kind: string, lang: string): string {
 // ---------------------------------------------------------------------------
 
 /**
+ * The localized kind name alone (for example "Bar chart"). It has no title or labels, so it is
+ * safe to speak while a quiz answer is still hidden (a scene title may name the answer).
+ */
+export function savedKindName(scene: DiagramScene, lang: string = 'en'): string {
+  if (lang === 'en') {
+    return Object.prototype.hasOwnProperty.call(EN_QUIZ_KIND_NAMES, scene.kind)
+      ? EN_QUIZ_KIND_NAMES[scene.kind]!
+      : scene.kind;
+  }
+  return localizedKind(scene.kind, lang);
+}
+
+/**
+ * English spoken kind names for the quiz only. English saved titles keep the raw slug
+ * (Requirement 11.1), so these are not in KIND_NAMES.
+ */
+const EN_QUIZ_KIND_NAMES: Readonly<Record<string, string>> = {
+  geometry: 'Geometry',
+  function_graph: 'Graph',
+  bar_chart: 'Bar chart',
+  unknown: 'Diagram',
+};
+
+/**
  * Generate a display+spoken title for a scene.
  *
  * Priority:

@@ -20,7 +20,13 @@ import {
   type SavedDiagram,
 } from './core/savedDiagrams';
 import { saveDiagramWithEviction } from './flow/saved';
-import { createBrowserDrivers, renderSceneThumbnail, type Drivers } from './drivers';
+import {
+  createBrowserDrivers,
+  LocalStorageReviseStore,
+  renderSceneThumbnail,
+  type Drivers,
+  type ReviseStore,
+} from './drivers';
 import { isCaptureActive, takeInterruptedCapture } from './drivers/captureSession';
 import { markIntroPlayedThisLaunch } from './drivers/intro';
 import {
@@ -40,11 +46,14 @@ import {
   leaveExploreAndBuildEntries,
   leaveExploreEntry,
   leaveSavedEntry,
+  leaveReviseEntry,
   onCaptureBack,
   onCorrectBack,
+  onReviseBack,
   onSavedBack,
   pushCaptureEntry,
   pushCorrectEntry,
+  pushReviseEntry,
   pushSavedEntry,
   replaceSavedEntryWithExplore,
 } from './drivers/navigation';
@@ -70,6 +79,7 @@ import { Correct } from './screens/Correct';
 import { Debug } from './screens/Debug';
 import { Explore } from './screens/Explore';
 import { Build } from './screens/Build';
+import { Revise } from './screens/Revise';
 import { SavedDiagrams } from './screens/SavedDiagrams';
 import { ShareError as ShareErrorScreen, shareErrorMessage } from './screens/ShareError';
 import { Start } from './screens/Start';
@@ -263,6 +273,7 @@ type View =
     }
   | { screen: 'correct'; scene: DiagramScene }
   | { screen: 'saved' }
+  | { screen: 'revise' }
   | { screen: 'teach'; scene?: DiagramScene }
   | { screen: 'build' }
   | { screen: 'shareError'; code: ShareErrorCode; announced: string }
@@ -347,6 +358,14 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
   const pendingStorageError = useRef<string | null>(null);
   const lastSavedDiagramId = useRef<string | null>(null);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const fallbackReviseStoreRef = useRef<ReviseStore | null>(null);
+  const getReviseStore = (): ReviseStore => {
+    if (drivers.reviseStore) return drivers.reviseStore;
+    if (!fallbackReviseStoreRef.current) {
+      fallbackReviseStoreRef.current = new LocalStorageReviseStore();
+    }
+    return fallbackReviseStoreRef.current;
+  };
 
   // Explore opens the typing box at once when the browser cannot listen (task 93.3, Req 53.24d).
   const askBoxNext = (entry: string): string => withAskBoxNext(entry, drivers.speech.canListen === false);
@@ -608,6 +627,12 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
         const announced = t('host.capture.next');
         drivers.speech.speak(announced, LANG_BCP47[getLang()]);
         setView({ screen: 'capture', announced });
+      });
+    }
+    if (view.screen === 'revise') {
+      return onReviseBack(() => {
+        drivers.audio.playEarcon?.('back');
+        setView({ screen: 'saved' });
       });
     }
     if (view.screen === 'correct') {
@@ -976,6 +1001,16 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
     setView({ screen: 'saved' });
   };
 
+  const openRevise = (): void => {
+    pushReviseEntry();
+    setView({ screen: 'revise' });
+  };
+
+  const handleReviseBack = (): void => {
+    leaveReviseEntry();
+    setView({ screen: 'saved' });
+  };
+
   const handleSavedBack = (): void => {
     leaveSavedEntry();
     const announced = t('host.capture.next');
@@ -1117,7 +1152,16 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
           speech={drivers.speech}
           onOpen={handleSavedOpen}
           onBack={handleSavedBack}
+          onRevise={openRevise}
+          reviseStore={getReviseStore()}
           lang={currentLang}
+        />
+      );
+    case 'revise':
+      return (
+        <Revise
+          drivers={drivers.reviseStore ? drivers : { ...drivers, reviseStore: getReviseStore() }}
+          onBack={handleReviseBack}
         />
       );
     case 'teach':
