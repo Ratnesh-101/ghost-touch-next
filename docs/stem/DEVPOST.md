@@ -18,6 +18,10 @@ Ghost Touch is a web app (PWA) for Android Chrome. A student photographs a diagr
 
 **Also new, 6 Dec: geometry and bar questions.** On a geometry diagram, "angle at B" speaks the printed angle or a measured one to about 5 degrees. On bar charts, "biggest", "smallest", "difference" and "total" are answered offline from the bar values only. Draw It Back grading was fixed: taps and overshoots are not counted as corners, and open or crossed drawings are reported as "not sure". Built overnight by Claude Opus and Haiku agents via Claude Code; not tried on a phone or by a blind user. Help does not yet mention these commands on geometry diagrams.
 
+**Also new, 8 Dec: "Hear the shape" (Sound Sketch).** A button on Explore, or the spoken or typed phrase "hear the shape", plays a sound overview of the whole diagram in about 4 seconds. A tone sweeps from left to right: a higher point on the screen gives a higher pitch, and the stereo pan follows the position. A click marks each corner (or bar top), then the app speaks the count: corners, bars or curves. It names peaks only when the landmark finder is confident. For a closed shape the sweep goes round the outline, along the top and back along the bottom. Lines inside the outline are not heard. Unknown diagrams and Raw Mode say the feature is unavailable. A touch, a finger move, Ask, leaving the screen or a second press stops it. It does not vibrate. Built with Claude Code and reviewed by an Antigravity review that Claude Code checked finding by finding. The timings are proposals. Not tried on a phone or by a blind user.
+
+**Also new: "Revise from memory".** A spaced-repetition quiz over saved diagrams (Leitner boxes, review after 1, 2, 4, 8 or 16 days) that the student answers by touch (`frontend/src/core/revise.ts`, `flow/revise.ts`, `screens/Revise.tsx`). The diagram can still be felt while answering, so some questions can be solved by exploring rather than from memory. Checked by automated tests on a computer only; not tried on a phone or by a blind user.
+
 **Tried and switched off: Ink Witness.** A server check that a graph matches the photo gave false warnings on photo-like test images, so it is off by default (`docs/stem/INK_WITNESS_EVAL.md`).
 
 ## Impact
@@ -28,6 +32,7 @@ Ghost Touch is a web app (PWA) for Android Chrome. A student photographs a diagr
 ## Technical implementation
 - **Frontend:** React, Vite and TypeScript. The pure logic lives in `frontend/src/core/` (no browser APIs). Browser features (vibration, audio, speech, camera) live in `frontend/src/drivers/`.
 - **Landmarks:** `frontend/src/core/landmarks.ts` smooths the curve and finds peaks, troughs and zeros, with a confidence value for each.
+- **Sound Sketch:** `frontend/src/core/sketch.ts` builds the sweep timeline from the scene (pure, no browser APIs); `frontend/src/drivers/sketchPlayer.ts` plays it through the audio driver. `frontend/src/flow/sketch.ts` supplies the spoken count.
 - **Backend:** FastAPI and Python. A vision model extracts the scene. If it fails, Raw Mode uses OpenCV edge detection. For graphs, the backend computes the curve from an equation the model infers.
 - **Ask:** the scene facts, including the landmark facts, go to a text model that answers in one or two sentences.
 - **Tests:** Vitest with fast-check (property tests), Playwright (browser tests), pytest.
@@ -43,12 +48,13 @@ React 19, Vite 8, TypeScript, Vitest, fast-check, Playwright, vite-plugin-pwa, F
 - **Pre-existing (up to and including `b46a823`):** the core app: diagram capture and vision extraction, Raw Mode, touch haptics and tones, voice and typed Ask, and graph reading of the highest and lowest point. This work was also submitted to STEMergent and Kiroween 2026; the Kiroween submission (5 Dec) includes much of the new work. See `SUMMARY.md`.
 
 ## AI disclosure
-Most code in this project was written by AI tools: Kiro, Antigravity (`agy`, with Gemini models) and Claude Code (with Claude models). The owner, Ratnesh Singh, directed and reviewed the work. Graph landmarks was planned and judged by Opus agents and built with Claude Code, stress-tested by Antigravity and reviewed by Claude Code. Draw It Back and Ink Witness were planned and judged by Opus agents, built by Antigravity, evaluated by a Haiku agent and reviewed by Claude Code. The submission documents were drafted by a Haiku agent and reviewed by Claude Code. Git author names do not show which tool wrote what. The git history was rewritten during the hackathon, on 4 and 5 Dec 2026: two 11 Nov commits were re-authored to the owner, commits from 2 to 4 Dec were re-authored to the owner's identity, and co-author trailers were removed. File contents did not change.
+Most code in this project was written by AI tools: Kiro, Antigravity (`agy`, with Gemini models) and Claude Code (with Claude models). The owner, Ratnesh Singh, directed and reviewed the work. Graph landmarks was planned and judged by Opus agents and built with Claude Code, stress-tested by Antigravity and reviewed by Claude Code. Draw It Back and Ink Witness were planned and judged by Opus agents, built by Antigravity, evaluated by a Haiku agent and reviewed by Claude Code. Sound Sketch was built with Claude Code, after an Antigravity review that Claude Code checked. The submission documents were drafted by a Haiku agent and reviewed by Claude Code. Git author names do not show which tool wrote what. The git history was rewritten during the hackathon, on 4 and 5 Dec 2026: two 11 Nov commits were re-authored to the owner, commits from 2 to 4 Dec were re-authored to the owner's identity, and co-author trailers were removed. File contents did not change.
 
 ## Testing status
 - Verified on a computer (2026-12-06, 12:45 IST): 4,048 frontend unit tests passed (1 todo) in 321 files; 354 browser tests passed (2 skipped); backend pytest and ruff passed; `tsc` and the build OK. GitHub CI passed on `de26552`.
 - Checked on the owner's phone: the in-app camera takes a photo without the app restarting (5 Dec).
-- Not verified: real voice recognition, graph landmarks on a phone, or a real photographed graph.
+- Hear the shape: its own test runs are recorded in `docs/BUILD_LOG.md`, on a computer. This draft did not run them again. No phone run.
+- Not verified: real voice recognition, graph landmarks on a phone, Hear the shape on a phone, or a real photographed graph.
 
 ## Limitations
 - No blind or low-vision student has tried the app.
@@ -58,3 +64,4 @@ Most code in this project was written by AI tools: Kiro, Antigravity (`agy`, wit
 - Free-tier backend on Render can take 30 to 60 seconds to wake up.
 - Hindi and Gujarati text is machine translated and not reviewed.
 - Accessibility with TalkBack has not been tested in the full app.
+- Hear the shape has not been tried on a phone or by a blind user, and its timings are proposals.
