@@ -201,7 +201,8 @@ export function describeCorrectAnswer(
     const pos = bar
       ? getCoarsePosition({ x: (bar.x0 + bar.x1) / 2, y: (bar.y_top + bar.y_base) / 2 })
       : t('pos.centre');
-    const label = bar ? speakableName(bar.label, bar.id) : null;
+    // A bar id is internal ("b2"): name the bar only by its printed label, else by position.
+    const label = bar?.label?.trim() || null;
 
     if (
       question.promptKey === 'revise.prompt.tallestBar' ||

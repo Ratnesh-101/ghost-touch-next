@@ -118,6 +118,8 @@
 .gt-revise__overlay {
   position: absolute;
   inset: 0;
+  border-radius: inherit;
+  color-scheme: dark;
   z-index: 3;
   display: flex;
   flex-direction: column;
