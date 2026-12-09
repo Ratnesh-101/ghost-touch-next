@@ -214,6 +214,15 @@ const en: Record<string, string> = {
   'rate.setSlow': 'Speech rate set to slow.',
   'rate.setNormal': 'Speech rate set to normal.',
   'rate.setFast': 'Speech rate set to fast.',
+  // Speech voice picker
+  'voice.label': 'Speech voice',
+  'voice.automatic': 'Automatic',
+  'voice.preview': 'Preview',
+  'voice.sample': 'Point B, 3 centimetres.',
+  'voice.networkOption': '{name} (needs internet)',
+  'voice.ttsHint': "Better voices can be installed in your phone's Text-to-speech settings.",
+  'voice.setAutomatic': 'Voice set to automatic.',
+  'voice.setVoice': 'Voice set to {name}.',
   // Languages
   'lang.label': 'Language',
   'lang.en': 'English',
@@ -1054,6 +1063,15 @@ const hi: Record<string, string> = {
   'rate.setSlow': 'बोलने की गति धीमी कर दी गई है।',
   'rate.setNormal': 'बोलने की गति सामान्य कर दी गई है।',
   'rate.setFast': 'बोलने की गति तेज़ कर दी गई है।',
+  // Speech voice picker
+  'voice.label': 'बोलने की आवाज़',
+  'voice.automatic': 'स्वचालित',
+  'voice.preview': 'पूर्वावलोकन',
+  'voice.sample': 'बिंदु B, 3 सेंटीमीटर।',
+  'voice.networkOption': '{name} (इंटरनेट ज़रूरी है)',
+  'voice.ttsHint': 'फ़ोन की टेक्स्ट-टू-स्पीच सेटिंग्स में बेहतर आवाज़ें इंस्टॉल की जा सकती हैं।',
+  'voice.setAutomatic': 'आवाज़ स्वचालित पर सेट की गई।',
+  'voice.setVoice': 'आवाज़ {name} पर सेट की गई।',
   // Languages
   'lang.label': 'भाषा',
   'lang.en': 'अंग्रेज़ी',
@@ -1885,6 +1903,15 @@ const gu: Record<string, string> = {
   'rate.setSlow': 'વાણી ગતિ ધીમી કરી દેવામાં આવી છે.',
   'rate.setNormal': 'વાણી ગતિ સામાન્ય કરી દેવામાં આવી છે.',
   'rate.setFast': 'વાણી ગતિ ઝડપી કરી દેવામાં આવી છે.',
+  // Speech voice picker
+  'voice.label': 'બોલવાનો અવાજ',
+  'voice.automatic': 'આપોઆપ',
+  'voice.preview': 'પૂર્વાવલોકન',
+  'voice.sample': 'બિંદુ B, 3 સેન્ટિમીટર.',
+  'voice.networkOption': '{name} (ઇન્ટરનેટ જરૂરી છે)',
+  'voice.ttsHint': 'ફોનના ટેક્સ્ટ-ટુ-સ્પીચ સેટિંગ્સમાં વધુ સારા અવાજો ઇન્સ્ટોલ કરી શકાય છે.',
+  'voice.setAutomatic': 'અવાજ આપોઆપ પર સેટ થયો.',
+  'voice.setVoice': 'અવાજ {name} પર સેટ થયો.',
   // Languages
   'lang.label': 'ભાષા',
   'lang.en': 'અંગ્રેજી',

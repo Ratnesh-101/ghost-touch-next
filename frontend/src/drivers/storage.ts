@@ -41,6 +41,7 @@ export const STORAGE_KEY_DIRECTIONS = 'gt_directions_enabled';
 export const STORAGE_KEY_FINDING_SOUND = 'gt_finding_sound_enabled';
 export const STORAGE_KEY_STICKY_LINE = 'gt_sticky_line_enabled';
 export const STORAGE_KEY_CORNER_HEARTBEAT = 'gt_corner_heartbeat_enabled';
+export const STORAGE_KEY_VOICE_PREFIX = 'gt_speech_voice_';
 
 export type SettingsListener = (key?: string) => void;
 const settingsListeners = new Set<SettingsListener>();
@@ -146,4 +147,27 @@ export function _resetCornerHeartbeatSettingForTesting(): void {
   inMemoryCornerHeartbeatSetting = null;
   safeRemove(STORAGE_KEY_CORNER_HEARTBEAT);
   notifySettingsChanged(STORAGE_KEY_CORNER_HEARTBEAT);
+}
+
+/** Normalize a language or BCP-47 tag (e.g. 'en-IN' -> 'en') for per-language voice storage. */
+export function voiceStorageKey(lang: string): string {
+  const trimmed = lang.trim().toLowerCase();
+  const base = (trimmed.split(/[-_]/u)[0] ?? trimmed) || 'en';
+  return `${STORAGE_KEY_VOICE_PREFIX}${base}`;
+}
+
+export function getStoredVoiceForLang(lang: string): string | null {
+  const val = safeGet(voiceStorageKey(lang));
+  if (val === null || val.trim() === '') return null;
+  return val;
+}
+
+export function setStoredVoiceForLang(lang: string, voiceId: string | null): void {
+  const key = voiceStorageKey(lang);
+  if (voiceId === null || voiceId.trim() === '') {
+    safeRemove(key);
+  } else {
+    safeSet(key, voiceId);
+  }
+  notifySettingsChanged(key);
 }

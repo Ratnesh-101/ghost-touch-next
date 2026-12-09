@@ -44,13 +44,26 @@ export {
   type SpeakOptions,
   type SpeechDriver,
   type SpeechRateSetting,
+  type SpeechVoiceLike,
+  type VoiceMatchResult,
   BASE_SPEECH_RATE,
   SPEECH_RATE_MULTIPLIERS,
   DEFAULT_SPEECH_LANG,
+  findMatchingVoice,
   findVoiceForLang,
+  getVoiceId,
+  getVoicesForLang,
   WebSpeechDriver,
 } from './speech';
-export { safeGet, safeSet, safeRemove } from './storage';
+export {
+  getStoredVoiceForLang,
+  safeGet,
+  safeRemove,
+  safeSet,
+  setStoredVoiceForLang,
+  STORAGE_KEY_VOICE_PREFIX,
+  voiceStorageKey,
+} from './storage';
 export {
   type AudioElementLike,
   type AudioElementFactory,

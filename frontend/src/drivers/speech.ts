@@ -12,7 +12,13 @@
  */
 
 import { englishOnly, LANG_NAMES } from '../i18n';
-import { safeGet, safeSet } from './storage';
+import {
+  getStoredVoiceForLang,
+  safeGet,
+  safeSet,
+  setStoredVoiceForLang,
+  voiceStorageKey,
+} from './storage';
 
 /**
  * The language's English name for a spoken notice ("Hindi", not "HI"), GH-06.
@@ -63,9 +69,11 @@ export function setStoredSpeechRate(rate: SpeechRateSetting): void {
 }
 
 export interface SpeechVoiceLike {
+  readonly localService?: boolean;
   readonly lang: string;
   readonly name: string;
   readonly default?: boolean;
+  readonly voiceURI?: string;
 }
 
 export interface SpeakOptions {
@@ -101,6 +109,14 @@ export interface SpeechDriver {
   resetVoiceNotice?(lang?: string): void;
   /** Check whether speech synthesis is actively speaking */
   isSpeaking?(): boolean;
+  /** List installed voices from the speech synthesis engine */
+  getVoices?(): readonly SpeechVoiceLike[];
+  /** Get the saved preferred voice ID for a language, or null for Automatic */
+  getVoiceForLang?(lang: string): string | null;
+  /** Save a preferred voice ID for a language, or null to reset to Automatic */
+  setVoiceForLang?(lang: string, voiceId: string | null): void;
+  /** Subscribe to voice list updates (`voiceschanged`) */
+  subscribeVoices?(listener: () => void): () => void;
   /** Teardown lifecycle listeners and cancel speech if any */
   dispose?(): void;
 }
@@ -118,6 +134,9 @@ export interface SynthesisLike {
   cancel(): void;
   speak(utterance: never): void;
   getVoices?(): SpeechVoiceLike[];
+  addEventListener?(type: string, listener: (ev: unknown) => void): void;
+  removeEventListener?(type: string, listener: (ev: unknown) => void): void;
+  onvoiceschanged?: ((ev: unknown) => void) | null;
   readonly speaking?: boolean;
 }
 export interface RecognitionResultEventLike {
@@ -162,10 +181,64 @@ export interface VoiceMatchResult {
   hasVoiceForLang: boolean;
 }
 
-/** Pure helper to pick a system voice by language with prefix fallback and default. */
+/**
+ * How natural a system voice is likely to sound, judged by its name. Network voices are not preferred:
+ * they fall silent offline.
+ */
+function voiceQuality(v: SpeechVoiceLike): number {
+  if (/espeak|eloquence|compact/iu.test(v.name)) return -1;
+  if (v.localService === false) return 0;
+  return /natural|neural|premium|enhanced|siri/iu.test(v.name) ? 1 : 0;
+}
+
+/** The best-sounding voice; the platform's own order breaks ties. */
+function best(voices: readonly SpeechVoiceLike[]): SpeechVoiceLike | undefined {
+  return [...voices].sort((a, b) => voiceQuality(b) - voiceQuality(a))[0];
+}
+
+/** Stable identifier for a speech voice (`voiceURI` when present, else `name`). */
+export function getVoiceId(voice: SpeechVoiceLike): string {
+  return voice.voiceURI && voice.voiceURI.length > 0 ? voice.voiceURI : voice.name;
+}
+
+/** Find a voice by its `voiceURI` or `name`. */
+export function findMatchingVoice(
+  voices: readonly SpeechVoiceLike[] | undefined,
+  voiceId: string,
+): SpeechVoiceLike | undefined {
+  if (!voices || voices.length === 0 || !voiceId) return undefined;
+  return (
+    voices.find((v) => v.voiceURI !== undefined && v.voiceURI === voiceId) ??
+    voices.find((v) => v.name === voiceId)
+  );
+}
+
+/** List installed voices matching `targetLang` (exact locale first, then same language prefix). */
+export function getVoicesForLang(
+  voices: readonly SpeechVoiceLike[] | undefined,
+  targetLang: string,
+): SpeechVoiceLike[] {
+  if (!voices || voices.length === 0) return [];
+  const normalizedTarget = targetLang.toLowerCase().replace('_', '-');
+  const targetPrefix = normalizedTarget.split('-')[0] ?? normalizedTarget;
+  const exact: SpeechVoiceLike[] = [];
+  const otherPrefix: SpeechVoiceLike[] = [];
+  for (const v of voices) {
+    const vNorm = v.lang.toLowerCase().replace('_', '-');
+    if (vNorm === normalizedTarget) {
+      exact.push(v);
+    } else if (vNorm.startsWith(targetPrefix + '-') || vNorm === targetPrefix) {
+      otherPrefix.push(v);
+    }
+  }
+  return [...exact, ...otherPrefix];
+}
+
+/** Pure helper to pick a system voice by language with optional saved preference, prefix fallback and default. */
 export function findVoiceForLang(
   voices: readonly SpeechVoiceLike[] | undefined,
   targetLang: string,
+  preferredVoiceId?: string | null,
 ): VoiceMatchResult {
   if (!voices || voices.length === 0) {
     return { matchType: 'none', hasVoiceForLang: false };
@@ -173,19 +246,34 @@ export function findVoiceForLang(
   const normalizedTarget = targetLang.toLowerCase().replace('_', '-');
   const targetPrefix = normalizedTarget.split('-')[0] ?? normalizedTarget;
 
+  const isExact = (v: SpeechVoiceLike): boolean =>
+    v.lang.toLowerCase().replace('_', '-') === normalizedTarget;
+  const isPrefix = (v: SpeechVoiceLike): boolean => {
+    const vNorm = v.lang.toLowerCase().replace('_', '-');
+    return vNorm.startsWith(targetPrefix + '-') || vNorm === targetPrefix;
+  };
+
+  if (preferredVoiceId) {
+    const langVoices = voices.filter((v) => isExact(v) || isPrefix(v));
+    const preferred = findMatchingVoice(langVoices, preferredVoiceId);
+    if (preferred) {
+      return {
+        voice: preferred,
+        matchType: isExact(preferred) ? 'exact' : 'prefix',
+        hasVoiceForLang: true,
+      };
+    }
+    // Saved voice is missing: fall back to Automatic silently.
+  }
+
   // 1. Exact match (e.g. 'en-in' or 'hi-in')
-  const exact = voices.find(
-    (v) => v.lang.toLowerCase().replace('_', '-') === normalizedTarget,
-  );
+  const exact = best(voices.filter(isExact));
   if (exact) {
     return { voice: exact, matchType: 'exact', hasVoiceForLang: true };
   }
 
   // 2. Prefix match (e.g. 'hi' matches 'hi-IN' or 'hi-any')
-  const prefix = voices.find((v) => {
-    const vNorm = v.lang.toLowerCase().replace('_', '-');
-    return vNorm.startsWith(targetPrefix + '-') || vNorm === targetPrefix;
-  });
+  const prefix = best(voices.filter(isPrefix));
   if (prefix) {
     return { voice: prefix, matchType: 'prefix', hasVoiceForLang: true };
   }
@@ -244,6 +332,11 @@ export class WebSpeechDriver implements SpeechDriver {
   private readonly onVisibilityChange?: () => void;
   private readonly onPageHide?: () => void;
   private disposed = false;
+  private voiceListeners = new Set<() => void>();
+  private voiceFallbackStorage = new Map<string, string | null>();
+  private onVoicesChanged?: (ev: unknown) => void;
+  private prevOnVoicesChanged?: ((ev: unknown) => void) | null;
+  private attachedVoicesViaProp = false;
 
   constructor(private readonly host: SpeechHost = defaultHost()) {
     this.win = host.window ?? (typeof window !== 'undefined' ? window : undefined);
@@ -289,10 +382,89 @@ export class WebSpeechDriver implements SpeechDriver {
     return Boolean(this.host.synth?.speaking);
   }
 
+  getVoices(): readonly SpeechVoiceLike[] {
+    return this.host.synth?.getVoices?.() ?? [];
+  }
+
+  getVoiceForLang(lang: string): string | null {
+    const key = voiceStorageKey(lang);
+    const stored = getStoredVoiceForLang(lang);
+    if (stored !== null) return stored;
+    if (this.voiceFallbackStorage.has(key)) {
+      return this.voiceFallbackStorage.get(key) ?? null;
+    }
+    return null;
+  }
+
+  setVoiceForLang(lang: string, voiceId: string | null): void {
+    const normalized = voiceId && voiceId.trim() !== '' ? voiceId : null;
+    setStoredVoiceForLang(lang, normalized);
+    const key = voiceStorageKey(lang);
+    const stored = getStoredVoiceForLang(lang);
+    if (stored === normalized) {
+      this.voiceFallbackStorage.delete(key);
+    } else {
+      this.voiceFallbackStorage.set(key, normalized);
+    }
+    this.resetVoiceNotice(lang);
+  }
+
+  subscribeVoices(listener: () => void): () => void {
+    if (this.disposed) return () => {};
+    this.voiceListeners.add(listener);
+    this.attachVoicesListener();
+    return () => {
+      this.voiceListeners.delete(listener);
+      if (this.voiceListeners.size === 0) {
+        this.detachVoicesListener();
+      }
+    };
+  }
+
+  private attachVoicesListener(): void {
+    if (this.onVoicesChanged || !this.host.synth) return;
+    const synth = this.host.synth;
+    const handler = (ev: unknown): void => {
+      if (this.attachedVoicesViaProp && this.prevOnVoicesChanged) {
+        this.prevOnVoicesChanged(ev);
+      }
+      for (const listener of this.voiceListeners) {
+        try {
+          listener();
+        } catch {
+          // ignore listener errors
+        }
+      }
+    };
+    this.onVoicesChanged = handler;
+    if (typeof synth.addEventListener === 'function') {
+      synth.addEventListener('voiceschanged', handler);
+    } else {
+      this.attachedVoicesViaProp = true;
+      this.prevOnVoicesChanged = synth.onvoiceschanged ?? null;
+      synth.onvoiceschanged = handler;
+    }
+  }
+
+  private detachVoicesListener(): void {
+    if (!this.onVoicesChanged || !this.host.synth) return;
+    const synth = this.host.synth;
+    if (this.attachedVoicesViaProp) {
+      if (synth.onvoiceschanged === this.onVoicesChanged) {
+        synth.onvoiceschanged = this.prevOnVoicesChanged ?? null;
+      }
+      this.attachedVoicesViaProp = false;
+      this.prevOnVoicesChanged = undefined;
+    } else if (typeof synth.removeEventListener === 'function') {
+      synth.removeEventListener('voiceschanged', this.onVoicesChanged);
+    }
+    this.onVoicesChanged = undefined;
+  }
+
   hasVoiceFor(lang: string): boolean {
     const voices = this.host.synth?.getVoices?.();
     if (!voices || voices.length === 0) return true; // Cannot determine: assume true
-    return findVoiceForLang(voices, lang).hasVoiceForLang;
+    return findVoiceForLang(voices, lang, this.getVoiceForLang(lang)).hasVoiceForLang;
   }
 
   resetVoiceNotice(lang?: string): void {
@@ -314,7 +486,7 @@ export class WebSpeechDriver implements SpeechDriver {
 
     const rate = BASE_SPEECH_RATE * SPEECH_RATE_MULTIPLIERS[this.rateSetting];
     const voices = synth.getVoices?.();
-    const match = findVoiceForLang(voices, lang);
+    const match = findVoiceForLang(voices, lang, this.getVoiceForLang(lang));
 
     const shouldQueue = options?.queue ?? false;
 
@@ -383,6 +555,8 @@ export class WebSpeechDriver implements SpeechDriver {
     if (this.onPageHide && this.win) {
       this.win.removeEventListener('pagehide', this.onPageHide);
     }
+    this.detachVoicesListener();
+    this.voiceListeners.clear();
     this.host.synth?.cancel();
   }
 

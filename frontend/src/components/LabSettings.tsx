@@ -25,6 +25,7 @@ import {
 import { AccessibleButton } from './AccessibleButton';
 import { LanguageSelector } from './LanguageSelector';
 import { RateSelector } from './RateSelector';
+import { VoiceSelector } from './VoiceSelector';
 import {
   applyPreset,
   presetOf,
@@ -419,6 +420,8 @@ export function LabSettings({
             </h3>
             <RateSelector drivers={drivers} />
           </section>
+
+          <VoiceSelector drivers={drivers} />
 
           <section
             className="gt-lab-settings__section"
