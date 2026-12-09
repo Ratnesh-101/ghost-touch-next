@@ -899,6 +899,30 @@ const en: Record<string, string> = {
   'revise.wrongCurveHighest': 'Not quite. The highest point is at {pos}.',
   'revise.wrongCurveLowest': 'Not quite. The lowest point is at {pos}.',
   'revise.wrongCurveZero': 'Not quite. The x-axis crossing is at {pos}.',
+
+  // Felt It All (diagram exploration coverage)
+  'coverage.button': "What's left",
+  'coverage.phrases': "what have i missed, what's left, whats left, what is left, how much have i felt",
+  'coverage.unavailable': 'Progress tracking is not available for this diagram.',
+  'coverage.complete': 'You have felt every part.',
+  'coverage.summary.geometry': 'You have felt {feltCorners} of {totalCorners} corners and {feltSides} of {totalSides} sides.',
+  'coverage.summary.corners': 'You have felt {feltCorners} of {totalCorners} corners.',
+  'coverage.summary.sides': 'You have felt {feltSides} of {totalSides} sides.',
+  'coverage.summary.graphBoth': 'You have felt {feltCurves} of {totalCurves} curves and {feltCorners} of {totalCorners} corners.',
+  'coverage.summary.curves': 'You have felt {feltCurves} of {totalCurves} curves.',
+  'coverage.summary.bars': 'You have felt {feltBars} of {totalBars} bars.',
+  'coverage.notYet': 'Not yet: {items}.',
+  'coverage.notYetMore': 'Not yet: {items}, and {more} more.',
+  'coverage.nearest': 'Nearest unfelt: {item}, {pos}.',
+  'coverage.item.corner': 'corner {name}',
+  'coverage.item.cornerUnnamed': 'corner {n}',
+  'coverage.item.side': 'side {name}',
+  'coverage.item.sideUnnamed': 'side {n}',
+  'coverage.item.curve': 'curve {name}',
+  'coverage.item.curveUnnamed': 'curve {n}',
+  'coverage.item.bar': 'bar {name}',
+  'coverage.item.barUnnamed': 'bar {n}',
+  'help.felt': "Press What's left, or ask what have I missed, to hear which parts you have not felt yet.",
 };
 
 // TODO-REVIEW: machine-translated strings for Hindi
@@ -1739,6 +1763,30 @@ const hi: Record<string, string> = {
   'revise.wrongCurveHighest': 'सही नहीं। सबसे ऊँचा बिंदु {pos} पर है।',
   'revise.wrongCurveLowest': 'सही नहीं। सबसे निचला बिंदु {pos} पर है।',
   'revise.wrongCurveZero': 'सही नहीं। x-अक्ष कटान {pos} पर है।',
+
+  // Felt It All (diagram exploration coverage)
+  'coverage.button': 'क्या बाकी है',
+  'coverage.phrases': 'क्या बाकी है, क्या छूटा है, मैंने कितना महसूस किया, क्या बचा है',
+  'coverage.unavailable': 'इस चित्र के लिए प्रगति की जानकारी उपलब्ध नहीं है।',
+  'coverage.complete': 'आपने हर हिस्सा महसूस कर लिया है।',
+  'coverage.summary.geometry': 'आपने {totalCorners} में से {feltCorners} कोने और {totalSides} में से {feltSides} भुजाएं महसूस की हैं।',
+  'coverage.summary.corners': 'आपने {totalCorners} में से {feltCorners} कोने महसूस किए हैं।',
+  'coverage.summary.sides': 'आपने {totalSides} में से {feltSides} भुजाएं महसूस की हैं।',
+  'coverage.summary.graphBoth': 'आपने {totalCurves} में से {feltCurves} वक्र और {totalCorners} में से {feltCorners} कोने महसूस किए हैं।',
+  'coverage.summary.curves': 'आपने {totalCurves} में से {feltCurves} वक्र महसूस किए हैं।',
+  'coverage.summary.bars': 'आपने {totalBars} में से {feltBars} स्तंभ महसूस किए हैं।',
+  'coverage.notYet': 'अभी बाकी: {items}।',
+  'coverage.notYetMore': 'अभी बाकी: {items}, और {more} अन्य।',
+  'coverage.nearest': 'सबसे पास बाकी हिस्सा: {item}, {pos}।',
+  'coverage.item.corner': 'कोना {name}',
+  'coverage.item.cornerUnnamed': 'कोना {n}',
+  'coverage.item.side': 'भुजा {name}',
+  'coverage.item.sideUnnamed': 'भुजा {n}',
+  'coverage.item.curve': 'वक्र {name}',
+  'coverage.item.curveUnnamed': 'वक्र {n}',
+  'coverage.item.bar': 'स्तंभ {name}',
+  'coverage.item.barUnnamed': 'स्तंभ {n}',
+  'help.felt': 'कौन से हिस्से अभी बाकी हैं यह सुनने के लिए क्या बाकी है दबाएँ, या क्या छूटा है पूछें।',
 };
 
 // TODO-REVIEW: machine-translated strings for Gujarati
@@ -2580,6 +2628,30 @@ const gu: Record<string, string> = {
   'revise.wrongCurveHighest': 'બરાબર નથી. સૌથી ઊંચું બિંદુ {pos} પર છે.',
   'revise.wrongCurveLowest': 'બરાબર નથી. સૌથી નીચું બિંદુ {pos} પર છે.',
   'revise.wrongCurveZero': 'બરાબર નથી. x-અક્ષ છેદન {pos} પર છે.',
+
+  // Felt It All (diagram exploration coverage)
+  'coverage.button': 'શું બાકી છે',
+  'coverage.phrases': 'શું બાકી છે, શું છૂટ્યું છે, મેં કેટલું અનુભવ્યું, શું રહી ગયું છે',
+  'coverage.unavailable': 'આ આકૃતિ માટે પ્રગતિની માહિતી ઉપલબ્ધ નથી.',
+  'coverage.complete': 'તમે દરેક ભાગ અનુભવી લીધો છે.',
+  'coverage.summary.geometry': 'તમે {totalCorners} માંથી {feltCorners} ખૂણા અને {totalSides} માંથી {feltSides} બાજુઓ અનુભવી છે.',
+  'coverage.summary.corners': 'તમે {totalCorners} માંથી {feltCorners} ખૂણા અનુભવ્યા છે.',
+  'coverage.summary.sides': 'તમે {totalSides} માંથી {feltSides} બાજુઓ અનુભવી છે.',
+  'coverage.summary.graphBoth': 'તમે {totalCurves} માંથી {feltCurves} વક્ર અને {totalCorners} માંથી {feltCorners} ખૂણા અનુભવ્યા છે.',
+  'coverage.summary.curves': 'તમે {totalCurves} માંથી {feltCurves} વક્ર અનુભવ્યા છે.',
+  'coverage.summary.bars': 'તમે {totalBars} માંથી {feltBars} સ્તંભ અનુભવ્યા છે.',
+  'coverage.notYet': 'હજુ બાકી: {items}.',
+  'coverage.notYetMore': 'હજુ બાકી: {items}, અને બીજા {more}.',
+  'coverage.nearest': 'સૌથી નજીકનો બાકી ભાગ: {item}, {pos}.',
+  'coverage.item.corner': 'ખૂણો {name}',
+  'coverage.item.cornerUnnamed': 'ખૂણો {n}',
+  'coverage.item.side': 'બાજુ {name}',
+  'coverage.item.sideUnnamed': 'બાજુ {n}',
+  'coverage.item.curve': 'વક્ર {name}',
+  'coverage.item.curveUnnamed': 'વક્ર {n}',
+  'coverage.item.bar': 'સ્તંભ {name}',
+  'coverage.item.barUnnamed': 'સ્તંભ {n}',
+  'help.felt': 'કયા ભાગ હજુ બાકી છે તે સાંભળવા શું બાકી છે દબાવો, અથવા શું છૂટ્યું છે પૂછો.',
 };
 
 /**

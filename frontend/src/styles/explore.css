@@ -410,6 +410,7 @@ html.gt-spooky .gt-explore .gt-explore__canvas-container {
 .gt-explore .gt-explore__actions .gt-control,
 .gt-explore .gt-explore__actions .gt-btn,
 .gt-explore .gt-explore__actions .gt-explore__where-am-i,
+.gt-explore .gt-explore__actions .gt-explore__felt,
 .gt-explore .gt-explore__actions .gt-explore__ask,
 .gt-explore .gt-explore__actions .gt-explore__help,
 .gt-explore .gt-explore__actions .gt-explore__correct,
@@ -434,7 +435,8 @@ html.gt-spooky .gt-explore .gt-explore__canvas-container {
   flex-basis: 100%;
 }
 
-.gt-explore__where-am-i {
+.gt-explore__where-am-i,
+.gt-explore__felt {
   min-height: var(--gt-target, 48px);
   min-width: var(--gt-target, 48px);
   font-size: var(--gt-text-sm, 0.875rem);
@@ -445,7 +447,8 @@ html.gt-spooky .gt-explore .gt-explore__canvas-container {
   color: var(--gt-text, #eafff5);
 }
 
-.gt-explore__where-am-i:hover:not(:disabled) {
+.gt-explore__where-am-i:hover:not(:disabled),
+.gt-explore__felt:hover:not(:disabled) {
   border-color: var(--gt-cyan, var(--gt-line, #39ff88));
   background: var(--gt-surface-hover, #1c1c2a);
 }
@@ -1253,6 +1256,7 @@ html.gt-spooky .gt-explore .gt-explore__canvas-container {
   .gt-explore .gt-explore__actions > button,
   .gt-explore .gt-explore__actions .gt-control,
   .gt-explore .gt-explore__actions .gt-explore__where-am-i,
+  .gt-explore .gt-explore__actions .gt-explore__felt,
   .gt-explore .gt-explore__actions .gt-explore__ask,
   .gt-explore .gt-explore__actions .gt-explore__help,
   .gt-explore .gt-explore__actions .gt-explore__correct,

@@ -44,7 +44,14 @@ import { buildOverview } from './overview';
 import { drawBackPhrases } from './drawBack';
 import { sketchPhrases } from './sketch';
 import { walkPhrases } from './walk';
-import { t, tf } from '../i18n';
+import {
+  init as initCoverage,
+  nearestUnfelt,
+  summarize as summarizeCoverage,
+  type CoverageState,
+  type MissingItem,
+} from '../core/coverage';
+import { SUPPORTED_LANGS, t, tables, tf } from '../i18n';
 
 export type CommandType =
   | 'where_am_i'
@@ -65,6 +72,7 @@ export type CommandType =
   | 'angle_at'
   | 'bar_query'
   | 'sound_sketch'
+  | 'coverage'
   | 'unknown';
 
 export interface ParsedCommand {
@@ -89,6 +97,8 @@ export interface ExploreCommandContext {
   readonly isWalkActive?: boolean;
   /** Raw Mode scene: angles are refused. */
   readonly isRaw?: boolean;
+  /** Current Felt It All coverage state for the active scene. */
+  readonly coverage?: CoverageState;
 }
 
 export interface ExploreCommandResult {
@@ -558,7 +568,130 @@ export function parseExploreCommand(
     return { type: 'set_rate', rateSetting: 'normal', raw: transcript };
   }
 
+  // Felt It All: whole clear phrases only, so Ask questions are never swallowed.
+  if (coveragePhrases().map(normalizeInput).includes(norm)) {
+    return { type: 'coverage', raw: transcript };
+  }
+
   return { type: 'unknown', raw: transcript };
+}
+
+/** Every "what's left" / "what have I missed" / "how much have I felt" phrase across supported languages. */
+export function coveragePhrases(): string[] {
+  const out: string[] = [];
+  for (const lang of SUPPORTED_LANGS) {
+    const raw = tables[lang]?.['coverage.phrases'];
+    if (!raw) continue;
+    for (const part of raw.split(',')) {
+      const trimmed = part.trim();
+      if (trimmed) out.push(trimmed);
+    }
+  }
+  return out;
+}
+
+function formatCoverageItem(item: MissingItem): string {
+  switch (item.kind) {
+    case 'vertex':
+      return item.name !== null
+        ? tf('coverage.item.corner', { name: item.name })
+        : tf('coverage.item.cornerUnnamed', { n: String(item.index) });
+    case 'segment':
+      return item.name !== null
+        ? tf('coverage.item.side', { name: item.name })
+        : tf('coverage.item.sideUnnamed', { n: String(item.index) });
+    case 'polyline':
+      return item.name !== null
+        ? tf('coverage.item.curve', { name: item.name })
+        : tf('coverage.item.curveUnnamed', { n: String(item.index) });
+    case 'bar':
+      return item.name !== null
+        ? tf('coverage.item.bar', { name: item.name })
+        : tf('coverage.item.barUnnamed', { n: String(item.index) });
+  }
+}
+
+/** Format a spoken summary of Felt It All coverage for the active language. */
+export function formatCoverageSpeech(
+  state: CoverageState,
+  cursorNorm?: NormPoint | null,
+): string {
+  const sum = summarizeCoverage(state);
+  if (!sum.available) {
+    return t('coverage.unavailable');
+  }
+  if (sum.allFelt) {
+    return t('coverage.complete');
+  }
+
+  let countText = '';
+  switch (sum.kind) {
+    case 'geometry':
+      if (sum.corners.total > 0 && sum.sides.total > 0) {
+        countText = tf('coverage.summary.geometry', {
+          feltCorners: String(sum.corners.felt),
+          totalCorners: String(sum.corners.total),
+          feltSides: String(sum.sides.felt),
+          totalSides: String(sum.sides.total),
+        });
+      } else if (sum.corners.total > 0) {
+        countText = tf('coverage.summary.corners', {
+          feltCorners: String(sum.corners.felt),
+          totalCorners: String(sum.corners.total),
+        });
+      } else {
+        countText = tf('coverage.summary.sides', {
+          feltSides: String(sum.sides.felt),
+          totalSides: String(sum.sides.total),
+        });
+      }
+      break;
+    case 'function_graph':
+      if (sum.curves.total > 0 && sum.corners.total > 0) {
+        countText = tf('coverage.summary.graphBoth', {
+          feltCurves: String(sum.curves.felt),
+          totalCurves: String(sum.curves.total),
+          feltCorners: String(sum.corners.felt),
+          totalCorners: String(sum.corners.total),
+        });
+      } else if (sum.curves.total > 0) {
+        countText = tf('coverage.summary.curves', {
+          feltCurves: String(sum.curves.felt),
+          totalCurves: String(sum.curves.total),
+        });
+      } else {
+        countText = tf('coverage.summary.corners', {
+          feltCorners: String(sum.corners.felt),
+          totalCorners: String(sum.corners.total),
+        });
+      }
+      break;
+    case 'bar_chart':
+      countText = tf('coverage.summary.bars', {
+        feltBars: String(sum.bars.felt),
+        totalBars: String(sum.bars.total),
+      });
+      break;
+  }
+
+  const MAX_NAMED = 3;
+  const shown = sum.missing.slice(0, MAX_NAMED).map(formatCoverageItem).join(', ');
+  const notYetText =
+    sum.missing.length <= MAX_NAMED
+      ? tf('coverage.notYet', { items: shown })
+      : tf('coverage.notYetMore', { items: shown, more: String(sum.missing.length - MAX_NAMED) });
+
+  const nearest = nearestUnfelt(state, cursorNorm);
+  const nearestText = nearest
+    ? tf('coverage.nearest', {
+        item: formatCoverageItem(nearest),
+        pos: getCoarsePosition(nearest.position),
+      })
+    : '';
+
+  return joinAnnouncements(
+    [countText, notYetText, nearestText].filter((part) => part.length > 0),
+  );
 }
 
 /** Pure helper to describe a coarse normalized 2D position. */
@@ -1092,6 +1225,13 @@ export function executeExploreCommand(
         speech,
         nextRate: targetRate,
         earcon: 'success',
+      };
+    }
+
+    case 'coverage': {
+      const cov = ctx.coverage ?? initCoverage(scene, { raw: ctx.isRaw });
+      return {
+        speech: formatCoverageSpeech(cov, cursorNorm),
       };
     }
 

@@ -39,6 +39,11 @@ export const HELP_GRAPH_KEY = 'help.graph';
  */
 export const HELP_SKETCH_KEY = 'help.sketch';
 
+/**
+ * Felt It All: spoken last on eligible non-geometry diagrams (geometry Help is fixed by E2/E4).
+ */
+export const HELP_FELT_KEY = 'help.felt';
+
 /** Every i18n key the Help feature needs in en, hi and gu. */
 export const HELP_I18N_KEYS: readonly string[] = [
   HELP_BUTTON_KEY,
@@ -46,6 +51,7 @@ export const HELP_I18N_KEYS: readonly string[] = [
   ...HELP_EXTRA_KEYS,
   HELP_GRAPH_KEY,
   HELP_SKETCH_KEY,
+  HELP_FELT_KEY,
 ];
 
 export interface HelpContext {

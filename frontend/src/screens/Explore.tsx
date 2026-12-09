@@ -28,7 +28,13 @@ import {
 import type { DiagramScene } from '../core/scene';
 import type { Target } from '../core/hitTest';
 import type { Effect } from '../core/hapticEngine';
-import { HELP_SKETCH_KEY, helpExtras, helpGraphKeys, helpSentences } from '../core/help';
+import { HELP_FELT_KEY, HELP_SKETCH_KEY, helpExtras, helpGraphKeys, helpSentences } from '../core/help';
+import {
+  init as initCoverage,
+  recordHit as recordCoverageHit,
+  summarize as summarizeCoverage,
+  type CoverageState,
+} from '../core/coverage';
 import { speakableName } from '../core/speakable';
 import { highlightFor, type Highlight } from '../core/highlight';
 import { FallbackHapticDriver, runEffects, runProximityEffects, type Drivers } from '../drivers';
@@ -43,7 +49,7 @@ import { GuideController } from '../flow/guide';
 import { resolveTarget, type ResolvedTarget } from '../guide';
 import { canDrawBack, DRAW_BACK, gradeDrawing, type Pt } from '../core/drawBack';
 import { pitchForY } from '../core/pitch';
-import { executeExploreCommand, parseExploreCommand, whereAmI } from '../flow/commands';
+import { executeExploreCommand, formatCoverageSpeech, parseExploreCommand, whereAmI } from '../flow/commands';
 import { drawBackSpeech } from '../flow/drawBack';
 import { buildSketch } from '../core/sketch';
 import { sketchSummaryText } from '../flow/sketch';
@@ -634,6 +640,11 @@ export function Explore({
   const askAnswerSpeakingRef = useRef<boolean>(false);
   const walkSpeechRef = useRef<boolean>(false);
   const walkTouchSpokenRef = useRef<boolean>(false);
+  const coverageSpeechRef = useRef<boolean>(false);
+  const coverageCompletedRef = useRef<boolean>(false);
+  const coverageCompletedSpokenNowRef = useRef<boolean>(false);
+  // Set when a tap stops Sound Sketch: that gesture does not count toward Felt It All.
+  const coverageSkipGestureRef = useRef<boolean>(false);
   const walkRef = useRef<WalkState>(initialWalkState());
   const walkPhaseRef = useRef<WalkState['phase']>('idle');
   const [walkPhase, setWalkPhase] = useState<WalkState['phase']>('idle');
@@ -720,10 +731,11 @@ export function Explore({
   }, [drivers.speech]);
 
   const isAskAnswerSpeaking = (): boolean => {
-    if (!askAnswerSpeakingRef.current && !walkSpeechRef.current) return false;
+    if (!askAnswerSpeakingRef.current && !walkSpeechRef.current && !coverageSpeechRef.current) return false;
     if (!isSpeechSpeaking()) {
       askAnswerSpeakingRef.current = false;
       walkSpeechRef.current = false;
+      coverageSpeechRef.current = false;
       return false;
     }
     return true;
@@ -793,6 +805,8 @@ export function Explore({
   const huntRunningRef = useRef<boolean>(false);
   const activeWalk = walk ?? hunt;
   const sketch = useMemo(() => buildSketch(scene, { raw: isRawScene }), [scene, isRawScene]);
+  const initialCoverage = useMemo(() => initCoverage(scene, { raw: isRawScene }), [scene, isRawScene]);
+  const coverageRef = useRef<CoverageState>(initialCoverage);
 
   const deriveAnnouncement = useCallback((): string => {
     const mode = isRawScene ? 'raw' : verified ? 'shared' : 'ai';
@@ -890,6 +904,13 @@ export function Explore({
   useEffect(() => {
     guideController.current?.setDeps({ lang: LANG_BCP47[currentLang] ?? 'en-IN' });
   }, [currentLang]);
+
+  useEffect(() => {
+    coverageRef.current = initialCoverage;
+    coverageCompletedRef.current = false;
+    coverageCompletedSpokenNowRef.current = false;
+    coverageSpeechRef.current = false;
+  }, [initialCoverage]);
 
   useEffect(() => {
     if (prevSceneRef.current !== scene) {
@@ -1354,7 +1375,7 @@ export function Explore({
     const onInput = (e: Event): void => {
       const btn = sketchButtonRef.current;
       if (btn && e.target instanceof Node && btn.contains(e.target)) return;
-      stopSketch();
+      if (stopSketch() && e.type === 'pointerdown') coverageSkipGestureRef.current = true;
     };
     const onHidden = (): void => {
       if (document.hidden) stopSketch();
@@ -1639,6 +1660,7 @@ export function Explore({
         isGuideActive: isGuide,
         isWalkActive: isWalk,
         isRaw: isRawScene,
+        coverage: coverageRef.current,
       });
 
       if (result.walkRepeat) {
@@ -2639,10 +2661,13 @@ export function Explore({
     // R3-02: update lastSpokenRef unconditionally from the merged speak effect
     const hasWalkSpeech = walkTouchSpokenRef.current;
     walkTouchSpokenRef.current = false;
+    const hasCoverageCompletion = coverageCompletedSpokenNowRef.current;
+    coverageCompletedSpokenNowRef.current = false;
     const joined = moveEffects.find((e) => e.kind === 'speak');
     if (joined?.kind === 'speak') {
       askAnswerSpeakingRef.current = false;
       walkSpeechRef.current = hasWalkSpeech;
+      coverageSpeechRef.current = false;
       lastSpokenRef.current = joined.text;
       lastSpeechStartRef.current = performance.now();
       if (moveResult.pageEdge?.spoken || hasWalkSpeech) {
@@ -2651,6 +2676,24 @@ export function Explore({
     }
     proximityState.current = moveResult.proximityState;
     runEffects(moveEffects, drivers, lang);
+
+    if (
+      hasCoverageCompletion &&
+      !leaving.current &&
+      !askActive.current &&
+      !guideController.current?.isGuiding()
+    ) {
+      const completeText = t('coverage.complete');
+      coverageSpeechRef.current = true;
+      try {
+        drivers.speech.speak(completeText, lang, { queue: true });
+        lastSpeechStartRef.current = now;
+      } catch {
+        // speech is best-effort
+      }
+      lastSpokenRef.current = completeText;
+      setStatusMessage(completeText);
+    }
 
     if (moveResult.target.kind === 'bar') {
       const restResult = checkBarRest(speechPacingState.current, now, moveResult.target.id);
@@ -2820,6 +2863,29 @@ export function Explore({
     }
   };
 
+  const recordCoverageTouch = (target: Target, normPos: NormPoint): void => {
+    if (
+      coverageSkipGestureRef.current ||
+      drawActiveRef.current ||
+      sketchPlaybackRef.current !== null ||
+      askActive.current ||
+      guideController.current?.isGuiding() ||
+      !coverageRef.current.available
+    ) {
+      return;
+    }
+    const next = recordCoverageHit(coverageRef.current, target, normPos);
+    if (next === coverageRef.current) return;
+    coverageRef.current = next;
+    if (!coverageCompletedRef.current) {
+      const sum = summarizeCoverage(next);
+      if (sum.available && sum.allFelt) {
+        coverageCompletedRef.current = true;
+        coverageCompletedSpokenNowRef.current = true;
+      }
+    }
+  };
+
   if (!keepAliveTimer.current) {
     keepAliveTimer.current = createHoldKeepAliveTimer({
       intervalMs: KEEP_ALIVE_INTERVAL_MS,
@@ -2861,6 +2927,10 @@ export function Explore({
           activeWalk !== null && walkRef.current.phase !== 'idle'
             ? stepWalkTouch(moveResult.target, coords, view, now, true)
             : [];
+        recordCoverageTouch(moveResult.target, {
+          x: moveResult.xNorm,
+          y: moveResult.yNorm,
+        });
         applyMoveResult(
           moveResult,
           lang,
@@ -3084,6 +3154,7 @@ export function Explore({
       pageEdgeState.current,
       stickyOpts,
     );
+    recordCoverageTouch(moveResult.target, norm);
     const compassAnnouncements = [
       ...checkVertexCompass(moveResult.target, now),
       ...stepWalkTouch(moveResult.target, coords, view, now),
@@ -3134,6 +3205,7 @@ export function Explore({
       return;
     }
     // A finger that was already down when Sound Sketch started still stops it when it moves.
+    const wasSketching = sketchPlaybackRef.current !== null;
     stopSketch();
     const coords = getCanvasCoords(e);
     const now = performance.now();
@@ -3246,6 +3318,9 @@ export function Explore({
       pageEdgeState.current,
       stickyOpts,
     );
+    if (!wasSketching) {
+      recordCoverageTouch(moveResult.target, norm);
+    }
     const compassAnnouncements = [
       ...checkVertexCompass(moveResult.target, now),
       ...stepWalkTouch(moveResult.target, coords, view, now),
@@ -3266,6 +3341,7 @@ export function Explore({
   };
 
   const handlePointerLift = (e: PointerEvent<HTMLCanvasElement>): void => {
+    coverageSkipGestureRef.current = false;
     if (drawActiveRef.current) {
       if (e.pointerId !== drawPointerIdRef.current) return;
       drawPointerIdRef.current = null;
@@ -3356,6 +3432,9 @@ export function Explore({
             stickyRadiusPx: STICKY_RADIUS_PX,
           },
         );
+        if (!askActive.current) {
+          recordCoverageTouch(moveResult.target, norm);
+        }
         const compassAnnouncements = !askActive.current
           ? [
               ...checkVertexCompass(moveResult.target, now),
@@ -3521,7 +3600,8 @@ export function Explore({
     const graph = helpGraphKeys({ kind: cur.kind, raw: isRawScene });
     // Sound Sketch: named on graphs and bar charts; geometry Help stays fixed (oracles E2/E4).
     const sketchHelp = cur.kind !== 'geometry' && sketch.status === 'ok' ? [HELP_SKETCH_KEY] : [];
-    const text = joinAnnouncements([...sentences, ...extras, ...graph, ...sketchHelp].map((k) => t(k)));
+    const feltHelp = cur.kind !== 'geometry' && initialCoverage.available ? [HELP_FELT_KEY] : [];
+    const text = joinAnnouncements([...sentences, ...extras, ...graph, ...sketchHelp, ...feltHelp].map((k) => t(k)));
     const lang = LANG_BCP47[getLang()] ?? 'en-IN';
     drivers.speech.speak(text, lang);
     markSpeechStart();
@@ -3531,8 +3611,28 @@ export function Explore({
     setStatusMessage(text);
   };
 
+  const handleFeltClick = (): void => {
+    if (isBusy || leaving.current) return;
+    clearLiftSpeechQuietTimer();
+    const norm =
+      lastFingerNormRef.current ??
+      (pendingCursor.current ? toNorm(pendingCursor.current, viewportRef.current) : null);
+    const text = formatCoverageSpeech(coverageRef.current, norm);
+    const lang = LANG_BCP47[getLang()] ?? 'en-IN';
+    coverageSpeechRef.current = true;
+    try {
+      drivers.speech.speak(text, lang);
+      markSpeechStart();
+    } catch {
+      // speech is best-effort
+    }
+    lastSpokenRef.current = text;
+    setStatusMessage(text);
+  };
+
   const whereAmITap = useTouchTap(handleWhereAmIClick);
   const helpTap = useTouchTap(handleHelpClick);
+  const feltTap = useTouchTap(handleFeltClick);
 
   const renderA11yTree = (): JSX.Element => {
     const view = makeInsetViewport(canvasSize.w, canvasSize.h);
@@ -3788,6 +3888,21 @@ export function Explore({
                   style={{ minWidth: '48px', minHeight: '48px' }}
                 >
                   {t('sketch.button')}
+                </AccessibleButton>
+              )}
+              {initialCoverage.available && (
+                <AccessibleButton
+                  data-testid="explore-felt"
+                  className="gt-control gt-explore__felt"
+                  onPointerDown={feltTap.onPointerDown}
+                  onPointerUp={feltTap.onPointerUp}
+                  onPointerCancel={feltTap.onPointerCancel}
+                  onClick={feltTap.onClick}
+                  disabled={isBusy}
+                  aria-label={t('coverage.button')}
+                  style={{ minWidth: '48px', minHeight: '48px' }}
+                >
+                  {t('coverage.button')}
                 </AccessibleButton>
               )}
               <AccessibleButton
