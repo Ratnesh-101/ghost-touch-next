@@ -1,6 +1,6 @@
 # Ghost Touch: project summary
 
-Written by Claude Code on 2026-12-04; updated 2026-12-06 for STEM for Tomorrow. Details and evidence are in `docs/BUILD_LOG.md`.
+Written by Claude Code on 2026-12-04; updated 2026-12-08 for STEM for Tomorrow. Details and evidence are in `docs/BUILD_LOG.md`.
 
 ## In one line
 Ghost Touch lets blind and low-vision students **feel STEM diagrams** on an ordinary Android phone.
@@ -20,7 +20,7 @@ The Frankenstein idea: the buzzer is the creature's nerves, the vision AI its ey
 ## Links
 | What | Where |
 |---|---|
-| Live app (use Chrome on Android; it runs the earlier `ghost-touch` repository, so it lacks Draw It Back until this one is deployed) | https://ghost-touch-iota.vercel.app |
+| Live app (use Chrome on Android; it runs the earlier `ghost-touch` repository, so it lacks Draw It Back, Hear the shape, and Revise from memory until this one is deployed) | https://ghost-touch-iota.vercel.app |
 | Backend health | https://ghost-touch-api.onrender.com/api/v1/health |
 | Source | https://github.com/Ratnesh-101/ghost-touch-next |
 
@@ -29,7 +29,7 @@ The Frankenstein idea: the buzzer is the creature's nerves, the vision AI its ey
 |---|---|
 | `frontend/src/core/` | Pure logic: hit-testing, haptic engine, geometry. No browser APIs. |
 | `frontend/src/drivers/` | Vibration, sound, speech, camera, storage |
-| `frontend/src/screens/` | Start, Capture, Explore, Saved, Build, Correct, Teach |
+| `frontend/src/screens/` | Start, Capture, Explore, Saved, Build, Correct, Teach, Revise |
 | `backend/app/` | FastAPI, vision providers, validation, Raw Mode (OpenCV) |
 | `.kiro/` | Specs, steering files, hooks (must stay committed) |
 | `docs/` | Build log, Kiro write-up, briefs, agent reports |
@@ -39,10 +39,10 @@ The Frankenstein idea: the buzzer is the creature's nerves, the vision AI its ey
 
 ## Who built what (use this wording honestly)
 - **Kiro:** the spec (56 requirements, properties up to P208), steering, hooks, most of the pure core and most property tests, plus a few fixes. 134 commits carry the `kiro:` prefix, out of more than 1,100.
-- **Antigravity (agy):** most screens, drivers, the backend, and nearly all changes from 2 to 4 December.
-- **Claude Code:** planning, review, testing, documents, and some small direct fixes.
-- **Opus agents:** planned and judged the recent work, including graph landmarks, Draw It Back and Ink Witness. Graph landmarks was built with Claude Code; Antigravity built Draw It Back and Ink Witness.
-- **Haiku agents:** drafted the submission documents and evaluated Ink Witness.
+- **Antigravity (`agy`, Gemini models):** most screens, drivers, the backend, nearly all changes from 2 to 4 December, Draw It Back and Ink Witness, independent bug-hunt reviews of Sound Sketch and Revise from memory, and locked choice recall questions in Revise from memory.
+- **Claude Code (Anthropic — Opus, Sonnet, and Haiku models):** planning, review, testing, documents, direct fixes, Sound Sketch ("Hear the shape"), Revise from memory (finished and reviewed with Haiku), and the Draw It Back wobble fix.
+- **Opus agents:** planned and judged the recent work, including graph landmarks, Draw It Back and Ink Witness. Graph landmarks was built with Claude Code; Antigravity (Gemini) built Draw It Back and Ink Witness.
+- **Haiku agents:** drafted the submission documents, evaluated Ink Witness, and finished/reviewed Revise from memory via Claude Code.
 
 ## What we did from 2 to 4 December
 
@@ -83,6 +83,12 @@ The Frankenstein idea: the buzzer is the creature's nerves, the vision AI its ey
 - Built overnight by Claude (Opus and Haiku) agents via Claude Code. Not tried on a phone or by a blind user. Help does not yet mention these commands on geometry diagrams.
 - Verified 2026-12-06, 12:45 IST, on the uncommitted tree: 4,048 frontend unit tests, 354 browser tests, backend pytest and ruff, `tsc` and build.
 
+## 8 Dec: Hear the shape, Revise from memory, and Draw It Back wobble fix (STEM for Tomorrow)
+- **Hear the shape (Sound Sketch):** a **Hear the shape** button on Explore (and spoken/typed phrases "hear the shape", "play the shape", "sound sketch", "hear the diagram" in en, hi, gu; hi/gu machine-translated) plays a ~4 second left-to-right stereo-panned sweep (`pitchForY` for height, clicks at corners or bar tops), then speaks the count (corners, bars, or confident peaks / curves). Closed shapes trace the top left-to-right then bottom right-to-left with 200 ms glides on outer vertical sides; interior lines are omitted; unavailable on unknown diagrams and Raw Mode (button hidden; commands speak an unavailable message). Does not vibrate; stops on touch, move, TalkBack focus, key/click, Ask, mode switch, leaving, hidden tab/blur, or a second press. Timings and click pitch are proposals.
+- **Revise from memory:** offline spaced-repetition quiz over saved diagrams (`core/revise.ts`, `flow/revise.ts`, `drivers/reviseStore.ts`, `screens/Revise.tsx`) with Leitner intervals (1, 2, 4, 8, 16 days), opened via **Revise** on Saved diagrams. Right-angle, tallest-bar, and shortest-bar questions with 2–6 uniquely labelled options run as multiple-choice recall questions over a locked, silent, blank canvas until answered, then unlock so the student can feel the diagram before **Next**. Other questions (and cases without valid choices) are answered by feeling the unlabelled diagram (usual haptics and tones, no spoken labels) and tapping **This is my answer**; because those questions can be answered by touch while feeling the diagram, Revise is not a pure memory test. Excludes Raw Mode, unknown scenes, `ink_check: 'mismatch'`, and fact-disagreeing scenes.
+- **Draw It Back wobble fix:** raised `bevelInk` from `0.7` to `0.8` (`core/drawBack.ts`) so a faithful wobbly corner is no longer counted as two corners (`tests/drawBack.wobble.test.ts`).
+- **Latest verification (2026-12-08, computer only):** 4,165 unit tests passed (1 todo), 372 Playwright passed (2 skipped), `tsc` and build clean, GitHub CI passed on the last pushed commit. Not tried on a phone or by a blind user.
+
 ## 30 Nov to 5 Dec: graph landmarks (STEM for Tomorrow)
 - Finds every peak, trough and x-axis crossing on a graph curve (before: only the highest and lowest point).
 - Commands, typed or spoken: next or previous peak, next trough, next zero, and how many peaks, troughs or zeros.
@@ -96,13 +102,14 @@ The Frankenstein idea: the buzzer is the creature's nerves, the vision AI its ey
 - A different sound when a diagram opens (spec says no new or changed sound).
 - Stay on line numbers changed.
 - HEIC is not in the accepted file types.
-- Spoken side lengths, the home logo and the intro are not described.
+- Spoken side lengths, the home logo, the intro, Draw It Back, Hear the shape, and Revise from memory are not described.
 
 **Kiro's tests were edited by a non-Kiro tool** for the heartbeat default and the Stay on line numbers. This is disclosed in `docs/KIRO_WRITEUP.md`.
 
 ## Honest limitations
 - **No blind or low-vision student has tried it.**
 - **Graph landmarks:** computer-only checks; 7 of 8 counts were right on synthetic images (6 of 8 on the first try), but 4 of those 7 were luck, because the backend infers an equation rather than tracing the curve.
+- **Hear the shape and Revise from memory:** computer-only checks; Sound Sketch timings and click pitch are proposals; in Revise, only choice questions lock the blank canvas before answering while touch questions let the student feel the unlabelled diagram, so Revise is not a pure memory test.
 - Most recent changes were checked only in an emulated phone and automated tests.
 - TalkBack, real vibration strength, device voices and the microphone need a real phone.
 - Hindi and Gujarati text is machine-translated and not reviewed.
@@ -128,7 +135,7 @@ cd frontend && npx playwright test           # browser tests
 ## Submissions
 - **Kiroween 2026:** submitted 5 Dec; it includes much of the new work.
 - **STEMergent:** submitted.
-- **STEM for Tomorrow:** window 30 Nov 2026 10:30 AM IST to 19 Dec 2026 1:30 PM IST (18 Dec 11:59 PM PST). Required: title, description, technical implementation, screenshots or demo, repo, video (2 to 5 minutes), acknowledgments. Drafts: `docs/stem/DEVPOST.md` and `docs/stem/DEMO_SCRIPT.md`.
+- **STEM for Tomorrow:** window 30 Nov 2026 10:30 AM IST to 19 Dec 2026 1:30 PM IST (18 Dec 11:59 PM PST). Required: title, description, technical implementation, screenshots or demo, repo, video (2 to 5 minutes), acknowledgments. Drafts: `docs/stem/DEVPOST.md` and `docs/stem/DEMO_SCRIPT.md`; deployment and phone checklist: `docs/stem/DEPLOY_AND_PHONE_TEST.md`.
 
 ## Ideas for later
 - Try it with real blind students (the Blind People's Association, if they agree).

@@ -1155,3 +1155,20 @@ Hindi and Gujarati are machine translations and have not had native review.
 | `revise.wrongCurveHighest (spoken)` | Not quite. The highest point is at {pos}. | सही नहीं। सबसे ऊँचा बिंदु {pos} पर है। | બરાબર નથી. સૌથી ઊંચું બિંદુ {pos} પર છે. | | | | keep {pos}; machine-translated, needs native review |
 | `revise.wrongCurveLowest (spoken)` | Not quite. The lowest point is at {pos}. | सही नहीं। सबसे निचला बिंदु {pos} पर है। | બરાબર નથી. સૌથી નીચું બિંદુ {pos} પર છે. | | | | keep {pos}; machine-translated, needs native review |
 | `revise.wrongCurveZero (spoken)` | Not quite. The x-axis crossing is at {pos}. | सही नहीं। x-अक्ष कटान {pos} पर है। | બરાબર નથી. x-અક્ષ છેદન {pos} પર છે. | | | | keep {pos}; machine-translated, needs native review |
+
+---
+
+## 43. Speech Voice Picker (`voice.*`)
+
+Hindi and Gujarati are machine translations and have not had native review.
+
+| Key | English | Hindi | Gujarati | Hindi OK? | Gujarati OK? | Better wording | Notes |
+| :--- | :--- | :--- | :--- | :---: | :---: | :--- | :--- |
+| `voice.label` | Speech voice | बोलने की आवाज़ | બોલવાનો અવાજ | | | | Voice picker; machine-translated, needs native review |
+| `voice.automatic` | Automatic | स्वचालित | આપોઆપ | | | | Voice picker; machine-translated, needs native review |
+| `voice.preview` | Preview | पूर्वावलोकन | પૂર્વાવલોકન | | | | Voice picker; machine-translated, needs native review |
+| `voice.sample (spoken)` | Point B, 3 centimetres. | बिंदु B, 3 सेंटीमीटर। | બિંદુ B, 3 સેન્ટિમીટર. | | | | Voice picker; machine-translated, needs native review |
+| `voice.networkOption` | {name} (needs internet) | {name} (इंटरनेट ज़रूरी है) | {name} (ઇન્ટરનેટ જરૂરી છે) | | | | keep {name}; Voice picker; machine-translated, needs native review |
+| `voice.ttsHint` | Better voices can be installed in your phone's Text-to-speech settings. | फ़ोन की टेक्स्ट-टू-स्पीच सेटिंग्स में बेहतर आवाज़ें इंस्टॉल की जा सकती हैं। | ફોનના ટેક્સ્ટ-ટુ-સ્પીચ સેટિંગ્સમાં વધુ સારા અવાજો ઇન્સ્ટોલ કરી શકાય છે. | | | | Voice picker; machine-translated, needs native review |
+| `voice.setAutomatic (spoken)` | Voice set to automatic. | आवाज़ स्वचालित पर सेट की गई। | અવાજ આપોઆપ પર સેટ થયો. | | | | Voice picker; machine-translated, needs native review |
+| `voice.setVoice (spoken)` | Voice set to {name}. | आवाज़ {name} पर सेट की गई। | અવાજ {name} પર સેટ થયો. | | | | keep {name}; Voice picker; machine-translated, needs native review |

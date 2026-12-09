@@ -1,5 +1,32 @@
 # Claims audit (STEM for Tomorrow docs)
 
+Read-only check of README.md, docs/stem/DEVPOST.md, docs/stem/DEMO_SCRIPT.md, ACKNOWLEDGMENTS.md and SUMMARY.md against code, git log and public URLs. Original audit written by Claude Code on 2026-12-06 (HEAD `de26552`, retained below as dated history); updated on 2026-12-08 for the 8 Dec commits (`e91cc27`, `d818761`, `b93a28e`, `a395be8`) and documentation refresh. Test suites were not re-run during this audit.
+
+## 2026-12-08 update (8 Dec features and doc refresh)
+
+### Status of 2026-12-06 findings
+- Items 1–9 below were addressed in `e1a29c4` and the 2026-12-08 doc refresh: Guide default (`false` in `getStoredGuideSetting()`) is stated accurately; git rewrite dates (4–5 Dec 2026) match `docs/BUILD_LOG.md`; the pre-existing Halloween layer vs new wake intro/ghost/eyes is clear; `render.yaml` and README agree on `gemini,openai,nebius`; AI disclosures list **Claude Code (Opus, Sonnet, Haiku)** and **Antigravity (Gemini)**; `7 of 8 (6 of 8 on the first try)` is stated consistently; `SUMMARY.md` covers all features.
+
+### New checks on 8 Dec features and counts
+1. **Revise from memory must not be overclaimed as a pure memory test:**
+   - **Evidence:** `frontend/src/core/revise.ts` (`geometryQuestions`, `barQuestions`, `graphQuestions`) and `frontend/src/screens/Revise.tsx` (`isChoiceQuestion`, `isCanvasLocked`). Only `rightAngle`, `tallestBar`, and `shortestBar` questions with 2–6 uniquely labelled options run in `mode: 'choice'` with the canvas locked, silent, and blank until answered (unlocked on feedback). All other questions (`corner`, `bar`, `curveHighest`, `curveLowest`, `curveZero`, or cases without valid choices) run in `mode: 'touch'` where the unlabelled diagram is feelable while answering.
+   - **Rule:** Docs must describe both locked choice recall and touch-based questions and must not claim Revise is a pure memory test.
+2. **Revise diagram saving and eligibility:**
+   - **Evidence:** `frontend/src/App.tsx` (`handleScene`: `if (source !== 'sample') void saveDiagram(scene, null);`) does not auto-save built-in samples on open; diagrams enter Saved diagrams via photo/file capture or saving from Teacher Correct (`handleSaveCorrect`). `makeQuestions` in `core/revise.ts` excludes Raw Mode (`opts.raw`), `kind === 'unknown'`, `raw_*` element IDs, `ink_check: 'mismatch'`, and `verifyScene === 'disagree'`.
+3. **Hear the shape (Sound Sketch) availability and timings:**
+   - **Evidence:** `frontend/src/core/sketch.ts`, `flow/sketch.ts`, `drivers/sketchPlayer.ts`, `screens/Explore.tsx`. Button (`data-testid="explore-sketch"`) is hidden when `sketch.status !== 'ok'` (Raw Mode, `kind === 'unknown'`, or span `< 0.02`); spoken/typed commands speak `sketch.unavailable`. Playback does not vibrate (`SKETCH` timings and `clickHz` are proposals, not phone-tested).
+4. **Draw It Back wobble fix:**
+   - **Evidence:** `frontend/src/core/drawBack.ts` (`DRAW_BACK.bevelInk: 0.8`, raised from `0.7`) and `frontend/tests/drawBack.wobble.test.ts`.
+5. **Deployment config for new projects:**
+   - **Evidence:** `render.yaml` currently specifies `name: ghost-touch-backend` and `ALLOWED_ORIGINS: https://ghost-touch-iota.vercel.app`; `frontend/vercel.json` CSP `connect-src` currently hardcodes `'self' https://ghost-touch-api.onrender.com`. Deploying this repository as new Render and Vercel projects requires updating those URLs and `VITE_API_URL`; see `docs/stem/DEPLOY_AND_PHONE_TEST.md`.
+6. **Current test & verification claims (2026-12-08):**
+   - Latest verified computer results: 4,165 unit tests passed (`1` todo), `372` Playwright passed (`2` skipped), `tsc` and build clean, GitHub CI passed on the last pushed commit.
+   - Phone testing, user testing, impact numbers, and deployment of this repository (`ghost-touch-next`) remain unverified / not claimed.
+
+---
+
+## 2026-12-06 audit (HEAD `de26552`, historical)
+
 Read-only check of README.md, docs/stem/DEVPOST.md, docs/stem/DEMO_SCRIPT.md, ACKNOWLEDGMENTS.md and SUMMARY.md against code, git log (HEAD `de26552`) and public URLs. Written by Claude Code on 2026-12-06. Test suites were not run.
 
 ## Wrong or unverifiable claims, worst first
@@ -37,7 +64,7 @@ Read-only check of README.md, docs/stem/DEVPOST.md, docs/stem/DEMO_SCRIPT.md, AC
 ### 7. Test counts with no record
 - **Where:** README.md:32, README.md:205, DEVPOST.md:47 ("3816 unit tests ... 338 browser tests").
 - **Evidence:** no report, handoff or log in the repo contains 3816 or 338. These were not re-run for this audit. CI is verified: the GitHub API shows CI and CodeQL succeeded on `de26552`.
-- **Rewording:** save the run output (for example under `docs/reports/`) and cite it, or write "GitHub CI passed on `de26552`" only.
+- **Rewording:** save the run output (for example under `docs/reports/`) and cite it, or write "GitHub CI passed on the last pushed commit on `de26552`" only.
 
 ### 8. "7 of 8 right" counts a retry
 - **Where:** DEVPOST.md:34, DEMO_SCRIPT.md:34, README.md:229, SUMMARY.md:78, SUMMARY.md:93.
