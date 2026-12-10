@@ -5,7 +5,7 @@ Target device: **Android phone in Chrome** over HTTPS, with media volume up (scr
 
 ## Pre-recording checks (must be done before filming)
 
-1. **Deploy `ghost-touch-next` as new Render and Vercel projects** (see `docs/stem/DEPLOY_AND_PHONE_TEST.md`). The older live URL (`ghost-touch-iota.vercel.app`) lacks Draw It Back, Hear the shape, Revise from memory, Felt It All, and the voice picker.
+1. **Deploy `ghost-touch-next` as new Render and Vercel projects** (see `docs/stem/DEPLOY_AND_PHONE_TEST.md`). The older live URL (`ghost-touch-iota.vercel.app`) lacks Draw It Back, Hear the shape, Revise from memory, Felt It All, Range Check, and the voice picker.
 2. **Warm the Render backend** right before recording (`GET https://<new-backend>.onrender.com/api/v1/health`) so photographing a diagram does not hit a 30 to 60 second cold start on camera.
 3. **Prepare Settings and a saved diagram on the phone:**
    - Open **Settings: English, 1.0×** -> **More settings** -> turn **Guide my finger** **ON** (it starts OFF on a new phone; the button turns green and says `"Finger guidance enabled."`). Optionally pick a clear local **Speech voice** in Settings and tap **Preview**. Tap **Close settings**.
@@ -125,13 +125,13 @@ Target device: **Android phone in Chrome** over HTTPS, with media volume up (scr
 
 ---
 
-### Optional / In progress — verify before recording: Range Check (0:15, skip unless verified)
-> **Status: In progress, verify before recording.** Another agent is building Range Check (bar charts only). **Do NOT record or claim this shot unless it is finished, merged, and verified on the Android phone before filming.** If included, trim ~15 s from Shots 2 and 4 so the total stays under 4:30.
-- **Verify on phone first:** **Range** button visible on **Bar chart** only, setting a range (`"normal range 70 to 140"`), bar speech tags (`in range`, `above range`, `below range`), and summary speech.
-- **On screen:** Explore screen on a **Bar chart** with **Range** input/voice prompt.
-- **What to tap (if verified):** Tap **Home** -> **Bar chart**, tap **Range** (or ask `"normal range 70 to 140"`), then touch a bar.
-- **Exact words to say (only if verified):**
-  > "For biology and health bar charts, Range Check lets a student set a normal range — like 70 to 140 — and hear which bars are in range, above, or below."
+### Optional — Range Check (10 Dec, built — verify on a phone before recording; 0:15, skip unless verified)
+> **Status: Built and pushed (10 Dec), computer-tested only — verify on a phone before recording.** Do NOT record or claim this shot as phone-verified until you have tested it on the Android phone before filming. If included, trim ~15 s from Shots 2 and 4 so the total stays under 4:30.
+- **Verify on phone first:** **Range** button visible on **Bar chart** only, setting a range (`"normal range 70 to 140"`, or `"normal range 15 to 25"` on the built-in Sales sample), bar speech tags (`in range`, `above range`, `below range`), summary speech, `"clear range"`, and the `"Range check works on bar charts only."` refusal on **Sine wave**.
+- **On screen:** Explore screen on **Bar chart** with **Range** input/voice prompt (`"Say or type a normal range, for example, normal range 70 to 140."`).
+- **What to tap (after phone verification):** Tap **Home** -> **Bar chart**, tap **Range** (or ask `"normal range 15 to 25"` / `"normal range 70 to 140"`), touch a bar to hear its tag, then clear the range (`"clear range"`).
+- **Exact words to say (only after phone verification):**
+  > "For biology and health bar charts, Range Check lets a student state a normal range — like 70 to 140 — and hear a summary plus which bars are in range, above range, or below range. It only compares values to the range you give it; it isn't a medical device."
 
 ---
 
@@ -140,7 +140,9 @@ Target device: **Android phone in Chrome** over HTTPS, with media volume up (scr
 - **On screen:** Start screen (showing the Frankenstein creature emblem) or a clean closing slide listing AI tools and project links.
 - **What to tap:** None.
 - **Exact words to say:**
-  > "To be completely honest about where we are today: Ghost Touch has not yet been tested with blind or low-vision students — our next step is a testing session with them. New features from this week still need full testing on a physical phone, and our Hindi and Gujarati text is machine-translated. Ghost Touch was built with Kiro for specs, core logic, and property tests; Claude Code for graph landmarks, Sound Sketch, Revise, and reviews; Antigravity with Gemini models for screens, drivers, backend, Draw It Back, Revise choice mode, and the voice picker; and Google Gemini vision for reading diagrams. This project was also submitted to STEMergent and Kiroween 2026. Thanks for watching."
+  > "To be completely honest about where we are today: no blind student has tested the app yet — our next step is a testing session with one. New features from this week still need full testing on a physical phone, and our Hindi and Gujarati text is machine-translated. Ghost Touch was built with Kiro for specs, core logic, and property tests; Claude Code (Opus, Sonnet, Haiku) for graph landmarks, Sound Sketch, Revise, Felt It All fixes, and reviews; Antigravity (Gemini) for screens, drivers, backend, Draw It Back, Revise choice mode, Felt It All, Range Check, and the voice picker; and Gemini vision for reading diagrams. This project was also submitted to STEMergent and Kiroween 2026. Thanks for watching."
+
+No blind student has tested the app yet.
 
 ---
 
@@ -153,4 +155,4 @@ Target device: **Android phone in Chrome** over HTTPS, with media volume up (scr
 - [ ] Shot 6: **Felt It All** (`"What's left"` button + `"what have I missed"`) coverage counts and nearest unfelt announcement.
 - [ ] Shot 7: **Draw It Back** drawing and grading on touch screen.
 - [ ] Shot 8: **Revise from memory** locked choice question + unlocked feedback feel on a saved diagram.
-- [ ] Optional (in progress — verify before recording): **Range Check** on a bar chart if finished and phone-tested in time.
+- [ ] Optional (verify on a phone before recording): **Range Check** on a bar chart + refusal on sine graph, verified on an Android phone before filming.

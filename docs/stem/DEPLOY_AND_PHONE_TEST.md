@@ -1,8 +1,8 @@
 # Deploy & Phone Test Checklist (`ghost-touch-next`)
 
-Steps to deploy this repository as **new** Render and Vercel projects (separate from the existing `ghost-touch-api.onrender.com` and `ghost-touch-iota.vercel.app` deployments), followed by a phone checklist for the 8 Dec features (**Hear the shape** and **Revise from memory**).
+Steps to deploy this repository as **new** Render and Vercel projects (separate from the existing `ghost-touch-api.onrender.com` and `ghost-touch-iota.vercel.app` deployments), followed by a phone checklist for the 8–10 Dec features (**Hear the shape**, **Revise from memory**, and **Range Check**).
 
-Neither feature has been tested on a real phone yet.
+None of these features have been tested on a real phone yet.
 
 ---
 
@@ -58,7 +58,7 @@ Config files checked: `render.yaml`, `frontend/vercel.json`, `backend/.env.examp
 
 ---
 
-## Part 2: Phone checklist for the 8 Dec features (Android Chrome over HTTPS)
+## Part 2: Phone checklist for the 8–10 Dec features (Android Chrome over HTTPS)
 
 Test on an Android phone in Chrome over **HTTPS** with media volume turned up. Check with TalkBack off first, then repeat key interactions with TalkBack on (double-tap to activate; double-tap, hold, and drag on the canvas).
 
@@ -84,3 +84,10 @@ Test on an Android phone in Chrome over **HTTPS** with media volume turned up. C
    - Tap **This is my answer** before touching anything and confirm it speaks `"Nothing was felt yet..."`.
    - Feel the target part, tap **This is my answer**, hear feedback, feel the unlocked answer (touching it plays a chime and says `"Here it is."`), and tap **Next**.
 5. **Exit & Leitner scheduling:** Tap **Stop** or **Back to Saved** (or Android Back) while speech is playing and confirm speech and tones stop immediately. After finishing due diagrams, re-open **Revise** to confirm `"Nothing is due right now..."` and test **Practise anyway**.
+
+### C. Range Check (10 Dec)
+1. **Open the Bar chart sample:** From Capture, tap **Bar chart** (`Sales by quarter`: Q1 = 10, Q2 = 25, Q3 = 18, Q4 = 32) and confirm the **Range** button appears in the Explore footer.
+2. **Set a range and listen to the summary:** Tap **Range** (it opens the input box and speaks `"Say or type a normal range, for example, normal range 70 to 140."`). Type or tap **Speak** and say `"normal range 15 to 25"` (or `"normal range 70 to 140"`, where all four sample bars are below range). Confirm the spoken summary reads out how many bars are in range and names out-of-range bars (for `15 to 25`: `"2 of 4 in range. Q1 is below, by 5. Q4 is above, by 7."`).
+3. **Listen to bar tags:** Drag a finger over each bar (and repeat with TalkBack focus) and confirm each bar speech includes its tag: `below range` (Q1), `in range` (Q2 and Q3), and `above range` (Q4).
+4. **Clear range:** Tap **Range** (or **Ask**) and say or type `"clear range"`. Confirm it speaks `"Range cleared."` and touching bars afterwards no longer appends `in range`, `above range`, or `below range`.
+5. **Try on the Sine wave graph and hear the refusal:** Tap **Home** -> **Sine wave** (and optionally **Right triangle** or a Raw Mode photo). Confirm the **Range** button is **not** shown. Tap **Ask** and say or type `"normal range 70 to 140"` and confirm the app speaks the refusal `"Range check works on bar charts only."`.

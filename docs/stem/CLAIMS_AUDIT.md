@@ -1,8 +1,8 @@
 # Claims audit (STEM for Tomorrow docs)
 
-Read-only check of README.md, docs/stem/DEVPOST.md, docs/stem/DEMO_SCRIPT.md, docs/stem/VIDEO_SHOT_LIST.md, ACKNOWLEDGMENTS.md and SUMMARY.md against code, git log and public URLs. Original audit written by Claude Code on 2026-12-06 (HEAD `de26552`, retained below as dated history); updated on 2026-12-08 for the 8 Dec commits (`e91cc27`, `d818761`, `b93a28e`, `a395be8`) and documentation refresh, and on 2026-12-10 for the 9 Dec features (Felt It All, speech voice picker), the Range Check work-in-progress rule, and `docs/stem/VIDEO_SHOT_LIST.md`. Test suites were not re-run during these audits.
+Read-only check of README.md, docs/stem/DEVPOST.md, docs/stem/DEMO_SCRIPT.md, docs/stem/VIDEO_SHOT_LIST.md, ACKNOWLEDGMENTS.md and SUMMARY.md against code, git log and public URLs. Original audit written by Claude Code on 2026-12-06 (HEAD `de26552`, retained below as dated history); updated on 2026-12-08 for the 8 Dec commits (`e91cc27`, `d818761`, `b93a28e`, `a395be8`) and documentation refresh, and on 2026-12-10 for the 9 Dec features (Felt It All, speech voice picker), the completed 10 Dec Range Check feature (`d8be36a`, `834f3da`), `docs/stem/VIDEO_SHOT_LIST.md`, and final doc alignment (after commit `28b8669`). Test suites were not re-run during these doc-only audits.
 
-## 2026-12-10 update (9 Dec features, Range Check rule, and video shot list)
+## 2026-12-10 update (9 Dec features, 10 Dec Range Check, video shot list, and final doc alignment)
 
 ### New checks on 9 Dec features and rules
 1. **Felt It All ("What's left") thresholds, exclusions, and speech:**
@@ -13,14 +13,16 @@ Read-only check of README.md, docs/stem/DEVPOST.md, docs/stem/DEMO_SCRIPT.md, do
    - **Evidence:** `frontend/src/components/VoiceSelector.tsx`, `frontend/src/components/LabSettings.tsx`, `frontend/src/drivers/speech.ts` (`getVoicesForLang`, `findVoiceForLang`, `findMatchingVoice`, `getVoiceId`), `frontend/src/drivers/storage.ts`, and `frontend/src/i18n/index.ts` (`voice.*`).
    - **Verified behaviour:** Rendered in Settings below Language and Speech speed; lists `getVoices()` matching the active language (`en`, `hi`, `gu`) with `Automatic` first, refreshes on `voiceschanged`, marks `localService === false` as `{name} (needs internet)`, includes a **Preview** button (`"Point B, 3 centimetres."`) and device TTS hint, saves per language in `localStorage` with silent fallback to Automatic, and hides when no voice list is exposed.
    - **Rule:** Not tried on a phone or by a blind user; must be marked computer-only so far.
-3. **Range Check is in progress — do not claim as finished:**
-   - **Evidence:** `frontend/src/core/rangeCheck.ts` and uncommitted working-tree changes (`git status` on 2026-12-10) show another agent is implementing Range Check (bar charts only: `"normal range 70 to 140"` -> classifies bars as above, below, or in range).
-   - **Rule:** Docs may mention Range Check **only** under a clearly marked **"in progress, verify before recording"** note (and as optional in `docs/stem/VIDEO_SHOT_LIST.md` until verified on a phone). Do not claim it as finished, shipped, or tested.
-4. **Test counts unchanged:**
-   - Existing recorded test counts (`4,165` unit tests passed with `1` todo, `372` Playwright passed with `2` skipped, recorded 2026-12-08) are retained untouched; no tests were run and no new counts were invented.
-5. **Video shot list & judging criteria table:**
-   - `docs/stem/VIDEO_SHOT_LIST.md` covers the 4:30 plan with only real UI labels/speech from code, explicit phone-verification checks per shot, AI-tools disclosure, and an honest line that Ghost Touch has not yet been tested with blind students.
-   - `docs/stem/DEVPOST.md` maps real repo evidence and gaps (phone test, blind-user test, deployment) to the five judging weights (`25/25/20/20/10`).
+3. **Range Check is built and pushed (bar charts only; verify on a phone before recording):**
+   - **Evidence:** `frontend/src/core/rangeCheck.ts` (`parseRange`, `matchRangeInput`, `classifyBarValue`, `summarizeRange`, `formatRangeDelta`), `frontend/src/flow/commands.ts` (`range_set`, `range_clear`, `range_summary`, `range_invalid`, `formatRangeSummarySpeech`), `frontend/src/core/help.ts` (`HELP_RANGE_KEY`), `frontend/src/screens/Explore.tsx` (`isRangeAvailable`, `tagBarSpeech`, `applyRangeInput`, `explore-range`), and `frontend/src/i18n/index.ts` (`range.*`, `help.range`, en/hi/gu).
+   - **Verified behaviour:** Eligible on non-Raw `bar_chart` scenes with bars (`isRangeAvailable`). Setting a range (for example `"normal range 70 to 140"`, one-sided `"above 70"` / `"below 140"`, or via the **Range** button) tags touched or focused bars as `in range`, `above range`, or `below range` (boundary-inclusive) and speaks a summary (`"{inCount} of {total} in range."` plus up to 3 out-of-range bars). `"clear range"` clears it and scene changes reset it. Graphs, geometry/shapes, `unknown`, and Raw Mode hide the **Range** button and respond `"Range check works on bar charts only."`.
+   - **Rule:** Tested only by automated tests on a computer; not tried on a phone or by a blind user. Keep it marked **verify on a phone before recording**, and in Biology & Healthcare copy do not claim medical accuracy or a medical device (state that it only compares bar values to a range the user states).
+4. **Latest computer verification counts (2026-12-10):**
+   - Latest recorded results on a computer (2026-12-10): `4,234` unit tests passed (`1` todo), `381` Playwright passed (`2` skipped), `tsc` and build clean, GitHub CI passed on commit `28b8669`.
+   - Phone testing, blind-user testing, and deployment of `ghost-touch-next` remain unverified / not claimed.
+5. **Video shot list, judging criteria table, & AI disclosure:**
+   - `docs/stem/VIDEO_SHOT_LIST.md` covers the 4:30 plan with real UI labels/speech from code, explicit phone-verification checks per shot (including Range Check marked verify on a phone before recording), AI-tools disclosure listing **Claude Code (Opus, Sonnet, Haiku)**, **Antigravity (Gemini)**, and **Gemini vision** (alongside Kiro), and one plain line that no blind student has tested the app yet.
+   - `docs/stem/DEVPOST.md` includes the honest Biology & Healthcare note for Range Check and maps real repo evidence and gaps (phone test, blind-user test, deployment) to the five judging weights (`25/25/20/20/10`).
 
 ---
 

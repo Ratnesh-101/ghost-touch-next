@@ -16,7 +16,7 @@ Only claims that are true are in this script. The graph landmarks feature was te
 - Say plainly: this is new work done for the hackathon, built on an app that already existed.
 
 ## 3. Live demo: graph landmarks (about 1:20 to 2:50)
-Exact phone steps (Chrome on Android). Deploy this repository as new Render and Vercel projects first (the old live address lacks Draw It Back, Hear the shape, Revise from memory, Felt It All, and the speech voice picker; see `docs/stem/DEPLOY_AND_PHONE_TEST.md`), then close and reopen it once so the newest version is active.
+Exact phone steps (Chrome on Android). Deploy this repository as new Render and Vercel projects first (the old live address lacks Draw It Back, Hear the shape, Revise from memory, Felt It All, Range Check, and the speech voice picker; see `docs/stem/DEPLOY_AND_PHONE_TEST.md`), then close and reopen it once so the newest version is active.
 
 1. Open the app and tap **"Wake the creature"**. A spoken intro (about 12 seconds) plays and ends on the Capture screen by itself. Tap the screen or **Skip** to cut it short.
 2. On **Capture**, under **Sample diagrams**, tap **Sine wave** (TalkBack reads it as "Sample: sine graph"). It loads without a network call and speaks a summary (about 13 seconds).
@@ -35,7 +35,7 @@ Optional extras (add about 75 seconds; the whole video then runs close to 5 minu
 - **Revise from memory (not yet tried on a phone):** save at least one non-Raw diagram first (opening a sample alone does not save it — capture/upload a diagram photo, or save from Teacher Correct mode), then tap **Saved diagrams** -> **Revise**. Show a multiple-choice recall question (e.g. "Which corner was the right angle?" or "Which bar was the tallest?", where the canvas is locked and blank until answered, then unlocks to feel before **Next**) or a touch question (drag to feel the unlabelled diagram and tap **This is my answer**). Do not claim it is a pure memory test on camera: choice questions lock the diagram, while touch questions let you feel it while answering. Say on camera that it has not been tried on a phone yet.
 - **Felt It All ("What's left", 9 Dec, not yet tried on a phone):** on **Right triangle**, **Sine wave**, or **Bar chart**, feel one or two parts and tap **What's left** (or ask `"what have I missed"` / `"what's left"`). The app speaks how many corners, sides, curves, or bars have been felt, up to 3 unfelt parts (`"Not yet: ..."`), and the nearest unfelt part with its coarse position (`"Nearest unfelt: ..."`). Once every part is felt, it speaks `"You have felt every part."` once. Say on camera that this has not been tried on a phone yet.
 - **Speech voice picker (9 Dec, not yet tried on a phone):** in **Settings** (below **Language** and **Speech speed**), **Speech voice** lets each student pick an installed voice per language (`Automatic` first; network voices are marked `(needs internet)`) and tap **Preview** (`"Point B, 3 centimetres."`). Check on the phone's installed TTS voices before recording.
-- **In progress, verify before recording — Range Check (optional, skip unless finished and phone-tested):** another agent is adding Range Check (bar charts only: the student says `"normal range 70 to 140"` and the app tells which bars are above, below, or in range). It is not finished yet; do not record or claim it unless it is completed and verified on an Android phone before filming.
+- **Range Check (10 Dec, built — verify on a phone before recording):** on **Bar chart**, tap **Range** (or ask `"normal range 70 to 140"`, or `"normal range 15 to 25"` on the built-in Sales sample so Q1=10 is `below range`, Q2=25 and Q3=18 are `in range`, and Q4=32 is `above range`). The app speaks the summary (`"{inCount} of {total} in range."` plus out-of-range bars) and tags each bar as `in range`, `above range`, or `below range` when touched; say `"clear range"` to remove it. On graphs, shapes, unknown diagrams, and Raw Mode, the **Range** button is hidden and asking a range command responds `"Range check works on bar charts only."`. Tested only by automated tests on a computer so far; **verify on a phone before recording** and say on camera that it has not been tried by a blind user.
 - "How long is AC?" goes to the online Ask and needs the backend (the first request after idle can take 30 to 60 seconds). The side lengths are already in the spoken summary when the triangle opens.
 
 Notes for the narrator:
@@ -49,12 +49,14 @@ Notes for the narrator:
 ## 4. Impact and what is next (about 2:50 to 3:30)
 - What is true today: the feature works in the desktop test suite and in the browser tests. It is not yet proven on a phone with a real photographed graph.
 - Known limitation: counts depend on the equation the model infers from the picture, not on tracing it.
-- No blind or low-vision student has tried the app yet. The next step is a testing session with one.
+- No blind student has tested the app yet. The next step is a testing session with one.
 - Hindi and Gujarati text is machine translated and not yet reviewed by a native speaker.
+- AI disclosure: built with Kiro, Antigravity (Gemini), and Claude Code (Opus, Sonnet, Haiku), with Gemini vision for reading diagrams.
 - Close with the creature idea: a buzzer for nerves, a vision model for eyes, a synthesizer for voice.
 
 ## Recording checklist
 - [ ] Phone run of steps 1 to 8 done and recorded, or the script says the phone run is pending
 - [ ] Say on camera that the project was also submitted to STEMergent and Kiroween 2026
-- [ ] Credits to AI tools shown on screen (see the AI disclosure in `docs/stem/DEVPOST.md`)
+- [ ] Credits to AI tools shown on screen: Kiro, Antigravity (Gemini), Claude Code (Opus, Sonnet, Haiku), and Gemini vision (see the AI disclosure in `docs/stem/DEVPOST.md`)
+- [ ] Say on camera that no blind student has tested the app yet
 - [ ] No claim about users, testing or scores that is not in this script
