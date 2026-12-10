@@ -1,6 +1,28 @@
 # Claims audit (STEM for Tomorrow docs)
 
-Read-only check of README.md, docs/stem/DEVPOST.md, docs/stem/DEMO_SCRIPT.md, ACKNOWLEDGMENTS.md and SUMMARY.md against code, git log and public URLs. Original audit written by Claude Code on 2026-12-06 (HEAD `de26552`, retained below as dated history); updated on 2026-12-08 for the 8 Dec commits (`e91cc27`, `d818761`, `b93a28e`, `a395be8`) and documentation refresh. Test suites were not re-run during this audit.
+Read-only check of README.md, docs/stem/DEVPOST.md, docs/stem/DEMO_SCRIPT.md, docs/stem/VIDEO_SHOT_LIST.md, ACKNOWLEDGMENTS.md and SUMMARY.md against code, git log and public URLs. Original audit written by Claude Code on 2026-12-06 (HEAD `de26552`, retained below as dated history); updated on 2026-12-08 for the 8 Dec commits (`e91cc27`, `d818761`, `b93a28e`, `a395be8`) and documentation refresh, and on 2026-12-10 for the 9 Dec features (Felt It All, speech voice picker), the Range Check work-in-progress rule, and `docs/stem/VIDEO_SHOT_LIST.md`. Test suites were not re-run during these audits.
+
+## 2026-12-10 update (9 Dec features, Range Check rule, and video shot list)
+
+### New checks on 9 Dec features and rules
+1. **Felt It All ("What's left") thresholds, exclusions, and speech:**
+   - **Evidence:** `frontend/src/core/coverage.ts` (`init`, `recordHit`, `summarize`, `nearestUnfelt`), `frontend/src/flow/commands.ts` (`coveragePhrases`, `formatCoverageSpeech`), `frontend/src/core/help.ts` (`HELP_FELT_KEY`), and `frontend/src/screens/Explore.tsx` (`handleFeltClick`, `recordCoverageTouch`, `coverageCompletedRef`, `coverageSkipGestureRef`).
+   - **Verified behaviour:** Eligible on `geometry` (corners + sides), `function_graph` (curves + corners), and `bar_chart` (bars, interior or bar-edge); axes, Raw Mode, `unknown` scenes, and empty scenes are excluded. Corners/bars need 1 hit; segments need 3 of 4 parts (end-part credit only when end corner and adjacent middle part are both felt; corner alone never credits a side; coincident corners are felt together); polylines need 6 of 8 x-bins. `"What's left"` button (`data-testid="explore-felt"`) and whole-phrase commands (`what have i missed`, `what's left`, `whats left`, `what is left`, `how much have i felt`, plus machine-translated hi/gu) speak felt counts, up to 3 unfelt parts, and the nearest unfelt item with coarse position; completion line (`"You have felt every part."`) queues once when all parts are felt. Short machine IDs (`seg1`, `e2`, `bar_3`) are suppressed, and a tap stopping Sound Sketch does not count. Geometry Help remains unchanged per E2/E4 oracles.
+   - **Rule:** Not tried on a phone or by a blind user; must be marked computer-only so far.
+2. **Speech voice picker availability and persistence:**
+   - **Evidence:** `frontend/src/components/VoiceSelector.tsx`, `frontend/src/components/LabSettings.tsx`, `frontend/src/drivers/speech.ts` (`getVoicesForLang`, `findVoiceForLang`, `findMatchingVoice`, `getVoiceId`), `frontend/src/drivers/storage.ts`, and `frontend/src/i18n/index.ts` (`voice.*`).
+   - **Verified behaviour:** Rendered in Settings below Language and Speech speed; lists `getVoices()` matching the active language (`en`, `hi`, `gu`) with `Automatic` first, refreshes on `voiceschanged`, marks `localService === false` as `{name} (needs internet)`, includes a **Preview** button (`"Point B, 3 centimetres."`) and device TTS hint, saves per language in `localStorage` with silent fallback to Automatic, and hides when no voice list is exposed.
+   - **Rule:** Not tried on a phone or by a blind user; must be marked computer-only so far.
+3. **Range Check is in progress — do not claim as finished:**
+   - **Evidence:** `frontend/src/core/rangeCheck.ts` and uncommitted working-tree changes (`git status` on 2026-12-10) show another agent is implementing Range Check (bar charts only: `"normal range 70 to 140"` -> classifies bars as above, below, or in range).
+   - **Rule:** Docs may mention Range Check **only** under a clearly marked **"in progress, verify before recording"** note (and as optional in `docs/stem/VIDEO_SHOT_LIST.md` until verified on a phone). Do not claim it as finished, shipped, or tested.
+4. **Test counts unchanged:**
+   - Existing recorded test counts (`4,165` unit tests passed with `1` todo, `372` Playwright passed with `2` skipped, recorded 2026-12-08) are retained untouched; no tests were run and no new counts were invented.
+5. **Video shot list & judging criteria table:**
+   - `docs/stem/VIDEO_SHOT_LIST.md` covers the 4:30 plan with only real UI labels/speech from code, explicit phone-verification checks per shot, AI-tools disclosure, and an honest line that Ghost Touch has not yet been tested with blind students.
+   - `docs/stem/DEVPOST.md` maps real repo evidence and gaps (phone test, blind-user test, deployment) to the five judging weights (`25/25/20/20/10`).
+
+---
 
 ## 2026-12-08 update (8 Dec features and doc refresh)
 
