@@ -1203,3 +1203,34 @@ Hindi and Gujarati are machine translations and have not had native review. Bars
 | `coverage.item.bar (spoken)` | bar {name} | स्तंभ {name} | સ્તંભ {name} | | | | keep {name}; uses स्तंभ/સ્તંભ; machine-translated, needs native review |
 | `coverage.item.barUnnamed (spoken)` | bar {n} | स्तंभ {n} | સ્તંભ {n} | | | | keep {n}; uses स्तंभ/સ્તંભ; machine-translated, needs native review |
 | `help.felt (spoken)` | Press What's left, or ask what have I missed, to hear which parts you have not felt yet. | कौन से हिस्से अभी बाकी हैं यह सुनने के लिए क्या बाकी है दबाएँ, या क्या छूटा है पूछें। | કયા ભાગ હજુ બાકી છે તે સાંભળવા શું બાકી છે દબાવો, અથવા શું છૂટ્યું છે પૂછો. | | | | machine-translated, needs native review |
+
+---
+
+## 45. Range Check (`range.*`)
+
+Hindi and Gujarati are machine translations and have not had native review. Bars use स्तंभ / સ્તંભ to match existing wording.
+
+| Key | English | Hindi | Gujarati | Hindi OK? | Gujarati OK? | Better wording | Notes |
+| :--- | :--- | :--- | :--- | :---: | :---: | :--- | :--- |
+| `range.button` | Range | सीमा | શ્રેણી | | | | Range Check; machine-translated, needs native review |
+| `range.prompt (spoken)` | Say or type a normal range, for example, normal range 70 to 140. | सामान्य सीमा बोलें या टाइप करें, उदाहरण के लिए, सामान्य सीमा 70 से 140। | સામાન્ય શ્રેણી બોલો અથવા લખો, ઉદાહરણ તરીકે, સામાન્ય શ્રેણી 70 થી 140. | | | | machine-translated, needs native review |
+| `range.placeholder` | e.g. 70 to 140, above 70, below 140 | जैसे 70 से 140, 70 से ऊपर, 140 से नीचे | દા.ત. 70 થી 140, 70 થી ઉપર, 140 થી નીચે | | | | machine-translated, needs native review |
+| `range.inputLabel` | Normal range | सामान्य सीमा | સામાન્ય શ્રેણી | | | | machine-translated, needs native review |
+| `range.set` | Set | सेट | સેટ | | | | machine-translated, needs native review |
+| `range.speak` | Speak range | सीमा बोलें | શ્રેણી બોલો | | | | machine-translated, needs native review |
+| `range.speakShort` | Speak | बोलें | બોલો | | | | machine-translated, needs native review |
+| `range.close` | Close | बंद | બંધ | | | | machine-translated, needs native review |
+| `range.invalid (spoken)` | I did not catch a range. Say, for example, normal range 70 to 140. | मुझे सीमा समझ नहीं आई। उदाहरण के लिए बोलें, सामान्य सीमा 70 से 140। | મને શ્રેણી સમજાઈ નહીં. ઉદાહરણ તરીકે બોલો, સામાન્ય શ્રેણી 70 થી 140. | | | | machine-translated, needs native review |
+| `range.barsOnly (spoken)` | Range check works on bar charts only. | सीमा जांच केवल स्तंभ चार्ट पर काम करती है। | શ્રેણી તપાસ માત્ર સ્તંભ આલેખ પર કામ કરે છે. | | | | uses स्तंभ/સ્તંભ; machine-translated, needs native review |
+| `range.cleared (spoken)` | Range cleared. | सीमा हटा दी गई। | શ્રેણી દૂર કરી. | | | | machine-translated, needs native review |
+| `range.noneSet (spoken)` | No normal range is set. Say, for example, normal range 70 to 140. | कोई सामान्य सीमा सेट नहीं है। उदाहरण के लिए बोलें, सामान्य सीमा 70 से 140। | કોઈ સામાન્ય શ્રેણી સેટ નથી. ઉદાહરણ તરીકે બોલો, સામાન્ય શ્રેણી 70 થી 140. | | | | machine-translated, needs native review |
+| `range.tag.in (spoken)` | in range | सीमा में | શ્રેણીમાં | | | | machine-translated, needs native review |
+| `range.tag.above (spoken)` | above range | सीमा से ऊपर | શ્રેણીથી ઉપર | | | | machine-translated, needs native review |
+| `range.tag.below (spoken)` | below range | सीमा से नीचे | શ્રેણીથી નીચે | | | | machine-translated, needs native review |
+| `range.summary.count (spoken)` | {inCount} of {total} in range. | {total} में से {inCount} सीमा में हैं। | {total} માંથી {inCount} શ્રેણીમાં છે. | | | | keep {inCount}, {total}; machine-translated, needs native review |
+| `range.item.above (spoken)` | {name} is above, by {by}. | {name} ऊपर है, {by} से। | {name} ઉપર છે, {by} થી. | | | | keep {name}, {by}; machine-translated, needs native review |
+| `range.item.below (spoken)` | {name} is below, by {by}. | {name} नीचे है, {by} से। | {name} નીચે છે, {by} થી. | | | | keep {name}, {by}; machine-translated, needs native review |
+| `range.summary.moreOut (spoken)` | And {more} more out of range. | और {more} अन्य सीमा से बाहर हैं। | અને બીજા {more} શ્રેણીની બહાર છે. | | | | keep {more}; machine-translated, needs native review |
+| `range.item.noValue (spoken)` | {name}, no value. | {name}, कोई मान नहीं। | {name}, કોઈ મૂલ્ય નથી. | | | | keep {name}; machine-translated, needs native review |
+| `range.summary.moreNoValue (spoken)` | And {more} more with no value. | और {more} अन्य का कोई मान नहीं है। | અને બીજા {more} નું કોઈ મૂલ્ય નથી. | | | | keep {more}; machine-translated, needs native review |
+| `help.range (spoken)` | Press Range, or ask normal range 70 to 140, to check which bars are in range. | कौन से स्तंभ सीमा में हैं यह जांचने के लिए सीमा दबाएं, या सामान्य सीमा 70 से 140 बोलें। | કયા સ્તંભ શ્રેણીમાં છે તે તપાસવા શ્રેણી દબાવો, અથવા સામાન્ય શ્રેણી 70 થી 140 બોલો. | | | | uses स्तंभ/સ્તંભ; machine-translated, needs native review |
