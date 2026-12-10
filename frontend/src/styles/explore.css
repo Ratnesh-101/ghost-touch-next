@@ -1209,7 +1209,7 @@ html.gt-spooky .gt-explore .gt-explore__canvas-container {
     height: 2.75rem;
     min-height: 2.75rem;
     padding: 2px 10px;
-    margin-bottom: 2px;
+    margin-bottom: 0;
     flex-shrink: 0;
   }
 
@@ -1230,7 +1230,7 @@ html.gt-spooky .gt-explore .gt-explore__canvas-container {
   .gt-explore .gt-explore__canvas-container,
   .gt-explore .gt-lab-specimen-table {
     flex: 1 1 0;
-    min-height: 154px;
+    min-height: 148px;
     margin: 0;
   }
 
@@ -1247,8 +1247,8 @@ html.gt-spooky .gt-explore .gt-explore__canvas-container {
   .gt-explore .gt-explore__actions {
     display: flex;
     flex-direction: row;
-    flex-wrap: nowrap;
-    gap: 6px;
+    flex-wrap: wrap;
+    gap: 4px;
     width: 100%;
     align-items: center;
   }
@@ -1257,6 +1257,8 @@ html.gt-spooky .gt-explore .gt-explore__canvas-container {
   .gt-explore .gt-explore__actions .gt-control,
   .gt-explore .gt-explore__actions .gt-explore__where-am-i,
   .gt-explore .gt-explore__actions .gt-explore__felt,
+  .gt-explore .gt-explore__actions .gt-explore__range,
+  .gt-explore .gt-explore__actions .gt-explore__hunt,
   .gt-explore .gt-explore__actions .gt-explore__ask,
   .gt-explore .gt-explore__actions .gt-explore__help,
   .gt-explore .gt-explore__actions .gt-explore__correct,
@@ -1267,10 +1269,13 @@ html.gt-spooky .gt-explore .gt-explore__canvas-container {
     min-height: 48px;
     height: 48px;
     min-width: 48px;
-    padding: 4px 8px;
-    font-size: var(--gt-text-sm, 0.875rem);
-    flex: 1 1 0;
-    white-space: nowrap;
+    padding: 2px 6px;
+    font-size: var(--gt-text-xs, 0.75rem);
+    line-height: 1.1;
+    flex: 1 1 calc(20% - 4px);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
     box-sizing: border-box;
   }
 

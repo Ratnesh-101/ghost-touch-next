@@ -51,6 +51,13 @@ import {
   type CoverageState,
   type MissingItem,
 } from '../core/coverage';
+import {
+  formatRangeDelta,
+  matchRangeInput,
+  summarizeRange,
+  type ClassifiedBar,
+  type NormalRange,
+} from '../core/rangeCheck';
 import { SUPPORTED_LANGS, t, tables, tf } from '../i18n';
 
 export type CommandType =
@@ -73,6 +80,10 @@ export type CommandType =
   | 'bar_query'
   | 'sound_sketch'
   | 'coverage'
+  | 'range_set'
+  | 'range_clear'
+  | 'range_summary'
+  | 'range_invalid'
   | 'unknown';
 
 export interface ParsedCommand {
@@ -83,6 +94,7 @@ export interface ParsedCommand {
   readonly semanticTarget?: SemanticName;
   readonly landmark?: LandmarkCommand;
   readonly barQuery?: BarQuery;
+  readonly normalRange?: NormalRange;
 }
 
 export interface ExploreCommandContext {
@@ -99,6 +111,8 @@ export interface ExploreCommandContext {
   readonly isRaw?: boolean;
   /** Current Felt It All coverage state for the active scene. */
   readonly coverage?: CoverageState;
+  /** Active Range Check bounds for the current bar_chart scene. */
+  readonly normalRange?: NormalRange | null;
 }
 
 export interface ExploreCommandResult {
@@ -113,6 +127,8 @@ export interface ExploreCommandResult {
   readonly walkRepeat?: boolean;
   /** A bar answer with Guide on: show the usual "Guide me" offer for this target, as Ask does. */
   readonly offerTarget?: GuideTarget;
+  /** Updated Range Check bounds when a range command ran. */
+  readonly nextNormalRange?: NormalRange | null;
 }
 
 function normalizeInput(input: string): string {
@@ -573,6 +589,26 @@ export function parseExploreCommand(
     return { type: 'coverage', raw: transcript };
   }
 
+  // Range Check: whole clear phrases only (using raw transcript to keep decimals like 4.5).
+  // On non-bar scenes (hasBars === false), bare phrases like "above 0" or "70 to 140" are left for Ask.
+  const allowBareRange =
+    typeof guideActiveOrOptions === 'boolean' || guideActiveOrOptions === undefined
+      ? true
+      : Boolean(guideActiveOrOptions.hasBars);
+  const rangeCmd = matchRangeInput(transcript, { explicitOnly: !allowBareRange });
+  if (rangeCmd) {
+    switch (rangeCmd.kind) {
+      case 'set':
+        return { type: 'range_set', normalRange: rangeCmd.range, raw: transcript };
+      case 'clear':
+        return { type: 'range_clear', raw: transcript };
+      case 'summary':
+        return { type: 'range_summary', raw: transcript };
+      case 'invalid':
+        return { type: 'range_invalid', raw: transcript };
+    }
+  }
+
   return { type: 'unknown', raw: transcript };
 }
 
@@ -692,6 +728,57 @@ export function formatCoverageSpeech(
   return joinAnnouncements(
     [countText, notYetText, nearestText].filter((part) => part.length > 0),
   );
+}
+
+/** Format a spoken Range Check summary for the active language. */
+export function formatRangeSummarySpeech(
+  scene: DiagramScene,
+  range: NormalRange,
+  opts: { raw?: boolean } = {},
+): string {
+  const sum = summarizeRange(scene, range, opts);
+  if (!sum.available) {
+    return t('range.barsOnly');
+  }
+  if (sum.total === 0) {
+    return t('bars.none');
+  }
+  const parts: string[] = [
+    tf('range.summary.count', {
+      inCount: String(sum.inCount),
+      total: String(sum.total),
+    }),
+  ];
+  const MAX_NAMED = 3;
+  const barName = (b: ClassifiedBar): string =>
+    b.name ?? tf('bars.unnamed', { n: String(b.index) });
+  for (const item of sum.outOfRange.slice(0, MAX_NAMED)) {
+    const key = item.status === 'above' ? 'range.item.above' : 'range.item.below';
+    parts.push(
+      tf(key, {
+        name: barName(item),
+        by: formatRangeDelta(item.by ?? 0),
+      }),
+    );
+  }
+  if (sum.outOfRange.length > MAX_NAMED) {
+    parts.push(
+      tf('range.summary.moreOut', {
+        more: String(sum.outOfRange.length - MAX_NAMED),
+      }),
+    );
+  }
+  for (const item of sum.noValue.slice(0, MAX_NAMED)) {
+    parts.push(tf('range.item.noValue', { name: barName(item) }));
+  }
+  if (sum.noValue.length > MAX_NAMED) {
+    parts.push(
+      tf('range.summary.moreNoValue', {
+        more: String(sum.noValue.length - MAX_NAMED),
+      }),
+    );
+  }
+  return joinAnnouncements(parts);
 }
 
 /** Pure helper to describe a coarse normalized 2D position. */
@@ -1233,6 +1320,44 @@ export function executeExploreCommand(
       return {
         speech: formatCoverageSpeech(cov, cursorNorm),
       };
+    }
+
+    case 'range_set':
+    case 'range_clear':
+    case 'range_summary':
+    case 'range_invalid': {
+      if (scene.kind !== 'bar_chart' || ctx.isRaw === true) {
+        return { speech: t('range.barsOnly') };
+      }
+      if ((scene.bars?.length ?? 0) === 0) {
+        return cmd.type === 'range_clear'
+          ? { speech: t('bars.none'), nextNormalRange: null }
+          : { speech: t('bars.none') };
+      }
+      if (cmd.type === 'range_set') {
+        if (!cmd.normalRange) {
+          return { speech: t('range.invalid') };
+        }
+        return {
+          speech: formatRangeSummarySpeech(scene, cmd.normalRange, { raw: ctx.isRaw }),
+          nextNormalRange: cmd.normalRange,
+        };
+      }
+      if (cmd.type === 'range_clear') {
+        return {
+          speech: t('range.cleared'),
+          nextNormalRange: null,
+        };
+      }
+      if (cmd.type === 'range_summary') {
+        if (!ctx.normalRange) {
+          return { speech: t('range.noneSet') };
+        }
+        return {
+          speech: formatRangeSummarySpeech(scene, ctx.normalRange, { raw: ctx.isRaw }),
+        };
+      }
+      return { speech: t('range.invalid') };
     }
 
     case 'unknown':

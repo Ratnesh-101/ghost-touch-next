@@ -923,6 +923,30 @@ const en: Record<string, string> = {
   'coverage.item.bar': 'bar {name}',
   'coverage.item.barUnnamed': 'bar {n}',
   'help.felt': "Press What's left, or ask what have I missed, to hear which parts you have not felt yet.",
+
+  // Range Check (bar_chart health & biology readings)
+  'range.button': 'Range',
+  'range.prompt': 'Say or type a normal range, for example, normal range 70 to 140.',
+  'range.placeholder': 'e.g. 70 to 140, above 70, below 140',
+  'range.inputLabel': 'Normal range',
+  'range.set': 'Set',
+  'range.speak': 'Speak range',
+  'range.speakShort': 'Speak',
+  'range.close': 'Close',
+  'range.invalid': 'I did not catch a range. Say, for example, normal range 70 to 140.',
+  'range.barsOnly': 'Range check works on bar charts only.',
+  'range.cleared': 'Range cleared.',
+  'range.noneSet': 'No normal range is set. Say, for example, normal range 70 to 140.',
+  'range.tag.in': 'in range',
+  'range.tag.above': 'above range',
+  'range.tag.below': 'below range',
+  'range.summary.count': '{inCount} of {total} in range.',
+  'range.item.above': '{name} is above, by {by}.',
+  'range.item.below': '{name} is below, by {by}.',
+  'range.summary.moreOut': 'And {more} more out of range.',
+  'range.item.noValue': '{name}, no value.',
+  'range.summary.moreNoValue': 'And {more} more with no value.',
+  'help.range': 'Press Range, or ask normal range 70 to 140, to check which bars are in range.',
 };
 
 // TODO-REVIEW: machine-translated strings for Hindi
@@ -1787,6 +1811,30 @@ const hi: Record<string, string> = {
   'coverage.item.bar': 'स्तंभ {name}',
   'coverage.item.barUnnamed': 'स्तंभ {n}',
   'help.felt': 'कौन से हिस्से अभी बाकी हैं यह सुनने के लिए क्या बाकी है दबाएँ, या क्या छूटा है पूछें।',
+
+  // Range Check (bar_chart health & biology readings)
+  'range.button': 'सीमा',
+  'range.prompt': 'सामान्य सीमा बोलें या टाइप करें, उदाहरण के लिए, सामान्य सीमा 70 से 140।',
+  'range.placeholder': 'जैसे 70 से 140, 70 से ऊपर, 140 से नीचे',
+  'range.inputLabel': 'सामान्य सीमा',
+  'range.set': 'सेट',
+  'range.speak': 'सीमा बोलें',
+  'range.speakShort': 'बोलें',
+  'range.close': 'बंद',
+  'range.invalid': 'मुझे सीमा समझ नहीं आई। उदाहरण के लिए बोलें, सामान्य सीमा 70 से 140।',
+  'range.barsOnly': 'सीमा जांच केवल स्तंभ चार्ट पर काम करती है।',
+  'range.cleared': 'सीमा हटा दी गई।',
+  'range.noneSet': 'कोई सामान्य सीमा सेट नहीं है। उदाहरण के लिए बोलें, सामान्य सीमा 70 से 140।',
+  'range.tag.in': 'सीमा में',
+  'range.tag.above': 'सीमा से ऊपर',
+  'range.tag.below': 'सीमा से नीचे',
+  'range.summary.count': '{total} में से {inCount} सीमा में हैं।',
+  'range.item.above': '{name} ऊपर है, {by} से।',
+  'range.item.below': '{name} नीचे है, {by} से।',
+  'range.summary.moreOut': 'और {more} अन्य सीमा से बाहर हैं।',
+  'range.item.noValue': '{name}, कोई मान नहीं।',
+  'range.summary.moreNoValue': 'और {more} अन्य का कोई मान नहीं है।',
+  'help.range': 'कौन से स्तंभ सीमा में हैं यह जांचने के लिए सीमा दबाएं, या सामान्य सीमा 70 से 140 बोलें।',
 };
 
 // TODO-REVIEW: machine-translated strings for Gujarati
@@ -2652,6 +2700,30 @@ const gu: Record<string, string> = {
   'coverage.item.bar': 'સ્તંભ {name}',
   'coverage.item.barUnnamed': 'સ્તંભ {n}',
   'help.felt': 'કયા ભાગ હજુ બાકી છે તે સાંભળવા શું બાકી છે દબાવો, અથવા શું છૂટ્યું છે પૂછો.',
+
+  // Range Check (bar_chart health & biology readings)
+  'range.button': 'શ્રેણી',
+  'range.prompt': 'સામાન્ય શ્રેણી બોલો અથવા લખો, ઉદાહરણ તરીકે, સામાન્ય શ્રેણી 70 થી 140.',
+  'range.placeholder': 'દા.ત. 70 થી 140, 70 થી ઉપર, 140 થી નીચે',
+  'range.inputLabel': 'સામાન્ય શ્રેણી',
+  'range.set': 'સેટ',
+  'range.speak': 'શ્રેણી બોલો',
+  'range.speakShort': 'બોલો',
+  'range.close': 'બંધ',
+  'range.invalid': 'મને શ્રેણી સમજાઈ નહીં. ઉદાહરણ તરીકે બોલો, સામાન્ય શ્રેણી 70 થી 140.',
+  'range.barsOnly': 'શ્રેણી તપાસ માત્ર સ્તંભ આલેખ પર કામ કરે છે.',
+  'range.cleared': 'શ્રેણી દૂર કરી.',
+  'range.noneSet': 'કોઈ સામાન્ય શ્રેણી સેટ નથી. ઉદાહરણ તરીકે બોલો, સામાન્ય શ્રેણી 70 થી 140.',
+  'range.tag.in': 'શ્રેણીમાં',
+  'range.tag.above': 'શ્રેણીથી ઉપર',
+  'range.tag.below': 'શ્રેણીથી નીચે',
+  'range.summary.count': '{total} માંથી {inCount} શ્રેણીમાં છે.',
+  'range.item.above': '{name} ઉપર છે, {by} થી.',
+  'range.item.below': '{name} નીચે છે, {by} થી.',
+  'range.summary.moreOut': 'અને બીજા {more} શ્રેણીની બહાર છે.',
+  'range.item.noValue': '{name}, કોઈ મૂલ્ય નથી.',
+  'range.summary.moreNoValue': 'અને બીજા {more} નું કોઈ મૂલ્ય નથી.',
+  'help.range': 'કયા સ્તંભ શ્રેણીમાં છે તે તપાસવા શ્રેણી દબાવો, અથવા સામાન્ય શ્રેણી 70 થી 140 બોલો.',
 };
 
 /**

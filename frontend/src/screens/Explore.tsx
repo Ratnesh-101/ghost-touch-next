@@ -28,7 +28,7 @@ import {
 import type { DiagramScene } from '../core/scene';
 import type { Target } from '../core/hitTest';
 import type { Effect } from '../core/hapticEngine';
-import { HELP_FELT_KEY, HELP_SKETCH_KEY, helpExtras, helpGraphKeys, helpSentences } from '../core/help';
+import { HELP_FELT_KEY, HELP_RANGE_KEY, HELP_SKETCH_KEY, helpExtras, helpGraphKeys, helpSentences } from '../core/help';
 import {
   init as initCoverage,
   recordHit as recordCoverageHit,
@@ -49,7 +49,14 @@ import { GuideController } from '../flow/guide';
 import { resolveTarget, type ResolvedTarget } from '../guide';
 import { canDrawBack, DRAW_BACK, gradeDrawing, type Pt } from '../core/drawBack';
 import { pitchForY } from '../core/pitch';
-import { executeExploreCommand, formatCoverageSpeech, parseExploreCommand, whereAmI } from '../flow/commands';
+import { classifyBarValue, matchRangeInput, type NormalRange } from '../core/rangeCheck';
+import {
+  executeExploreCommand,
+  formatCoverageSpeech,
+  formatRangeSummarySpeech,
+  parseExploreCommand,
+  whereAmI,
+} from '../flow/commands';
 import { drawBackSpeech } from '../flow/drawBack';
 import { buildSketch } from '../core/sketch';
 import { sketchSummaryText } from '../flow/sketch';
@@ -566,8 +573,16 @@ export function Explore({
   const askButtonRef = useRef<HTMLButtonElement>(null);
   const backButtonRef = useRef<HTMLButtonElement>(null);
   const textInputRef = useRef<HTMLInputElement>(null);
+  const rangeButtonRef = useRef<HTMLButtonElement>(null);
+  const rangeInputRef = useRef<HTMLInputElement>(null);
   const focusInputAfterAskRef = useRef(false);
+  const pendingRangeFocusRef = useRef(false);
   const [isListening, setIsListening] = useState(false);
+  const [activeRange, setActiveRange] = useState<NormalRange | null>(null);
+  const activeRangeRef = useRef<NormalRange | null>(null);
+  activeRangeRef.current = activeRange;
+  const [rangeOpen, setRangeOpen] = useState(false);
+  const [rangeText, setRangeText] = useState('');
 
   const engineState = useRef<EngineState>(initialState());
   const heartbeatState = useRef<HeartbeatState>(initialHeartbeatState());
@@ -807,6 +822,7 @@ export function Explore({
   const sketch = useMemo(() => buildSketch(scene, { raw: isRawScene }), [scene, isRawScene]);
   const initialCoverage = useMemo(() => initCoverage(scene, { raw: isRawScene }), [scene, isRawScene]);
   const coverageRef = useRef<CoverageState>(initialCoverage);
+  const isRangeAvailable = scene.kind === 'bar_chart' && !isRawScene && (scene.bars?.length ?? 0) > 0;
 
   const deriveAnnouncement = useCallback((): string => {
     const mode = isRawScene ? 'raw' : verified ? 'shared' : 'ai';
@@ -915,6 +931,10 @@ export function Explore({
   useEffect(() => {
     if (prevSceneRef.current !== scene) {
       prevSceneRef.current = scene;
+      activeRangeRef.current = null;
+      setActiveRange(null);
+      setRangeOpen(false);
+      setRangeText('');
       stopSketch();
       if (guideController.current?.isGuiding()) {
         guideController.current.stop('user');
@@ -1028,6 +1048,11 @@ export function Explore({
       pendingInputFocusRef.current = false;
       el.focus();
     }
+    const rangeEl = rangeInputRef.current;
+    if (pendingRangeFocusRef.current && rangeEl && !rangeEl.disabled) {
+      pendingRangeFocusRef.current = false;
+      rangeEl.focus();
+    }
   });
   /**
    * Opens the typing box after a failed voice ask and remembers to move focus to it (GH-01,
@@ -1035,6 +1060,7 @@ export function Explore({
    * focus on the Ask button.
    */
   const openTextFallback = (): void => {
+    setRangeOpen(false);
     focusInputAfterAskRef.current = true;
     pendingInputFocusRef.current = true;
     setShowTextFallback(true);
@@ -1644,6 +1670,39 @@ export function Explore({
       }
       return true;
     }
+    if (
+      cmd.type === 'range_set' ||
+      cmd.type === 'range_clear' ||
+      cmd.type === 'range_summary' ||
+      cmd.type === 'range_invalid'
+    ) {
+      clearLiftSpeechQuietTimer();
+      setRangeOpen(false);
+      const result = executeExploreCommand(cmd, {
+        scene,
+        view: viewportRef.current,
+        cursorNorm: null,
+        lastSpoken: lastSpokenRef.current,
+        currentCornerIndex: cornerIndexRef.current,
+        currentRate: drivers.speech.getRate ? drivers.speech.getRate() : 'normal',
+        isRaw: isRawScene,
+        normalRange: activeRangeRef.current,
+      });
+      if (result.nextNormalRange !== undefined) {
+        activeRangeRef.current = result.nextNormalRange;
+        setActiveRange(result.nextNormalRange);
+      }
+      setOfferedTarget(null);
+      setStatusMessage(result.speech);
+      try {
+        drivers.speech.speak(result.speech, lang);
+        markSpeechStart();
+      } catch {
+        // ignore
+      }
+      lastSpokenRef.current = result.speech;
+      return true;
+    }
     if (cmd.type !== 'unknown') {
       const currentNorm = pendingCursor.current
         ? toNorm(pendingCursor.current, viewportRef.current)
@@ -1725,6 +1784,8 @@ export function Explore({
     // GT-01: Re-entry guard for handleVoiceAsk
     if (busyRef.current || askManager.current.isBusy()) return;
     stopSketch();
+    clearLiftSpeechQuietTimer();
+    setRangeOpen(false);
     busyRef.current = true;
     clearLongPressTimer();
     keepAliveTimer.current?.stop();
@@ -2551,6 +2612,18 @@ export function Explore({
     return canvasRectCache.current.getCoords(e.clientX, e.clientY, canvasRef.current);
   };
 
+  const tagBarSpeech = (text: string, value: number): string => {
+    const range = activeRangeRef.current;
+    if (range === null || sceneRef.current.kind !== 'bar_chart' || isRawScene) {
+      return text;
+    }
+    const cls = classifyBarValue(value, range);
+    if (cls.status === 'above' || cls.status === 'below' || cls.status === 'in') {
+      return `${text}, ${t(`range.tag.${cls.status}`)}`;
+    }
+    return text;
+  };
+
   /**
    * Unified move pipeline result applicator (R3-03).
    * Updates engine/centre/axis states and runs merged announcements and effects.
@@ -2621,6 +2694,7 @@ export function Explore({
       const target = moveResult.target;
       const barTarget = target.kind === 'bar' ? target : null;
       const vertexTarget = target.kind === 'vertex' ? target : null;
+      const taggedWords = barTarget !== null ? tagBarSpeech(words, barTarget.value) : words;
       const source: SpeechSource =
         vertexTarget !== null
           ? 'corner'
@@ -2634,7 +2708,7 @@ export function Explore({
 
       const paced = paceSpeech(speechPacingState.current, {
         t: now,
-        text: words,
+        text: taggedWords,
         source,
         detail,
         barId: barTarget ? barTarget.id : null,
@@ -3162,11 +3236,11 @@ export function Explore({
     checkLineDwell(moveResult.target, coords, now, lang);
     // R3-01 + T114: centre words merged into applyMoveResult; on a corner or bar the name comes
     // first and "Centre." is left out, and on a bar edge the bar's own sentence replaces it (Req 13.3).
-    const centreAnnouncements = holdStartWords(
+    const centreAnnouncements = [...holdStartWords(
       scene,
       moveResult.target,
       centreResult.speakCentre ? [t('explore.centre')] : [],
-    );
+    )];
     if (
       moveResult.target.kind === 'line' &&
       moveResult.target.elementKind === 'bar-edge' &&
@@ -3175,6 +3249,11 @@ export function Explore({
     ) {
       // The bar was just named: the 800 ms line dwell must not say "Q2" again on this rest.
       lineDwellRef.current = { ...lineDwellRef.current, spoken: true };
+      const barTargetId = moveResult.target.id;
+      const bar = scene.bars?.find((b) => b.id === barTargetId);
+      if (bar && Number.isFinite(bar.value)) {
+        centreAnnouncements[0] = tagBarSpeech(centreAnnouncements[0]!, bar.value);
+      }
     }
     applyMoveResult(moveResult, lang, centreAnnouncements, compassAnnouncements);
     stickyHoldRef.current = updateStickyHoldState(
@@ -3531,6 +3610,9 @@ export function Explore({
         const text = speechText(e);
         return text ? ({ kind: 'speak', text } as Effect) : e;
       }
+      if (e.kind === 'speak' && feature.target.kind === 'bar') {
+        return { kind: 'speak', text: tagBarSpeech(e.text, feature.target.value) } as Effect;
+      }
       return e;
     });
     const speak = mappedEffects.find((e) => e.kind === 'speak');
@@ -3601,7 +3683,11 @@ export function Explore({
     // Sound Sketch: named on graphs and bar charts; geometry Help stays fixed (oracles E2/E4).
     const sketchHelp = cur.kind !== 'geometry' && sketch.status === 'ok' ? [HELP_SKETCH_KEY] : [];
     const feltHelp = cur.kind !== 'geometry' && initialCoverage.available ? [HELP_FELT_KEY] : [];
-    const text = joinAnnouncements([...sentences, ...extras, ...graph, ...sketchHelp, ...feltHelp].map((k) => t(k)));
+    const rangeHelp =
+      cur.kind === 'bar_chart' && !isRawScene && (cur.bars?.length ?? 0) > 0 ? [HELP_RANGE_KEY] : [];
+    const text = joinAnnouncements(
+      [...sentences, ...extras, ...graph, ...sketchHelp, ...feltHelp, ...rangeHelp].map((k) => t(k)),
+    );
     const lang = LANG_BCP47[getLang()] ?? 'en-IN';
     drivers.speech.speak(text, lang);
     markSpeechStart();
@@ -3630,9 +3716,158 @@ export function Explore({
     setStatusMessage(text);
   };
 
+  const speakRangeLine = (msg: string, lang: string): void => {
+    clearLiftSpeechQuietTimer();
+    setStatusMessage(msg);
+    try {
+      drivers.speech.speak(msg, lang);
+      markSpeechStart();
+    } catch {
+      // speech is best-effort
+    }
+    lastSpokenRef.current = msg;
+  };
+
+  const applyRangeInput = (phrase: string): boolean => {
+    const lang = LANG_BCP47[getLang()] ?? 'en-IN';
+    const cur = sceneRef.current;
+    if (cur.kind !== 'bar_chart' || isRawScene) {
+      speakRangeLine(t('range.barsOnly'), lang);
+      setRangeOpen(false);
+      focusAfterRender(rangeButtonRef);
+      return true;
+    }
+    if ((cur.bars?.length ?? 0) === 0) {
+      speakRangeLine(t('bars.none'), lang);
+      setRangeOpen(false);
+      focusAfterRender(rangeButtonRef);
+      return true;
+    }
+    const parsed = matchRangeInput(phrase);
+    if (parsed?.kind === 'clear') {
+      activeRangeRef.current = null;
+      setActiveRange(null);
+      setRangeText('');
+      setRangeOpen(false);
+      speakRangeLine(t('range.cleared'), lang);
+      focusAfterRender(rangeButtonRef);
+      return true;
+    }
+    if (parsed?.kind === 'set') {
+      activeRangeRef.current = parsed.range;
+      setActiveRange(parsed.range);
+      setRangeText('');
+      setRangeOpen(false);
+      speakRangeLine(formatRangeSummarySpeech(cur, parsed.range, { raw: isRawScene }), lang);
+      focusAfterRender(rangeButtonRef);
+      return true;
+    }
+    if (parsed?.kind === 'summary') {
+      const msg = activeRangeRef.current
+        ? formatRangeSummarySpeech(cur, activeRangeRef.current, { raw: isRawScene })
+        : t('range.noneSet');
+      setRangeText('');
+      setRangeOpen(false);
+      speakRangeLine(msg, lang);
+      focusAfterRender(rangeButtonRef);
+      return true;
+    }
+    speakRangeLine(t('range.invalid'), lang);
+    pendingRangeFocusRef.current = true;
+    focusAfterRender(rangeInputRef);
+    return false;
+  };
+
+  const handleCloseRangeBox = (): void => {
+    setRangeOpen(false);
+    focusAfterRender(rangeButtonRef);
+  };
+
+  const handleRangeClick = (): void => {
+    if (isBusy || leaving.current) return;
+    stopSketch();
+    if (rangeOpen) {
+      handleCloseRangeBox();
+      return;
+    }
+    const lang = LANG_BCP47[getLang()] ?? 'en-IN';
+    setRangeOpen(true);
+    pendingRangeFocusRef.current = true;
+    speakRangeLine(t('range.prompt'), lang);
+  };
+
+  const handleRangeSubmit = (): void => {
+    if (isBusy || leaving.current) return;
+    stopSketch();
+    applyRangeInput(rangeText);
+  };
+
+  const handleRangeVoice = async (): Promise<void> => {
+    if (busyRef.current || askManager.current.isBusy() || leaving.current) return;
+    stopSketch();
+    clearLiftSpeechQuietTimer();
+    const lang = LANG_BCP47[getLang()] ?? 'en-IN';
+    if (!drivers.speech.canListen || typeof drivers.speech.listen !== 'function') {
+      speakRangeLine(t('ask.errorUnsupported'), lang);
+      pendingRangeFocusRef.current = true;
+      focusAfterRender(rangeInputRef);
+      return;
+    }
+    busyRef.current = true;
+    clearLongPressTimer();
+    keepAliveTimer.current?.stop();
+    setIsBusy(true);
+    askActive.current = true;
+    sendProximityLift();
+    prevTargetRef.current = { kind: 'none' };
+    stickyHoldRef.current = resetStickyHoldOnLift();
+    try {
+      drivers.audio.setTone(null);
+      playingScanToneRef.current = false;
+      engineState.current = initialState();
+      heartbeatState.current = initialHeartbeatState();
+      drivers.haptics.stop();
+    } catch {
+      // ignore
+    }
+    try {
+      try {
+        drivers.speech.stopSpeaking?.();
+        if (drivers.audio.playEarcon) {
+          drivers.audio.playEarcon('listening');
+        } else {
+          drivers.audio.beep(LISTENING_BEEP_HZ, LISTENING_BEEP_MS);
+        }
+        markSpeechStart();
+      } catch {
+        // audio cues are best-effort
+      }
+      setStatusMessage(t('ask.listening'));
+      setIsListening(true);
+      askManager.current.setActiveSpeech(drivers.speech);
+      const transcript = await drivers.speech.listen(lang);
+      if (leaving.current) return;
+      applyRangeInput(transcript);
+    } catch (err: unknown) {
+      if (leaving.current) return;
+      speakRangeLine(askErrorMessage(err), lang);
+      pendingRangeFocusRef.current = true;
+      focusAfterRender(rangeInputRef);
+    } finally {
+      setIsListening(false);
+      askActive.current = false;
+      askManager.current.setActiveSpeech(null);
+      busyRef.current = false;
+      if (!leaving.current) {
+        setIsBusy(false);
+      }
+    }
+  };
+
   const whereAmITap = useTouchTap(handleWhereAmIClick);
   const helpTap = useTouchTap(handleHelpClick);
   const feltTap = useTouchTap(handleFeltClick);
+  const rangeTap = useTouchTap(handleRangeClick);
 
   const renderA11yTree = (): JSX.Element => {
     const view = makeInsetViewport(canvasSize.w, canvasSize.h);
@@ -3829,7 +4064,7 @@ export function Explore({
         </div>
       )}
 
-      <footer className={`gt-explore__footer${showTextFallback ? ' gt-explore__footer--typing' : ''}`}>
+      <footer className={`gt-explore__footer${showTextFallback || rangeOpen ? ' gt-explore__footer--typing' : ''}`}>
         <div className={`gt-explore__actions${drawActive ? ' gt-explore__actions--drawing' : ''}`}>
             <>
               {offeredTarget && isGuideActive() && (
@@ -3903,6 +4138,23 @@ export function Explore({
                   style={{ minWidth: '48px', minHeight: '48px' }}
                 >
                   {t('coverage.button')}
+                </AccessibleButton>
+              )}
+              {isRangeAvailable && (
+                <AccessibleButton
+                  ref={rangeButtonRef}
+                  data-testid="explore-range"
+                  className="gt-control gt-btn gt-explore__range"
+                  onPointerDown={rangeTap.onPointerDown}
+                  onPointerUp={rangeTap.onPointerUp}
+                  onPointerCancel={rangeTap.onPointerCancel}
+                  onClick={rangeTap.onClick}
+                  disabled={isBusy}
+                  aria-label={t('range.button')}
+                  aria-expanded={rangeOpen}
+                  style={{ minWidth: '48px', minHeight: '48px' }}
+                >
+                  {t('range.button')}
                 </AccessibleButton>
               )}
               <AccessibleButton
@@ -3987,51 +4239,114 @@ export function Explore({
             </div>
           )}
         </div>
-        {showTextFallback && (
+        {rangeOpen ? (
           <form
             className="gt-explore__ask-form"
+            data-testid="explore-range-form"
             onSubmit={(e) => {
               e.preventDefault();
-              void handleTextSubmit();
+              handleRangeSubmit();
             }}
             onKeyDown={(e) => {
               if (e.key === 'Escape' && !isBusy) {
                 e.preventDefault();
                 e.stopPropagation();
-                handleCloseTextBox();
+                handleCloseRangeBox();
               }
             }}
           >
-            <label htmlFor="gt-ask-input" className="gt-visually-hidden">
-              {t('ask.placeholder')}
+            <label htmlFor="gt-range-input" className="gt-visually-hidden">
+              {t('range.inputLabel')}
             </label>
             <input
-              id="gt-ask-input"
-              ref={textInputRef}
+              id="gt-range-input"
+              ref={rangeInputRef}
               type="text"
               className="gt-control gt-explore__ask-input"
-              placeholder={t('ask.placeholder')}
-              value={questionText}
-              onChange={(e) => setQuestionText(e.target.value)}
-              maxLength={500}
+              placeholder={t('range.placeholder')}
+              value={rangeText}
+              onChange={(e) => setRangeText(e.target.value)}
+              maxLength={120}
               disabled={isBusy}
             />
             <AccessibleButton
               type="submit"
+              data-testid="explore-range-submit"
               className="gt-control gt-explore__send"
               disabled={isBusy}
             >
-              {t('ask.send')}
+              {t('range.set')}
             </AccessibleButton>
+            {drivers.speech.canListen && (
+              <AccessibleButton
+                type="button"
+                data-testid="explore-range-speak"
+                className="gt-control gt-explore__ask-close"
+                aria-label={t('range.speak')}
+                onClick={() => void handleRangeVoice()}
+                disabled={isBusy}
+              >
+                {t('range.speakShort')}
+              </AccessibleButton>
+            )}
             <AccessibleButton
               type="button"
+              data-testid="explore-range-close"
               className="gt-control gt-explore__ask-close"
-              onClick={handleCloseTextBox}
+              aria-label={t('range.close')}
+              onClick={handleCloseRangeBox}
               disabled={isBusy}
             >
-              {t('ask.closeBox')}
+              {t('range.close')}
             </AccessibleButton>
           </form>
+        ) : (
+          showTextFallback && (
+            <form
+              className="gt-explore__ask-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleTextSubmit();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && !isBusy) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleCloseTextBox();
+                }
+              }}
+            >
+              <label htmlFor="gt-ask-input" className="gt-visually-hidden">
+                {t('ask.placeholder')}
+              </label>
+              <input
+                id="gt-ask-input"
+                ref={textInputRef}
+                type="text"
+                className="gt-control gt-explore__ask-input"
+                placeholder={t('ask.placeholder')}
+                value={questionText}
+                onChange={(e) => setQuestionText(e.target.value)}
+                maxLength={500}
+                disabled={isBusy}
+              />
+              <AccessibleButton
+                type="submit"
+                className="gt-control gt-explore__send"
+                disabled={isBusy}
+              >
+                {t('ask.send')}
+              </AccessibleButton>
+              <AccessibleButton
+                type="button"
+                className="gt-control gt-explore__ask-close"
+                onClick={handleCloseTextBox}
+                disabled={isBusy}
+              >
+                {t('ask.closeBox')}
+              </AccessibleButton>
+            </form>
+          )
         )}
       </footer>
       {sheetOpen && (

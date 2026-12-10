@@ -44,6 +44,11 @@ export const HELP_SKETCH_KEY = 'help.sketch';
  */
 export const HELP_FELT_KEY = 'help.felt';
 
+/**
+ * Range Check: spoken last on eligible bar_chart diagrams.
+ */
+export const HELP_RANGE_KEY = 'help.range';
+
 /** Every i18n key the Help feature needs in en, hi and gu. */
 export const HELP_I18N_KEYS: readonly string[] = [
   HELP_BUTTON_KEY,
@@ -52,6 +57,7 @@ export const HELP_I18N_KEYS: readonly string[] = [
   HELP_GRAPH_KEY,
   HELP_SKETCH_KEY,
   HELP_FELT_KEY,
+  HELP_RANGE_KEY,
 ];
 
 export interface HelpContext {
