@@ -1,0 +1,541 @@
+/*
+ * Ghost Touch — Low-Vision Display Options (High Contrast & Large Print)
+ *
+ * Applied via root classes `html.gt-high-contrast` and `html.gt-large-print`.
+ * When both are off, the default dark Frankenstein lab theme is untouched.
+ *
+ * High contrast: pure black (#000000) background, white (#ffffff) text/borders/strokes,
+ * bright yellow (#ffff00) focus rings, and zero dim greys or translucent fog washes.
+ * Large print: ~140% UI text scale with growing >= 48x48 buttons and no clipped/overflowing text.
+ */
+
+/* ==========================================================================
+   HIGH CONTRAST MODE (html.gt-high-contrast)
+   ========================================================================== */
+
+html.gt-high-contrast {
+  color-scheme: dark;
+
+  --gt-bg: #000000;
+  --gt-bg-elevated: #000000;
+  --gt-bg-radial: none;
+  --gt-bg-grid: none;
+  --gt-surface: #000000;
+  --gt-surface-hover: #000000;
+  --gt-surface-active: #000000;
+  --gt-surface-subtle: #000000;
+  --gt-surface-card: #000000;
+  --gt-surface-raised: #000000;
+  --gt-surface-sunken: #000000;
+  --gt-surface-input: #000000;
+  --gt-lab-charcoal: #000000;
+  --gt-charcoal: #000000;
+  --gt-charcoal-light: #000000;
+  --gt-card-bg: #000000;
+  --gt-btn-gradient-start: #000000;
+  --gt-btn-gradient-end: #000000;
+
+  --gt-green: #ffffff;
+  --gt-green-bright: #ffffff;
+  --gt-green-dim: #ffffff;
+  --gt-green-subtle: #000000;
+  --gt-green-surface: #000000;
+  --gt-green-glow: transparent;
+  --gt-green-glow-strong: transparent;
+
+  --gt-cyan: #ffffff;
+  --gt-voltage-cyan: #ffffff;
+  --gt-cyan-dim: #ffffff;
+  --gt-cyan-subtle: #000000;
+  --gt-cyan-surface: #000000;
+  --gt-cyan-glow: transparent;
+  --gt-cyan-glow-strong: transparent;
+
+  --gt-copper: #ffffff;
+  --gt-copper-bright: #ffffff;
+  --gt-copper-highlight: #ffffff;
+  --gt-copper-dim: #ffffff;
+  --gt-copper-shadow: #ffffff;
+  --gt-brass: #ffffff;
+  --gt-hardware: #ffffff;
+  --gt-copper-subtle: #000000;
+  --gt-copper-glow: transparent;
+
+  --gt-bone: #ffffff;
+  --gt-parchment: #ffffff;
+  --gt-bone-dim: #ffffff;
+  --gt-stitch: #ffffff;
+  --gt-stitch-dim: #ffffff;
+
+  --gt-border: #ffffff;
+  --gt-border-subtle: #ffffff;
+  --gt-border-strong: #ffffff;
+  --gt-border-copper: #ffffff;
+  --gt-border-cyan: #ffffff;
+  --gt-border-stitch: #ffffff;
+  --gt-border-canvas: #ffffff;
+
+  --gt-text: #ffffff;
+  --gt-text-primary: #ffffff;
+  --gt-text-secondary: #ffffff;
+  --gt-text-muted: #ffffff;
+  --gt-text-dark: #000000;
+  --gt-text-bone: #ffffff;
+  --gt-text-active: #ffffff;
+  --gt-text-white: #ffffff;
+  --gt-text-vertex: #ffffff;
+
+  --gt-danger: #ffffff;
+  --gt-danger-text: #ffffff;
+  --gt-danger-bg: #000000;
+  --gt-danger-bg-strong: #000000;
+  --gt-danger-border: #ffffff;
+  --gt-danger-border-strong: #ffffff;
+
+  --gt-line: #ffffff;
+  --gt-focus: #ffff00;
+  --gt-focus-cyan: #ffff00;
+  --gt-focus-copper: #ffff00;
+
+  --gt-shadow-card: none;
+  --gt-shadow-glow: none;
+  --gt-shadow-glow-strong: none;
+  --gt-shadow-inner-glow: none;
+  --gt-shadow-copper: none;
+  --gt-shadow-cyan: none;
+  --gt-shadow-spark: none;
+  --gt-glow-spark: none;
+  --gt-shadow-ambient: none;
+  --gt-shadow-inset: none;
+
+  /* Neutralize translucent spooky washes so backgrounds stay pure #000000 */
+  --gt-fog: transparent;
+  --gt-fog-peak: transparent;
+  --gt-spooky-fog-opacity: 0;
+  --gt-spooky-fog-back: transparent;
+  --gt-spooky-fog-front: transparent;
+  --gt-spooky-vignette: transparent;
+  --gt-spooky-night-tint: transparent;
+  --gt-spooky-lamp: transparent;
+  --gt-spooky-arc: #ffffff;
+  --gt-spooky-arc-glow: transparent;
+  --gt-spooky-web: #ffffff;
+  --gt-spooky-ghost: #ffffff;
+  --gt-spooky-moon: #ffffff;
+  --gt-spooky-moon-disc: #000000;
+  --gt-spooky-moon-crater: #ffffff;
+  --gt-spooky-moon-halo: transparent;
+  --gt-spooky-bat: #000000;
+  --gt-spooky-bat-edge: #ffffff;
+  --gt-spooky-eyes: #ffffff;
+  --gt-spooky-eyes-glow: transparent;
+  --gt-spooky-silhouette: #000000;
+  --gt-spooky-silhouette-edge: #ffffff;
+  --gt-spooky-tower-window: #ffffff;
+  --gt-spooky-stitch: #ffffff;
+  --gt-spooky-socket: #000000;
+  --gt-spooky-bolt: #ffffff;
+  --gt-spooky-frame-glow-low: none;
+  --gt-spooky-frame-glow-high: none;
+}
+
+html.gt-high-contrast body {
+  background-color: #000000;
+  background-image: none;
+  color: #ffffff;
+}
+
+html.gt-high-contrast .gt-start-surface {
+  background-color: #000000;
+  background-image: none;
+  color: #ffffff;
+}
+
+html.gt-high-contrast .gt-start__title,
+html.gt-high-contrast .gt-capture__title,
+html.gt-high-contrast .gt-explore__title,
+html.gt-high-contrast .gt-saved__heading,
+html.gt-high-contrast .gt-topbar > h1,
+html.gt-high-contrast .gt-topbar .gt-topbar__title,
+html.gt-high-contrast .gt-correct__title,
+html.gt-high-contrast .gt-revise__heading {
+  color: #ffffff;
+  text-shadow: none;
+}
+
+html.gt-high-contrast .gt-start__logo,
+html.gt-high-contrast .gt-start__creature-emblem svg,
+html.gt-high-contrast .gt-explore__brand-mark,
+html.gt-high-contrast .gt-home-logo__mark,
+html.gt-high-contrast .gt-topbar .gt-topbar__logo,
+html.gt-high-contrast .gt-saved__mascot {
+  filter: none;
+  opacity: 1;
+}
+
+html.gt-high-contrast .gt-start__seam,
+html.gt-high-contrast .gt-explore__debug,
+html.gt-high-contrast .gt-lab-loading__cell,
+html.gt-high-contrast .gt-specimen__placeholder {
+  opacity: 1;
+}
+
+html.gt-high-contrast .gt-start__action-badge {
+  background-color: #000000;
+  border: 3px solid #ffffff;
+  box-shadow: none;
+  animation: none;
+}
+
+html.gt-high-contrast .gt-start-surface:hover .gt-start__action-badge {
+  background-color: #ffffff;
+  border-color: #ffffff;
+  box-shadow: none;
+}
+
+html.gt-high-contrast .gt-start-surface:hover .gt-start__action-badge .gt-start__hint,
+html.gt-high-contrast .gt-start-surface:hover .gt-start__action-badge .gt-start__wake {
+  color: #000000;
+}
+
+html.gt-high-contrast .gt-start-surface:hover .gt-start__pulse-dot {
+  background: #000000;
+}
+
+html.gt-high-contrast .gt-control,
+html.gt-high-contrast .gt-btn,
+html.gt-high-contrast .gt-btn--secondary,
+html.gt-high-contrast .gt-btn--quiet,
+html.gt-high-contrast .gt-capture__button,
+html.gt-high-contrast .gt-capture__button--primary,
+html.gt-high-contrast .gt-capture__button--secondary,
+html.gt-high-contrast .gt-capture__button--saved,
+html.gt-high-contrast .gt-capture__button--settings,
+html.gt-high-contrast .gt-capture__sample-btn,
+html.gt-high-contrast .gt-settings-launcher__button,
+html.gt-high-contrast .gt-explore__where-am-i,
+html.gt-high-contrast .gt-explore__felt,
+html.gt-high-contrast .gt-explore__read-table,
+html.gt-high-contrast .gt-explore__ask,
+html.gt-high-contrast .gt-explore__help,
+html.gt-high-contrast .gt-explore__correct,
+html.gt-high-contrast .gt-explore__back,
+html.gt-high-contrast .gt-explore__walk,
+html.gt-high-contrast .gt-explore__sketch,
+html.gt-high-contrast .gt-explore__guide-me,
+html.gt-high-contrast .gt-explore__send,
+html.gt-high-contrast .gt-explore__ask-close,
+html.gt-high-contrast .gt-explore__status-open,
+html.gt-high-contrast .gt-explore__sheet-close,
+html.gt-high-contrast .gt-lang-selector__btn,
+html.gt-high-contrast .gt-rate-selector__btn,
+html.gt-high-contrast .gt-preset-radio,
+html.gt-high-contrast .gt-lab-settings__close,
+html.gt-high-contrast .gt-lab-settings__more-toggle,
+html.gt-high-contrast .gt-voice-selector__select,
+html.gt-high-contrast .gt-voice-selector__preview,
+html.gt-high-contrast .gt-topbar .gt-topbar__back,
+html.gt-high-contrast .gt-saved__back,
+html.gt-high-contrast .gt-saved__btn,
+html.gt-high-contrast .gt-correct__btn,
+html.gt-high-contrast .gt-build__button,
+html.gt-high-contrast .gt-revise__btn,
+html.gt-high-contrast .gt-revise__choice-btn,
+html.gt-high-contrast .gt-intro__skip,
+html.gt-high-contrast .gt-verified-banner__note-btn {
+  background-color: #000000;
+  background-image: none;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  box-shadow: none;
+}
+
+html.gt-high-contrast .gt-btn--primary,
+html.gt-high-contrast .gt-crash-button,
+html.gt-high-contrast .gt-share-error__start-btn,
+html.gt-high-contrast .gt-share-gate__open-btn,
+html.gt-high-contrast .gt-capture__button--primary:hover,
+html.gt-high-contrast .gt-explore__send:hover:not(:disabled) {
+  background-color: #ffffff;
+  background-image: none;
+  color: #000000;
+  border: 2px solid #ffffff;
+  box-shadow: none;
+}
+
+html.gt-high-contrast .gt-lang-selector__btn--active,
+html.gt-high-contrast .gt-rate-selector__btn--active,
+html.gt-high-contrast .gt-preset-radio--active,
+html.gt-high-contrast .gt-explore__ask[aria-pressed="true"],
+html.gt-high-contrast .gt-explore__ask--listening {
+  background-color: #ffffff;
+  background-image: none;
+  color: #000000;
+  border: 3px solid #ffff00;
+  box-shadow: none;
+}
+
+html.gt-high-contrast .gt-lang-selector__btn--active *,
+html.gt-high-contrast .gt-rate-selector__btn--active *,
+html.gt-high-contrast .gt-preset-radio--active * {
+  color: #000000;
+}
+
+html.gt-high-contrast .gt-control:disabled,
+html.gt-high-contrast .gt-btn:disabled,
+html.gt-high-contrast .gt-explore .gt-explore__actions .gt-control:disabled:not([aria-pressed="true"]),
+html.gt-high-contrast .gt-correct__btn:disabled,
+html.gt-high-contrast .gt-build__button:disabled {
+  opacity: 1;
+  background: #000000;
+  background-image: none;
+  color: #ffffff;
+  border: 2px dashed #ffffff;
+  box-shadow: none;
+}
+
+html.gt-high-contrast .gt-control.gt-home-logo,
+html.gt-high-contrast .gt-control.gt-explore__home {
+  background-color: transparent;
+  border: 2px solid #ffffff;
+}
+
+html.gt-high-contrast .gt-capture__status-card,
+html.gt-high-contrast .gt-explore__status-card,
+html.gt-high-contrast .gt-lab-status-card,
+html.gt-high-contrast .gt-lab-raw-notice,
+html.gt-high-contrast .gt-explore__no-vibration,
+html.gt-high-contrast .gt-verified-banner,
+html.gt-high-contrast .gt-verified-banner__note-body,
+html.gt-high-contrast .gt-lab-settings__sheet,
+html.gt-high-contrast .gt-lab-settings__vibration-help,
+html.gt-high-contrast .gt-explore__sheet-panel,
+html.gt-high-contrast .gt-explore__ask-input,
+html.gt-high-contrast .gt-organ-tile,
+html.gt-high-contrast .gt-saved__status-row,
+html.gt-high-contrast .gt-saved__empty-state,
+html.gt-high-contrast .gt-saved__item,
+html.gt-high-contrast .gt-correct__status-card,
+html.gt-high-contrast .gt-correct__edit-panel,
+html.gt-high-contrast .gt-correct__label-input,
+html.gt-high-contrast .gt-build__status,
+html.gt-high-contrast .gt-build__handin-panel,
+html.gt-high-contrast .gt-build__handin-text,
+html.gt-high-contrast .gt-revise__status-card,
+html.gt-high-contrast .gt-revise__overlay,
+html.gt-high-contrast .gt-lab-card,
+html.gt-high-contrast .gt-lab-loading {
+  background-color: #000000;
+  background-image: none;
+  color: #ffffff;
+  border-color: #ffffff;
+  box-shadow: none;
+}
+
+html.gt-high-contrast .gt-lab-settings__backdrop,
+html.gt-high-contrast .gt-explore__sheet-backdrop {
+  background: rgba(0, 0, 0, 0.92);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  opacity: 1;
+}
+
+html.gt-high-contrast .gt-capture__progress-track {
+  background: #000000;
+  border: 1px solid #ffffff;
+}
+
+html.gt-high-contrast .gt-explore__canvas-container,
+html.gt-high-contrast .gt-lab-specimen-table,
+html.gt-high-contrast .gt-explore__canvas {
+  background-color: #000000;
+  border-color: #ffffff;
+  box-shadow: none;
+}
+
+html.gt-high-contrast .gt-specimen__bg {
+  fill: #000000;
+  stroke: #ffffff;
+  stroke-opacity: 1;
+}
+
+html.gt-high-contrast .gt-specimen__line {
+  stroke: #ffffff;
+}
+
+html.gt-high-contrast .gt-specimen__line--bar {
+  fill: transparent;
+}
+
+html.gt-high-contrast .gt-specimen__axis {
+  stroke: #ffffff;
+  opacity: 1;
+}
+
+html.gt-high-contrast .gt-specimen__dot {
+  fill: #ffffff;
+  stroke: #000000;
+}
+
+html.gt-high-contrast .gt-logo [stroke],
+html.gt-high-contrast .gt-mascot [stroke] {
+  stroke: #ffffff;
+  stroke-opacity: 1;
+  opacity: 1;
+}
+
+html.gt-high-contrast .gt-logo text,
+html.gt-high-contrast .gt-logo tspan {
+  fill: #ffffff;
+}
+
+html.gt-high-contrast .gt-logo rect,
+html.gt-high-contrast .gt-mascot rect {
+  fill: #000000;
+}
+
+html.gt-high-contrast .gt-logo circle,
+html.gt-high-contrast .gt-mascot circle {
+  fill: #ffffff;
+}
+
+html.gt-high-contrast #lab-settings-spooky-switch {
+  background-color: #000000;
+  box-shadow: inset 0 0 0 2px #ffffff;
+  background-image: radial-gradient(circle 12px at center, #ffffff 98%, transparent 100%);
+}
+
+html.gt-high-contrast #lab-settings-spooky-switch:checked {
+  background-color: #ffffff;
+  box-shadow: inset 0 0 0 2px #ffffff;
+  background-image: radial-gradient(circle 12px at center, #000000 98%, transparent 100%);
+}
+
+/* Bright yellow focus rings everywhere in High Contrast */
+html.gt-high-contrast :focus-visible {
+  outline: 3px solid #ffff00 !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 2px #000000, 0 0 0 5px #ffff00 !important;
+}
+
+html.gt-high-contrast .gt-start-surface:focus-visible,
+html.gt-high-contrast .gt-explore__canvas:focus-visible,
+html.gt-high-contrast .gt-correct__canvas:focus-visible,
+html.gt-high-contrast .gt-revise__canvas:focus-visible,
+html.gt-high-contrast .gt-teach-canvas:focus-visible {
+  outline: 4px solid #ffff00 !important;
+  outline-offset: -4px !important;
+  box-shadow: none !important;
+}
+
+html.gt-high-contrast .gt-explore__a11y-item:focus,
+html.gt-high-contrast .gt-explore__a11y-item:focus-visible {
+  outline: 3px solid #ffff00 !important;
+  outline-offset: 0 !important;
+  background: transparent;
+  box-shadow: none !important;
+}
+
+html.gt-high-contrast .gt-lab-specimen-table:focus-within,
+html.gt-high-contrast .gt-explore__canvas-container:focus-within {
+  border-color: #ffff00;
+  box-shadow: 0 0 0 2px #000000, 0 0 0 5px #ffff00;
+}
+
+/* ==========================================================================
+   LARGE PRINT MODE (html.gt-large-print) — ~140% UI scale
+   ========================================================================== */
+
+html.gt-large-print {
+  font-size: 140%;
+}
+
+html.gt-large-print body {
+  font-size: 1.125rem;
+}
+
+html.gt-large-print .gt-control,
+html.gt-large-print .gt-btn,
+html.gt-large-print .gt-capture__button,
+html.gt-large-print .gt-capture__button--settings,
+html.gt-large-print .gt-settings-launcher__button,
+html.gt-large-print .gt-lab-settings__close,
+html.gt-large-print .gt-lab-settings__more-toggle,
+html.gt-large-print .gt-lab-settings__switch-btn,
+html.gt-large-print .gt-lang-selector__btn,
+html.gt-large-print .gt-rate-selector__btn,
+html.gt-large-print .gt-preset-radio,
+html.gt-large-print .gt-voice-selector__preview,
+html.gt-large-print .gt-topbar .gt-topbar__back,
+html.gt-large-print .gt-saved__back,
+html.gt-large-print .gt-saved__btn,
+html.gt-large-print .gt-correct__btn,
+html.gt-large-print .gt-build__button,
+html.gt-large-print .gt-revise__btn,
+html.gt-large-print .gt-revise__choice-btn,
+html.gt-large-print .gt-intro__skip {
+  min-width: var(--gt-target, 48px);
+  min-height: var(--gt-target, 48px);
+  height: auto;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+html.gt-large-print .gt-capture__samples-grid {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+html.gt-large-print .gt-capture__sample-btn {
+  height: auto;
+  min-height: 108px;
+}
+
+html.gt-large-print .gt-explore .gt-explore__actions > button,
+html.gt-large-print .gt-explore .gt-explore__actions .gt-control,
+html.gt-large-print .gt-explore .gt-explore__actions .gt-btn {
+  flex: 1 1 calc(33.333% - var(--gt-space-2xs, 4px));
+  min-width: var(--gt-target, 48px);
+  min-height: var(--gt-target, 48px);
+  height: auto;
+  padding: 6px 8px;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+html.gt-large-print .gt-explore .gt-explore__actions .gt-explore__back {
+  flex-basis: 100%;
+}
+
+html.gt-large-print .gt-explore .gt-explore__footer .gt-explore__ask-form,
+html.gt-large-print .gt-explore .gt-explore__footer .gt-explore__ask-form .gt-explore__send,
+html.gt-large-print .gt-explore .gt-explore__footer .gt-explore__ask-form .gt-explore__ask-input,
+html.gt-large-print .gt-explore .gt-explore__footer .gt-explore__ask-form .gt-explore__ask-close {
+  height: auto;
+  min-height: var(--gt-target, 48px);
+}
+
+html.gt-large-print .gt-explore__ask-input {
+  font-size: var(--gt-text-base, 1rem);
+}
+
+html.gt-large-print .gt-lab-settings__header {
+  flex-wrap: wrap;
+}
+
+html.gt-large-print .gt-lang-selector__btn,
+html.gt-large-print .gt-rate-selector__btn {
+  flex: 1 1 auto;
+}
+
+html.gt-large-print .gt-voice-selector__select {
+  min-width: 0;
+  width: 100%;
+}
+
+html.gt-large-print .gt-revise__footer {
+  height: auto;
+  min-height: 64px;
+  flex-wrap: wrap;
+}

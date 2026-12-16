@@ -45,7 +45,7 @@ import {
 } from '../core/coverage';
 import { speakableName } from '../core/speakable';
 import { highlightFor, type Highlight } from '../core/highlight';
-import { FallbackHapticDriver, runEffects, runProximityEffects, type Drivers } from '../drivers';
+import { FallbackHapticDriver, getStoredHighContrastSetting, runEffects, runProximityEffects, type Drivers } from '../drivers';
 import type { PulseKind } from '../drivers/haptics';
 import { leaveExploreEntry, onBack as subscribeBack, pushExploreEntry } from '../drivers/navigation';
 import { askErrorMessage, AskManager, LISTENING_BEEP_HZ, LISTENING_BEEP_MS, type AskOutcome } from '../flow/ask';
@@ -404,7 +404,11 @@ export function renderHighlightElement(
   view: Viewport,
   scene: DiagramScene,
   hl: Highlight,
+  highContrast = false,
 ): void {
+  const hlColor = highContrast ? '#ffff00' : '#a6ffcc';
+  const hlBlur = highContrast ? 0 : 12;
+  const lineBlur = highContrast ? 0 : 16;
   if (hl.kind === 'vertex') {
     const p = scene.points?.find((pt) => pt.id === hl.id);
     if (!p) return;
@@ -417,9 +421,9 @@ export function renderHighlightElement(
     ctx.arc(sp.x, sp.y, 10, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.shadowColor = '#a6ffcc';
-    ctx.shadowBlur = 12;
-    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = hlColor;
+    ctx.shadowBlur = hlBlur;
+    ctx.fillStyle = highContrast ? '#ffff00' : '#ffffff';
     ctx.beginPath();
     ctx.arc(sp.x, sp.y, 10, 0, Math.PI * 2);
     ctx.fill();
@@ -427,7 +431,7 @@ export function renderHighlightElement(
     if (p.label) {
       ctx.shadowBlur = 0;
       ctx.shadowColor = '#000000';
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = highContrast ? '#ffff00' : '#ffffff';
       ctx.font = 'bold 16px system-ui, sans-serif';
       ctx.fillText(p.label, sp.x + 10, sp.y - 10);
     }
@@ -452,10 +456,10 @@ export function renderHighlightElement(
     if (!a || !b) return;
     const sa = toScreen(a, view);
     const sb = toScreen(b, view);
-    ctx.strokeStyle = '#a6ffcc';
+    ctx.strokeStyle = hlColor;
     ctx.lineWidth = 8;
-    ctx.shadowColor = '#a6ffcc';
-    ctx.shadowBlur = 16;
+    ctx.shadowColor = hlColor;
+    ctx.shadowBlur = lineBlur;
     ctx.beginPath();
     ctx.moveTo(sa.x, sa.y);
     ctx.lineTo(sb.x, sb.y);
@@ -470,10 +474,10 @@ export function renderHighlightElement(
     if (!poly || !poly.points || poly.points.length < 2) return;
     const first = poly.points[0];
     if (!first) return;
-    ctx.strokeStyle = '#a6ffcc';
+    ctx.strokeStyle = hlColor;
     ctx.lineWidth = 8;
-    ctx.shadowColor = '#a6ffcc';
-    ctx.shadowBlur = 16;
+    ctx.shadowColor = hlColor;
+    ctx.shadowBlur = lineBlur;
     ctx.beginPath();
     const start = toScreen({ x: Number(first[0]), y: Number(first[1]) }, view);
     ctx.moveTo(start.x, start.y);
@@ -503,10 +507,10 @@ export function renderHighlightElement(
     );
     const bw = bottomRight.x - topLeft.x;
     const bh = bottomRight.y - topLeft.y;
-    ctx.strokeStyle = '#a6ffcc';
+    ctx.strokeStyle = hlColor;
     ctx.lineWidth = 8;
-    ctx.shadowColor = '#a6ffcc';
-    ctx.shadowBlur = 16;
+    ctx.shadowColor = hlColor;
+    ctx.shadowBlur = lineBlur;
     ctx.strokeRect(topLeft.x, topLeft.y, bw, bh);
 
     ctx.shadowBlur = 0;
@@ -514,10 +518,10 @@ export function renderHighlightElement(
     ctx.strokeStyle = '#000000';
     ctx.lineWidth = 1;
   } else if (hl.kind === 'axis') {
-    ctx.strokeStyle = '#a6ffcc';
+    ctx.strokeStyle = hlColor;
     ctx.lineWidth = 8;
-    ctx.shadowColor = '#a6ffcc';
-    ctx.shadowBlur = 16;
+    ctx.shadowColor = hlColor;
+    ctx.shadowBlur = lineBlur;
     if (hl.id === 'x-axis' && scene.axes?.x_axis_y != null) {
       const p1 = toScreen({ x: 0, y: scene.axes.x_axis_y }, view);
       const p2 = toScreen({ x: 1, y: scene.axes.x_axis_y }, view);
@@ -635,6 +639,7 @@ export function Explore({
   const stickyLineSettingRef = useRef<boolean>(getStoredStickyLineSetting());
   const cornerHeartbeatSettingRef = useRef<boolean>(getStoredCornerHeartbeatSetting());
   const speechDetailSettingRef = useRef<SpeechDetail>(getStoredSpeechDetailSetting());
+  const highContrastRef = useRef<boolean>(getStoredHighContrastSetting());
 
   useEffect(() => {
     return subscribeSettings(() => {
@@ -644,6 +649,12 @@ export function Explore({
       stickyLineSettingRef.current = getStoredStickyLineSetting();
       cornerHeartbeatSettingRef.current = getStoredCornerHeartbeatSetting();
       speechDetailSettingRef.current = getStoredSpeechDetailSetting();
+      const nextHighContrast = getStoredHighContrastSetting();
+      if (nextHighContrast !== highContrastRef.current) {
+        highContrastRef.current = nextHighContrast;
+        renderStaticScene(viewportRef.current, canvasBoxRef.current?.dpr ?? 1);
+        scheduleDraw(viewportRef.current, pendingCursor.current);
+      }
     });
   }, []);
 
@@ -2089,13 +2100,14 @@ export function Explore({
     }
   };
 
-  /** One drawn stroke as one glowing path (#39ff88, lineWidth 4, shadowBlur 12), as before NIGHT3. */
+  /** One drawn stroke as one glowing path (#39ff88, or #ffffff in high contrast). */
   const strokeInk = (ctx: CanvasRenderingContext2D, stroke: readonly Pt[], view: Viewport): void => {
     if (stroke.length === 0) return;
-    ctx.strokeStyle = '#39ff88';
+    const hc = highContrastRef.current;
+    ctx.strokeStyle = hc ? '#ffffff' : '#39ff88';
     ctx.lineWidth = 4;
-    ctx.shadowColor = '#39ff88';
-    ctx.shadowBlur = 12;
+    ctx.shadowColor = hc ? '#000000' : '#39ff88';
+    ctx.shadowBlur = hc ? 0 : 12;
     const first = toScreen(stroke[0]!, view);
     ctx.beginPath();
     ctx.moveTo(first.x, first.y);
@@ -2162,9 +2174,10 @@ export function Explore({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     ctx.clearRect(0, 0, w, h);
+    const hc = highContrastRef.current;
 
     // Background
-    ctx.fillStyle = '#0b0e0c';
+    ctx.fillStyle = hc ? '#000000' : '#0b0e0c';
     ctx.fillRect(0, 0, w, h);
 
     if (drawActiveRef.current) {
@@ -2180,7 +2193,7 @@ export function Explore({
     // Faint green dashed ring (CENTRE_RADIUS_PX) + 2px centre dot for sighted observers
     const cx = w / 2;
     const cy = h / 2;
-    ctx.strokeStyle = 'rgba(57, 255, 136, 0.28)';
+    ctx.strokeStyle = hc ? '#ffffff' : 'rgba(57, 255, 136, 0.28)';
     ctx.lineWidth = 1;
     if (typeof ctx.setLineDash === 'function') ctx.setLineDash([3, 4]);
     ctx.beginPath();
@@ -2188,16 +2201,16 @@ export function Explore({
     ctx.stroke();
     if (typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
 
-    ctx.fillStyle = 'rgba(57, 255, 136, 0.28)';
+    ctx.fillStyle = hc ? '#ffffff' : 'rgba(57, 255, 136, 0.28)';
     ctx.beginPath();
     ctx.arc(cx, cy, 2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Glowing green lines (#39ff88, lineWidth 4, shadowBlur 12)
-    ctx.strokeStyle = '#39ff88';
+    // Glowing green lines (#39ff88, lineWidth 4, shadowBlur 12), or crisp white (#ffffff) in high contrast
+    ctx.strokeStyle = hc ? '#ffffff' : '#39ff88';
     ctx.lineWidth = 4;
-    ctx.shadowColor = '#39ff88';
-    ctx.shadowBlur = 12;
+    ctx.shadowColor = hc ? '#000000' : '#39ff88';
+    ctx.shadowBlur = hc ? 0 : 12;
 
     // Coordinate axes if present
     if (scene.axes?.x_axis_y != null) {
@@ -2277,7 +2290,7 @@ export function Explore({
     const clampLabelY = (y: number): number => Math.max(14, Math.min(h - 4, y));
 
     ctx.shadowBlur = 0;
-    ctx.fillStyle = '#e8ffe8';
+    ctx.fillStyle = hc ? '#ffffff' : '#e8ffe8';
     ctx.font = '14px system-ui, sans-serif';
     ctx.textAlign = 'center';
 
@@ -2332,7 +2345,7 @@ export function Explore({
         ctx.arc(sp.x, sp.y, 6, 0, Math.PI * 2);
         ctx.stroke();
 
-        ctx.fillStyle = '#e8ffe8';
+        ctx.fillStyle = hc ? '#ffffff' : '#e8ffe8';
         ctx.beginPath();
         ctx.arc(sp.x, sp.y, 6, 0, Math.PI * 2);
         ctx.fill();
@@ -2367,7 +2380,7 @@ export function Explore({
     // "Show me" highlight (Requirement 49, task 81)
     const hl = highlightRef.current;
     if (hl.kind !== 'none' && hl.id !== null) {
-      renderHighlightElement(ctx, view, sceneRef.current, hl);
+      renderHighlightElement(ctx, view, sceneRef.current, hl, highContrastRef.current);
     }
 
     // Cursor indicator for sighted observers
@@ -2397,7 +2410,7 @@ export function Explore({
       ctx.arc(sp.x, sp.y, 14, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = '#00f0ff';
+      ctx.strokeStyle = highContrastRef.current ? '#ffff00' : '#00f0ff';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(sp.x, sp.y, 14, 0, Math.PI * 2);

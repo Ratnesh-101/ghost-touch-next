@@ -21,9 +21,12 @@ import {
 } from './core/savedDiagrams';
 import { saveDiagramWithEviction } from './flow/saved';
 import {
+  applyDisplaySettings,
   createBrowserDrivers,
   LocalStorageReviseStore,
   renderSceneThumbnail,
+  subscribePrefersContrast,
+  subscribeSettings,
   type Drivers,
   type ReviseStore,
 } from './drivers';
@@ -302,6 +305,18 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
     return () => {
       unsubscribe();
       document.documentElement.classList.remove('gt-spooky');
+    };
+  }, []);
+  useEffect(() => {
+    const syncDisplay = (): void => {
+      applyDisplaySettings();
+    };
+    syncDisplay();
+    const unsubSettings = subscribeSettings(syncDisplay);
+    const unsubMedia = subscribePrefersContrast(syncDisplay);
+    return () => {
+      unsubSettings();
+      unsubMedia();
     };
   }, []);
   const lastExploreScene = useRef<DiagramScene | null>(null);

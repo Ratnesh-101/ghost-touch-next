@@ -41,6 +41,8 @@ export const STORAGE_KEY_DIRECTIONS = 'gt_directions_enabled';
 export const STORAGE_KEY_FINDING_SOUND = 'gt_finding_sound_enabled';
 export const STORAGE_KEY_STICKY_LINE = 'gt_sticky_line_enabled';
 export const STORAGE_KEY_CORNER_HEARTBEAT = 'gt_corner_heartbeat_enabled';
+export const STORAGE_KEY_HIGH_CONTRAST = 'gt_high_contrast';
+export const STORAGE_KEY_LARGE_PRINT = 'gt_large_print';
 export const STORAGE_KEY_VOICE_PREFIX = 'gt_speech_voice_';
 
 export type SettingsListener = (key?: string) => void;
@@ -170,4 +172,96 @@ export function setStoredVoiceForLang(lang: string, voiceId: string | null): voi
     safeSet(key, voiceId);
   }
   notifySettingsChanged(key);
+}
+
+let inMemoryHighContrastSetting: boolean | null = null;
+let inMemoryLargePrintSetting: boolean | null = null;
+
+/** Check OS `prefers-contrast: more` media query safely inside drivers/. */
+export function prefersMoreContrast(): boolean {
+  try {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      return window.matchMedia('(prefers-contrast: more)').matches;
+    }
+  } catch {
+    // matchMedia unavailable or restricted
+  }
+  return false;
+}
+
+/** Subscribe to OS `prefers-contrast: more` changes safely inside drivers/. */
+export function subscribePrefersContrast(listener: () => void): () => void {
+  try {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      const mql = window.matchMedia('(prefers-contrast: more)');
+      if (typeof mql.addEventListener === 'function') {
+        mql.addEventListener('change', listener);
+        return () => mql.removeEventListener('change', listener);
+      }
+      if (typeof mql.addListener === 'function') {
+        mql.addListener(listener);
+        return () => mql.removeListener(listener);
+      }
+    }
+  } catch {
+    // matchMedia unavailable or restricted
+  }
+  return () => {};
+}
+
+export function getStoredHighContrastSetting(): boolean {
+  if (inMemoryHighContrastSetting !== null) {
+    return inMemoryHighContrastSetting;
+  }
+  const stored = safeGet(STORAGE_KEY_HIGH_CONTRAST);
+  if (stored === 'true') {
+    return true;
+  }
+  if (stored === 'false') {
+    return false;
+  }
+  return prefersMoreContrast();
+}
+
+export function getStoredLargePrintSetting(): boolean {
+  return getStoredBoolean(inMemoryLargePrintSetting, STORAGE_KEY_LARGE_PRINT, false);
+}
+
+/** Apply display option classes on the root <html> element. */
+export function applyDisplaySettings(
+  highContrast: boolean = getStoredHighContrastSetting(),
+  largePrint: boolean = getStoredLargePrintSetting(),
+): void {
+  if (typeof document !== 'undefined' && document.documentElement) {
+    document.documentElement.classList.toggle('gt-high-contrast', highContrast);
+    document.documentElement.classList.toggle('gt-large-print', largePrint);
+  }
+}
+
+export function setStoredHighContrastSetting(enabled: boolean): void {
+  safeSet(STORAGE_KEY_HIGH_CONTRAST, enabled ? 'true' : 'false');
+  inMemoryHighContrastSetting = enabled;
+  applyDisplaySettings(enabled, getStoredLargePrintSetting());
+  notifySettingsChanged(STORAGE_KEY_HIGH_CONTRAST);
+}
+
+export function _resetHighContrastSettingForTesting(): void {
+  inMemoryHighContrastSetting = null;
+  safeRemove(STORAGE_KEY_HIGH_CONTRAST);
+  applyDisplaySettings();
+  notifySettingsChanged(STORAGE_KEY_HIGH_CONTRAST);
+}
+
+export function setStoredLargePrintSetting(enabled: boolean): void {
+  safeSet(STORAGE_KEY_LARGE_PRINT, enabled ? 'true' : 'false');
+  inMemoryLargePrintSetting = enabled;
+  applyDisplaySettings(getStoredHighContrastSetting(), enabled);
+  notifySettingsChanged(STORAGE_KEY_LARGE_PRINT);
+}
+
+export function _resetLargePrintSettingForTesting(): void {
+  inMemoryLargePrintSetting = null;
+  safeRemove(STORAGE_KEY_LARGE_PRINT);
+  applyDisplaySettings();
+  notifySettingsChanged(STORAGE_KEY_LARGE_PRINT);
 }

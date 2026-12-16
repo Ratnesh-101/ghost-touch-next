@@ -56,12 +56,24 @@ export {
   WebSpeechDriver,
 } from './speech';
 export {
+  _resetHighContrastSettingForTesting,
+  _resetLargePrintSettingForTesting,
+  applyDisplaySettings,
+  getStoredHighContrastSetting,
+  getStoredLargePrintSetting,
   getStoredVoiceForLang,
+  prefersMoreContrast,
   safeGet,
   safeRemove,
   safeSet,
+  setStoredHighContrastSetting,
+  setStoredLargePrintSetting,
   setStoredVoiceForLang,
+  STORAGE_KEY_HIGH_CONTRAST,
+  STORAGE_KEY_LARGE_PRINT,
   STORAGE_KEY_VOICE_PREFIX,
+  subscribePrefersContrast,
+  subscribeSettings,
   voiceStorageKey,
 } from './storage';
 export {

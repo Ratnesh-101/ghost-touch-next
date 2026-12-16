@@ -445,5 +445,31 @@
   }
 }
 
+.gt-lab-settings__display-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gt-space-md, 16px);
+}
+
+.gt-lab-settings__display-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gt-space-xs, 8px);
+}
+
+.gt-lab-settings__switch-btn {
+  min-width: var(--gt-target, 48px);
+  min-height: var(--gt-target, 48px);
+  width: 100%;
+  padding: 12px 20px;
+}
+
+.gt-lab-settings__hint {
+  margin: 0 0 var(--gt-space-xs, 8px) 0;
+  font-size: 0.9rem;
+  color: var(--gt-bone, #ded6c4);
+}
+
+
 
 

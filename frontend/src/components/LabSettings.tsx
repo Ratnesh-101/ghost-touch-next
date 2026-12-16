@@ -44,9 +44,13 @@ import {
 import {
   getStoredCornerHeartbeatSetting,
   getStoredDirectionsSetting,
+  getStoredHighContrastSetting,
+  getStoredLargePrintSetting,
   getStoredStickyLineSetting,
   setStoredCornerHeartbeatSetting,
   setStoredDirectionsSetting,
+  setStoredHighContrastSetting,
+  setStoredLargePrintSetting,
   setStoredStickyLineSetting,
 } from '../drivers/storage';
 import {
@@ -111,6 +115,8 @@ export function LabSettings({
   const [cornerHeartbeatEnabled, setCornerHeartbeatEnabled] = useState(() => getStoredCornerHeartbeatSetting());
   const [teacherEnabled, setTeacherEnabled] = useState(() => getStoredTeacherSetting());
   const [speechDetail, setSpeechDetail] = useState<SpeechDetail>(() => getStoredSpeechDetailSetting());
+  const [highContrastEnabled, setHighContrastEnabled] = useState(() => getStoredHighContrastSetting());
+  const [largePrintEnabled, setLargePrintEnabled] = useState(() => getStoredLargePrintSetting());
   const [moreOpen, setMoreOpen] = useState(false);
 
   const doSpeak = (text: string, lang = LANG_BCP47[getLang()] ?? 'en-IN'): void => {
@@ -267,6 +273,20 @@ export function LabSettings({
     doSpeak(spoken);
   };
 
+  const handleToggleHighContrast = (): void => {
+    const next = !highContrastEnabled;
+    setHighContrastEnabled(next);
+    setStoredHighContrastSetting(next);
+    doSpeak(next ? t('lab.settings.highContrastOn') : t('lab.settings.highContrastOff'));
+  };
+
+  const handleToggleLargePrint = (): void => {
+    const next = !largePrintEnabled;
+    setLargePrintEnabled(next);
+    setStoredLargePrintSetting(next);
+    doSpeak(next ? t('lab.settings.largePrintOn') : t('lab.settings.largePrintOff'));
+  };
+
   const handleClose = (silent?: boolean | unknown): void => {
     if (silent === true) {
       hasSpokenClose.current = true;
@@ -297,6 +317,8 @@ export function LabSettings({
       setCornerHeartbeatEnabled(getStoredCornerHeartbeatSetting());
       setTeacherEnabled(getStoredTeacherSetting());
       setSpeechDetail(getStoredSpeechDetailSetting());
+      setHighContrastEnabled(getStoredHighContrastSetting());
+      setLargePrintEnabled(getStoredLargePrintSetting());
       setMoreOpen(false);
       if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
         previouslyFocusedElement.current = document.activeElement;
@@ -422,6 +444,53 @@ export function LabSettings({
           </section>
 
           <VoiceSelector drivers={drivers} />
+
+          <section
+            className="gt-lab-settings__section"
+            aria-labelledby="lab-settings-section-display"
+          >
+            <h3 id="lab-settings-section-display" className="gt-lab-settings__section-title">
+              {t('lab.settings.display')}
+            </h3>
+            <div className="gt-lab-settings__display-group">
+              <div className="gt-lab-settings__display-item">
+                <AccessibleButton
+                  id="lab-settings-high-contrast-switch"
+                  type="button"
+                  role="switch"
+                  aria-checked={highContrastEnabled}
+                  aria-describedby="lab-settings-hint-high-contrast"
+                  className={`gt-control gt-btn gt-lab-settings__switch-btn ${
+                    highContrastEnabled ? 'gt-btn--primary' : 'gt-btn--secondary'
+                  }`}
+                  onClick={handleToggleHighContrast}
+                >
+                  {t('lab.settings.highContrast')}
+                </AccessibleButton>
+                <p id="lab-settings-hint-high-contrast" className="gt-lab-settings__hint">
+                  {t('lab.settings.highContrastHint')}
+                </p>
+              </div>
+              <div className="gt-lab-settings__display-item">
+                <AccessibleButton
+                  id="lab-settings-large-print-switch"
+                  type="button"
+                  role="switch"
+                  aria-checked={largePrintEnabled}
+                  aria-describedby="lab-settings-hint-large-print"
+                  className={`gt-control gt-btn gt-lab-settings__switch-btn ${
+                    largePrintEnabled ? 'gt-btn--primary' : 'gt-btn--secondary'
+                  }`}
+                  onClick={handleToggleLargePrint}
+                >
+                  {t('lab.settings.largePrint')}
+                </AccessibleButton>
+                <p id="lab-settings-hint-large-print" className="gt-lab-settings__hint">
+                  {t('lab.settings.largePrintHint')}
+                </p>
+              </div>
+            </div>
+          </section>
 
           <section
             className="gt-lab-settings__section"

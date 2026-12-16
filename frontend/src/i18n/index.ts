@@ -961,6 +961,17 @@ const en: Record<string, string> = {
   'readTable.graphTotal.many': 'Total {total} landmarks.',
   'readTable.graphMore': 'Total {total} landmarks. {more} more not read.',
   'help.readTable': 'Press Read table, or ask read table, to hear all values in order.',
+
+  // Display options (High contrast & Large print)
+  'lab.settings.display': 'Display',
+  'lab.settings.highContrast': 'High contrast',
+  'lab.settings.highContrastHint': 'Pure black background, white text and lines, and bright yellow focus.',
+  'lab.settings.highContrastOn': 'High contrast on.',
+  'lab.settings.highContrastOff': 'High contrast off.',
+  'lab.settings.largePrint': 'Large print',
+  'lab.settings.largePrintHint': 'Make text about 40% larger across all screens.',
+  'lab.settings.largePrintOn': 'Large print on.',
+  'lab.settings.largePrintOff': 'Large print off.',
 };
 
 // TODO-REVIEW: machine-translated strings for Hindi
@@ -1863,6 +1874,17 @@ const hi: Record<string, string> = {
   'readTable.graphTotal.many': 'कुल {total} मुख्य बिंदु।',
   'readTable.graphMore': 'कुल {total} मुख्य बिंदु। {more} और नहीं पढ़े गए।',
   'help.readTable': 'सभी मान क्रम से सुनने के लिए तालिका पढ़ें दबाएं, या तालिका पढ़ें पूछें।',
+
+  // TODO-REVIEW: machine-translated strings for Hindi (Display options)
+  'lab.settings.display': 'डिस्प्ले',
+  'lab.settings.highContrast': 'उच्च कंट्रास्ट',
+  'lab.settings.highContrastHint': 'शुद्ध काला बैकग्राउंड, सफेद अक्षर और रेखाएं, और चमकीला पीला फोकस।',
+  'lab.settings.highContrastOn': 'उच्च कंट्रास्ट चालू।',
+  'lab.settings.highContrastOff': 'उच्च कंट्रास्ट बंद।',
+  'lab.settings.largePrint': 'बड़े अक्षर',
+  'lab.settings.largePrintHint': 'सभी स्क्रीन पर अक्षरों को लगभग 40% बड़ा करें।',
+  'lab.settings.largePrintOn': 'बड़े अक्षर चालू।',
+  'lab.settings.largePrintOff': 'बड़े अक्षर बंद।',
 };
 
 // TODO-REVIEW: machine-translated strings for Gujarati
@@ -2766,6 +2788,17 @@ const gu: Record<string, string> = {
   'readTable.graphTotal.many': 'કુલ {total} મુખ્ય બિંદુઓ.',
   'readTable.graphMore': 'કુલ {total} મુખ્ય બિંદુઓ. વધુ {more} વાંચ્યા નથી.',
   'help.readTable': 'બધા મૂલ્યો ક્રમમાં સાંભળવા કોષ્ટક વાંચો દબાવો, અથવા કોષ્ટક વાંચો પૂછો.',
+
+  // TODO-REVIEW: machine-translated strings for Gujarati (Display options)
+  'lab.settings.display': 'ડિસ્પ્લે',
+  'lab.settings.highContrast': 'ઉચ્ચ કોન્ટ્રાસ્ટ',
+  'lab.settings.highContrastHint': 'શુદ્ધ કાળું બેકગ્રાઉન્ડ, સફેદ અક્ષરો અને રેખાઓ, અને તેજસ્વી પીળો ફોકસ.',
+  'lab.settings.highContrastOn': 'ઉચ્ચ કોન્ટ્રાસ્ટ ચાલુ.',
+  'lab.settings.highContrastOff': 'ઉચ્ચ કોન્ટ્રાસ્ટ બંધ.',
+  'lab.settings.largePrint': 'મોટા અક્ષરો',
+  'lab.settings.largePrintHint': 'બધી સ્ક્રીન પર અક્ષરો લગભગ 40% મોટા કરો.',
+  'lab.settings.largePrintOn': 'મોટા અક્ષરો ચાલુ.',
+  'lab.settings.largePrintOff': 'મોટા અક્ષરો બંધ.',
 };
 
 /**
