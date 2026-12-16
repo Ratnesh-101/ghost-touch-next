@@ -68,7 +68,7 @@ describe('Content-Security-Policy (A6-04)', () => {
     const connect = csp['connect-src'] ?? [];
     expect(connect).toContain("'self'");
     const origins = connect.filter((s) => s !== "'self'");
-    expect(origins).toEqual(['https://ghost-touch-api.onrender.com']);
+    expect(origins).toEqual(['https://ghost-touch-next.onrender.com']);
   });
 });
 
