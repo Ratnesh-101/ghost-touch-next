@@ -58,6 +58,12 @@ import {
   type ClassifiedBar,
   type NormalRange,
 } from '../core/rangeCheck';
+import {
+  buildReadTable,
+  canReadTable,
+  formatReadTableValue,
+  matchReadTableCommand,
+} from '../core/readTable';
 import { SUPPORTED_LANGS, t, tables, tf } from '../i18n';
 
 export type CommandType =
@@ -84,6 +90,7 @@ export type CommandType =
   | 'range_clear'
   | 'range_summary'
   | 'range_invalid'
+  | 'read_table'
   | 'unknown';
 
 export interface ParsedCommand {
@@ -589,6 +596,11 @@ export function parseExploreCommand(
     return { type: 'coverage', raw: transcript };
   }
 
+  // Read table: whole clear phrases only, so Ask questions are never swallowed.
+  if (matchReadTableCommand(transcript)) {
+    return { type: 'read_table', raw: transcript };
+  }
+
   // Range Check: whole clear phrases only (using raw transcript to keep decimals like 4.5).
   // On non-bar scenes (hasBars === false), bare phrases like "above 0" or "70 to 140" are left for Ask.
   const allowBareRange =
@@ -777,6 +789,85 @@ export function formatRangeSummarySpeech(
         more: String(sum.noValue.length - MAX_NAMED),
       }),
     );
+  }
+  return joinAnnouncements(parts);
+}
+
+/** Format a spoken Read table summary for the active language (bar chart or graph landmarks). */
+export function formatReadTableSpeech(
+  scene: DiagramScene | null | undefined,
+  opts: { raw?: boolean; cap?: number } = {},
+): string {
+  const table = buildReadTable(scene, opts);
+  if (!table.available) {
+    return t('readTable.unavailable');
+  }
+  const parts: string[] = [];
+  if (table.kind === 'bar_chart') {
+    for (const item of table.items) {
+      const name = item.name ?? tf('bars.unnamed', { n: String(item.index) });
+      if (item.value === null) {
+        parts.push(
+          tf('readTable.barNoValue', {
+            index: String(item.index),
+            total: String(table.total),
+            name,
+          }),
+        );
+      } else {
+        parts.push(
+          tf('readTable.barItem', {
+            index: String(item.index),
+            total: String(table.total),
+            name,
+            value: formatReadTableValue(item.value),
+          }),
+        );
+      }
+    }
+    if (table.hiddenCount > 0) {
+      parts.push(
+        tf('readTable.barMore', {
+          total: String(table.total),
+          more: String(table.hiddenCount),
+        }),
+      );
+    } else {
+      parts.push(
+        table.total === 1
+          ? t('readTable.barTotal.one')
+          : tf('readTable.barTotal.many', { total: String(table.total) }),
+      );
+    }
+    return joinAnnouncements(parts);
+  }
+
+  for (const item of table.items) {
+    parts.push(
+      tf('readTable.graphItem', {
+        index: String(item.index),
+        total: String(table.total),
+        kind: t(`landmark.kind.${item.kind}`),
+        pos: getCoarsePosition({ x: item.x, y: item.y }),
+      }),
+    );
+  }
+  if (table.hiddenCount > 0) {
+    parts.push(
+      tf('readTable.graphMore', {
+        total: String(table.total),
+        more: String(table.hiddenCount),
+      }),
+    );
+  } else {
+    parts.push(
+      table.total === 1
+        ? t('readTable.graphTotal.one')
+        : tf('readTable.graphTotal.many', { total: String(table.total) }),
+    );
+  }
+  if (table.hasUnknownZeros) {
+    parts.push(t('landmark.noAxis'));
   }
   return joinAnnouncements(parts);
 }
@@ -1297,7 +1388,11 @@ export function executeExploreCommand(
       if (scene.kind === 'function_graph' && !ctx.isRaw) {
         const parts = [t('commands.helpGraph')];
         if (canDrawBack(scene, { raw: false }) === null) parts.push(t('help.drawBack'));
+        if (canReadTable(scene, { raw: false })) parts.push(t('help.readTable'));
         return { speech: joinAnnouncements(parts), earcon: 'success' };
+      }
+      if (scene.kind === 'bar_chart' && !ctx.isRaw && canReadTable(scene, { raw: false })) {
+        return { speech: joinAnnouncements([t('commands.help'), t('help.readTable')]), earcon: 'success' };
       }
       return { speech: t('commands.help'), earcon: 'success' };
     }
@@ -1319,6 +1414,12 @@ export function executeExploreCommand(
       const cov = ctx.coverage ?? initCoverage(scene, { raw: ctx.isRaw });
       return {
         speech: formatCoverageSpeech(cov, cursorNorm),
+      };
+    }
+
+    case 'read_table': {
+      return {
+        speech: formatReadTableSpeech(scene, { raw: ctx.isRaw }),
       };
     }
 

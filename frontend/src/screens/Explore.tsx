@@ -28,7 +28,15 @@ import {
 import type { DiagramScene } from '../core/scene';
 import type { Target } from '../core/hitTest';
 import type { Effect } from '../core/hapticEngine';
-import { HELP_FELT_KEY, HELP_RANGE_KEY, HELP_SKETCH_KEY, helpExtras, helpGraphKeys, helpSentences } from '../core/help';
+import {
+  HELP_FELT_KEY,
+  HELP_RANGE_KEY,
+  HELP_READ_TABLE_KEY,
+  HELP_SKETCH_KEY,
+  helpExtras,
+  helpGraphKeys,
+  helpSentences,
+} from '../core/help';
 import {
   init as initCoverage,
   recordHit as recordCoverageHit,
@@ -50,10 +58,12 @@ import { resolveTarget, type ResolvedTarget } from '../guide';
 import { canDrawBack, DRAW_BACK, gradeDrawing, type Pt } from '../core/drawBack';
 import { pitchForY } from '../core/pitch';
 import { classifyBarValue, matchRangeInput, type NormalRange } from '../core/rangeCheck';
+import { buildReadTable } from '../core/readTable';
 import {
   executeExploreCommand,
   formatCoverageSpeech,
   formatRangeSummarySpeech,
+  formatReadTableSpeech,
   parseExploreCommand,
   whereAmI,
 } from '../flow/commands';
@@ -656,6 +666,7 @@ export function Explore({
   const walkSpeechRef = useRef<boolean>(false);
   const walkTouchSpokenRef = useRef<boolean>(false);
   const coverageSpeechRef = useRef<boolean>(false);
+  const readTableSpeechRef = useRef<boolean>(false);
   const coverageCompletedRef = useRef<boolean>(false);
   const coverageCompletedSpokenNowRef = useRef<boolean>(false);
   // Set when a tap stops Sound Sketch: that gesture does not count toward Felt It All.
@@ -746,11 +757,19 @@ export function Explore({
   }, [drivers.speech]);
 
   const isAskAnswerSpeaking = (): boolean => {
-    if (!askAnswerSpeakingRef.current && !walkSpeechRef.current && !coverageSpeechRef.current) return false;
+    if (
+      !askAnswerSpeakingRef.current &&
+      !walkSpeechRef.current &&
+      !coverageSpeechRef.current &&
+      !readTableSpeechRef.current
+    ) {
+      return false;
+    }
     if (!isSpeechSpeaking()) {
       askAnswerSpeakingRef.current = false;
       walkSpeechRef.current = false;
       coverageSpeechRef.current = false;
+      readTableSpeechRef.current = false;
       return false;
     }
     return true;
@@ -823,6 +842,10 @@ export function Explore({
   const initialCoverage = useMemo(() => initCoverage(scene, { raw: isRawScene }), [scene, isRawScene]);
   const coverageRef = useRef<CoverageState>(initialCoverage);
   const isRangeAvailable = scene.kind === 'bar_chart' && !isRawScene && (scene.bars?.length ?? 0) > 0;
+  const isReadTableAvailable = useMemo(
+    () => buildReadTable(scene, { raw: isRawScene }).available,
+    [scene, isRawScene],
+  );
 
   const deriveAnnouncement = useCallback((): string => {
     const mode = isRawScene ? 'raw' : verified ? 'shared' : 'ai';
@@ -931,6 +954,7 @@ export function Explore({
   useEffect(() => {
     if (prevSceneRef.current !== scene) {
       prevSceneRef.current = scene;
+      readTableSpeechRef.current = false;
       activeRangeRef.current = null;
       setActiveRange(null);
       setRangeOpen(false);
@@ -1693,6 +1717,29 @@ export function Explore({
         setActiveRange(result.nextNormalRange);
       }
       setOfferedTarget(null);
+      setStatusMessage(result.speech);
+      try {
+        drivers.speech.speak(result.speech, lang);
+        markSpeechStart();
+      } catch {
+        // ignore
+      }
+      lastSpokenRef.current = result.speech;
+      return true;
+    }
+    if (cmd.type === 'read_table') {
+      clearLiftSpeechQuietTimer();
+      const result = executeExploreCommand(cmd, {
+        scene,
+        view: viewportRef.current,
+        cursorNorm: null,
+        lastSpoken: lastSpokenRef.current,
+        currentCornerIndex: cornerIndexRef.current,
+        currentRate: drivers.speech.getRate ? drivers.speech.getRate() : 'normal',
+        isRaw: isRawScene,
+      });
+      setOfferedTarget(null);
+      readTableSpeechRef.current = true;
       setStatusMessage(result.speech);
       try {
         drivers.speech.speak(result.speech, lang);
@@ -2742,6 +2789,7 @@ export function Explore({
       askAnswerSpeakingRef.current = false;
       walkSpeechRef.current = hasWalkSpeech;
       coverageSpeechRef.current = false;
+      readTableSpeechRef.current = false;
       lastSpokenRef.current = joined.text;
       lastSpeechStartRef.current = performance.now();
       if (moveResult.pageEdge?.spoken || hasWalkSpeech) {
@@ -3685,8 +3733,12 @@ export function Explore({
     const feltHelp = cur.kind !== 'geometry' && initialCoverage.available ? [HELP_FELT_KEY] : [];
     const rangeHelp =
       cur.kind === 'bar_chart' && !isRawScene && (cur.bars?.length ?? 0) > 0 ? [HELP_RANGE_KEY] : [];
+    const readTableHelp =
+      cur.kind !== 'geometry' && isReadTableAvailable ? [HELP_READ_TABLE_KEY] : [];
     const text = joinAnnouncements(
-      [...sentences, ...extras, ...graph, ...sketchHelp, ...feltHelp, ...rangeHelp].map((k) => t(k)),
+      [...sentences, ...extras, ...graph, ...sketchHelp, ...feltHelp, ...rangeHelp, ...readTableHelp].map((k) =>
+        t(k),
+      ),
     );
     const lang = LANG_BCP47[getLang()] ?? 'en-IN';
     drivers.speech.speak(text, lang);
@@ -3706,6 +3758,28 @@ export function Explore({
     const text = formatCoverageSpeech(coverageRef.current, norm);
     const lang = LANG_BCP47[getLang()] ?? 'en-IN';
     coverageSpeechRef.current = true;
+    try {
+      drivers.speech.speak(text, lang);
+      markSpeechStart();
+    } catch {
+      // speech is best-effort
+    }
+    lastSpokenRef.current = text;
+    setStatusMessage(text);
+  };
+
+  const handleReadTableClick = (): void => {
+    if (isBusy || leaving.current) return;
+    stopSketch();
+    clearLiftSpeechQuietTimer();
+    try {
+      drivers.audio.unlock();
+    } catch {
+      // best-effort
+    }
+    const text = formatReadTableSpeech(sceneRef.current, { raw: isRawScene });
+    const lang = LANG_BCP47[getLang()] ?? 'en-IN';
+    readTableSpeechRef.current = true;
     try {
       drivers.speech.speak(text, lang);
       markSpeechStart();
@@ -3867,6 +3941,7 @@ export function Explore({
   const whereAmITap = useTouchTap(handleWhereAmIClick);
   const helpTap = useTouchTap(handleHelpClick);
   const feltTap = useTouchTap(handleFeltClick);
+  const readTableTap = useTouchTap(handleReadTableClick);
   const rangeTap = useTouchTap(handleRangeClick);
 
   const renderA11yTree = (): JSX.Element => {
@@ -4138,6 +4213,21 @@ export function Explore({
                   style={{ minWidth: '48px', minHeight: '48px' }}
                 >
                   {t('coverage.button')}
+                </AccessibleButton>
+              )}
+              {isReadTableAvailable && (
+                <AccessibleButton
+                  data-testid="explore-read-table"
+                  className="gt-control gt-explore__read-table"
+                  onPointerDown={readTableTap.onPointerDown}
+                  onPointerUp={readTableTap.onPointerUp}
+                  onPointerCancel={readTableTap.onPointerCancel}
+                  onClick={readTableTap.onClick}
+                  disabled={isBusy}
+                  aria-label={t('readTable.button')}
+                  style={{ minWidth: '48px', minHeight: '48px' }}
+                >
+                  {t('readTable.button')}
                 </AccessibleButton>
               )}
               {isRangeAvailable && (

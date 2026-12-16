@@ -49,6 +49,11 @@ export const HELP_FELT_KEY = 'help.felt';
  */
 export const HELP_RANGE_KEY = 'help.range';
 
+/**
+ * Read table: spoken on eligible bar_chart and function_graph diagrams.
+ */
+export const HELP_READ_TABLE_KEY = 'help.readTable';
+
 /** Every i18n key the Help feature needs in en, hi and gu. */
 export const HELP_I18N_KEYS: readonly string[] = [
   HELP_BUTTON_KEY,
@@ -58,6 +63,7 @@ export const HELP_I18N_KEYS: readonly string[] = [
   HELP_SKETCH_KEY,
   HELP_FELT_KEY,
   HELP_RANGE_KEY,
+  HELP_READ_TABLE_KEY,
 ];
 
 export interface HelpContext {

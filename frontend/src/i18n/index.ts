@@ -947,6 +947,20 @@ const en: Record<string, string> = {
   'range.item.noValue': '{name}, no value.',
   'range.summary.moreNoValue': 'And {more} more with no value.',
   'help.range': 'Press Range, or ask normal range 70 to 140, to check which bars are in range.',
+
+  // Read table (bar_chart values & function_graph landmarks in order)
+  'readTable.button': 'Read table',
+  'readTable.unavailable': 'Read table is not available for this diagram.',
+  'readTable.barItem': 'Bar {index} of {total}: {name}, {value}.',
+  'readTable.barNoValue': 'Bar {index} of {total}: {name}, no value.',
+  'readTable.barTotal.one': 'Total 1 bar.',
+  'readTable.barTotal.many': 'Total {total} bars.',
+  'readTable.barMore': 'Total {total} bars. {more} more not read.',
+  'readTable.graphItem': '{index} of {total}: {kind}, {pos}.',
+  'readTable.graphTotal.one': 'Total 1 landmark.',
+  'readTable.graphTotal.many': 'Total {total} landmarks.',
+  'readTable.graphMore': 'Total {total} landmarks. {more} more not read.',
+  'help.readTable': 'Press Read table, or ask read table, to hear all values in order.',
 };
 
 // TODO-REVIEW: machine-translated strings for Hindi
@@ -1835,6 +1849,20 @@ const hi: Record<string, string> = {
   'range.item.noValue': '{name}, कोई मान नहीं।',
   'range.summary.moreNoValue': 'और {more} अन्य का कोई मान नहीं है।',
   'help.range': 'कौन से स्तंभ सीमा में हैं यह जांचने के लिए सीमा दबाएं, या सामान्य सीमा 70 से 140 बोलें।',
+
+  // TODO-REVIEW: machine-translated strings for Hindi (Read table)
+  'readTable.button': 'तालिका पढ़ें',
+  'readTable.unavailable': 'इस आरेख के लिए तालिका पढ़ना उपलब्ध नहीं है।',
+  'readTable.barItem': 'स्तंभ {total} में से {index}: {name}, {value}।',
+  'readTable.barNoValue': 'स्तंभ {total} में से {index}: {name}, कोई मान नहीं।',
+  'readTable.barTotal.one': 'कुल 1 स्तंभ।',
+  'readTable.barTotal.many': 'कुल {total} स्तंभ।',
+  'readTable.barMore': 'कुल {total} स्तंभ। {more} और नहीं पढ़े गए।',
+  'readTable.graphItem': '{total} में से {index}: {kind}, {pos}।',
+  'readTable.graphTotal.one': 'कुल 1 मुख्य बिंदु।',
+  'readTable.graphTotal.many': 'कुल {total} मुख्य बिंदु।',
+  'readTable.graphMore': 'कुल {total} मुख्य बिंदु। {more} और नहीं पढ़े गए।',
+  'help.readTable': 'सभी मान क्रम से सुनने के लिए तालिका पढ़ें दबाएं, या तालिका पढ़ें पूछें।',
 };
 
 // TODO-REVIEW: machine-translated strings for Gujarati
@@ -2724,6 +2752,20 @@ const gu: Record<string, string> = {
   'range.item.noValue': '{name}, કોઈ મૂલ્ય નથી.',
   'range.summary.moreNoValue': 'અને બીજા {more} નું કોઈ મૂલ્ય નથી.',
   'help.range': 'કયા સ્તંભ શ્રેણીમાં છે તે તપાસવા શ્રેણી દબાવો, અથવા સામાન્ય શ્રેણી 70 થી 140 બોલો.',
+
+  // TODO-REVIEW: machine-translated strings for Gujarati (Read table)
+  'readTable.button': 'કોષ્ટક વાંચો',
+  'readTable.unavailable': 'આ આકૃતિ માટે કોષ્ટક વાંચવું ઉપલબ્ધ નથી.',
+  'readTable.barItem': 'સ્તંભ {total} માંથી {index}: {name}, {value}.',
+  'readTable.barNoValue': 'સ્તંભ {total} માંથી {index}: {name}, કોઈ મૂલ્ય નથી.',
+  'readTable.barTotal.one': 'કુલ 1 સ્તંભ.',
+  'readTable.barTotal.many': 'કુલ {total} સ્તંભ.',
+  'readTable.barMore': 'કુલ {total} સ્તંભ. વધુ {more} વાંચ્યા નથી.',
+  'readTable.graphItem': '{total} માંથી {index}: {kind}, {pos}.',
+  'readTable.graphTotal.one': 'કુલ 1 મુખ્ય બિંદુ.',
+  'readTable.graphTotal.many': 'કુલ {total} મુખ્ય બિંદુઓ.',
+  'readTable.graphMore': 'કુલ {total} મુખ્ય બિંદુઓ. વધુ {more} વાંચ્યા નથી.',
+  'help.readTable': 'બધા મૂલ્યો ક્રમમાં સાંભળવા કોષ્ટક વાંચો દબાવો, અથવા કોષ્ટક વાંચો પૂછો.',
 };
 
 /**
