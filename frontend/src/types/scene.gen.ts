@@ -11,6 +11,12 @@
 export type Aspect = number;
 export type XAxisY = number | null;
 export type YAxisX = number | null;
+/**
+ * Optional pixel positions of known axis ticks
+ */
+export type AxisTicks = {
+  [k: string]: unknown;
+} | null;
 export type Id = string;
 export type Label = string;
 export type Value = number;
@@ -21,6 +27,10 @@ export type YTop = number;
 export type Bars = Bar[];
 export type Facts = string[];
 export type Kind = "geometry" | "function_graph" | "bar_chart" | "unknown";
+/**
+ * Optional normalised [x0, y0, x1, y1] bounding box of the plot area
+ */
+export type PlotBox = number[] | null;
 export type Id1 = string;
 export type Label1 = string | null;
 export type X = number;
@@ -44,9 +54,11 @@ export type Version = 1;
 export interface DiagramScene {
   aspect?: Aspect;
   axes?: Axes | null;
+  axis_ticks?: AxisTicks;
   bars?: Bars;
   facts?: Facts;
   kind: Kind;
+  plot_box?: PlotBox;
   points?: Points;
   polylines?: Polylines;
   segments?: Segments;

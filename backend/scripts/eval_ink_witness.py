@@ -95,7 +95,12 @@ def main(evaldir: Path) -> None:
                 continue
             differs = (peaks, troughs) != (t["peaks"], t["troughs"])
             t0 = time.perf_counter()
-            verdict = check_ink(img.read_bytes(), scene)
+            verdict = check_ink(
+                img.read_bytes(),
+                scene,
+                plot_box=raw.get("plot_box"),
+                axis_ticks=raw.get("axis_ticks"),
+            )
             ms = (time.perf_counter() - t0) * 1000
             rows.append(
                 (

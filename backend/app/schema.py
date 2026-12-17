@@ -20,7 +20,7 @@ invariants by construction (see property P9).
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -98,6 +98,14 @@ class DiagramScene(BaseModel):
         le=20.0,
         allow_inf_nan=False,
         description="Aspect ratio (width / height) of the diagram's bounding box",
+    )
+    plot_box: list[float] | None = Field(
+        default=None,
+        description="Optional normalised [x0, y0, x1, y1] bounding box of the plot area",
+    )
+    axis_ticks: dict[str, Any] | None = Field(
+        default=None,
+        description="Optional pixel positions of known axis ticks",
     )
 
     @model_validator(mode="after")

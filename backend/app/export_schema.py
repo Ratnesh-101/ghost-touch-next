@@ -47,6 +47,8 @@ EXPECTED_TOP_LEVEL_PROPERTIES = frozenset(
         "axes",
         "facts",
         "aspect",
+        "plot_box",
+        "axis_ticks",
     }
 )
 

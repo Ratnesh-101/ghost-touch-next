@@ -422,5 +422,7 @@
     "period = 2 pi",
     "one full period is shown"
   ],
-  "aspect": 1.0
+  "aspect": 1.0,
+  "plot_box": null,
+  "axis_ticks": null
 }

@@ -83,6 +83,7 @@ def test_scene_pipeline_sets_ink_check_match_and_mismatch() -> None:
         "axes": None,
         "facts": [],
         "aspect": 840.0 / 580.0,
+        "plot_box": [0.08, 60.0 / 700.0, 0.92, 640.0 / 700.0],
     }
     app.dependency_overrides[get_provider_chain] = lambda: ProviderChain(
         [FakeGraphProvider(json.dumps(matching_scene))]
@@ -127,6 +128,7 @@ def test_scene_pipeline_check_ink_exception_returns_200_null(
         "axes": None,
         "facts": [],
         "aspect": 840.0 / 580.0,
+        "plot_box": [0.08, 60.0 / 700.0, 0.92, 640.0 / 700.0],
     }
 
     def _boom(*args: Any, **kwargs: Any) -> Any:
@@ -197,6 +199,7 @@ def test_scene_pipeline_default_off_returns_ink_check_none(
         "axes": None,
         "facts": [],
         "aspect": 840.0 / 580.0,
+        "plot_box": [0.08, 60.0 / 700.0, 0.92, 640.0 / 700.0],
     }
     app.dependency_overrides[get_provider_chain] = lambda: ProviderChain(
         [FakeGraphProvider(json.dumps(matching_scene))]

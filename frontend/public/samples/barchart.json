@@ -52,5 +52,7 @@
     "Q4 was the highest quarter",
     "Q1 was the lowest quarter"
   ],
-  "aspect": 1.0
+  "aspect": 1.0,
+  "plot_box": null,
+  "axis_ticks": null
 }

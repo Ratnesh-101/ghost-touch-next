@@ -51,5 +51,7 @@
     "BC = 3 cm",
     "AB = 5 cm"
   ],
-  "aspect": 1.0
+  "aspect": 1.0,
+  "plot_box": null,
+  "axis_ticks": null
 }
