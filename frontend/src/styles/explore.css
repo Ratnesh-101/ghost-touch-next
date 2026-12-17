@@ -411,7 +411,6 @@ html.gt-spooky .gt-explore .gt-explore__canvas-container {
 .gt-explore .gt-explore__actions .gt-btn,
 .gt-explore .gt-explore__actions .gt-explore__where-am-i,
 .gt-explore .gt-explore__actions .gt-explore__felt,
-.gt-explore .gt-explore__actions .gt-explore__read-table,
 .gt-explore .gt-explore__actions .gt-explore__ask,
 .gt-explore .gt-explore__actions .gt-explore__help,
 .gt-explore .gt-explore__actions .gt-explore__correct,
@@ -634,32 +633,59 @@ html.gt-spooky .gt-explore .gt-explore__canvas-container {
   visibility: hidden;
 }
 
-.gt-explore__status-card--clipped {
+.gt-explore__status-card--clipped,
+.gt-explore__status-card--has-actions {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.gt-explore__status-card--clipped.gt-explore__status-card--help {
+.gt-explore__status-card--clipped.gt-explore__status-card--help,
+.gt-explore__status-card--has-actions.gt-explore__status-card--help {
   display: flex;
   /* Help runs past the card: it starts at its first line and still scrolls to the end
-     (e2e/explore.help-fixes test b); Read all sits at the top beside it. */
+     (e2e/explore.help-fixes test b); Read all and Read table sit at the top beside it. */
   align-items: flex-start;
   overflow-x: hidden;
   overflow-y: auto;
 }
 
-.gt-explore__status-card--clipped.gt-explore__status-card--help .gt-explore__status-open {
+.gt-explore__status-card--clipped.gt-explore__status-card--help .gt-explore__status-open,
+.gt-explore__status-card--has-actions.gt-explore__status-card--help .gt-explore__status-actions {
   align-self: flex-start;
 }
 
-.gt-explore__status-card--clipped .gt-explore__status {
+.gt-explore__status-card--clipped .gt-explore__status,
+.gt-explore__status-card--has-actions .gt-explore__status {
   flex: 1 1 auto;
   min-width: 0;
 }
 
 .gt-explore__status-card--clipped .gt-explore__status--help {
   overflow: hidden;
+}
+
+.gt-explore__status-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  align-self: center;
+}
+
+.gt-explore__status-actions .gt-explore__read-table {
+  position: static;
+  flex: 0 0 auto;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 4px 10px;
+  font-size: var(--gt-text-xs, 0.75rem);
+  line-height: 1.15;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
+  text-align: center;
+  box-sizing: border-box;
 }
 
 .gt-explore__status-open {
@@ -1260,7 +1286,6 @@ html.gt-spooky .gt-explore .gt-explore__canvas-container {
   .gt-explore .gt-explore__actions .gt-control,
   .gt-explore .gt-explore__actions .gt-explore__where-am-i,
   .gt-explore .gt-explore__actions .gt-explore__felt,
-  .gt-explore .gt-explore__actions .gt-explore__read-table,
   .gt-explore .gt-explore__actions .gt-explore__range,
   .gt-explore .gt-explore__actions .gt-explore__hunt,
   .gt-explore .gt-explore__actions .gt-explore__ask,
@@ -1298,15 +1323,23 @@ html.gt-spooky .gt-explore .gt-explore__canvas-container {
     height: 48px;
   }
 
-  .gt-explore .gt-explore__status-card--clipped {
+  .gt-explore .gt-explore__status-card--clipped,
+  .gt-explore .gt-explore__status-card--has-actions {
     display: flex;
     align-items: center;
     gap: 8px;
   }
 
-  .gt-explore .gt-explore__status-card--clipped .gt-explore__status {
+  .gt-explore .gt-explore__status-card--clipped .gt-explore__status,
+  .gt-explore .gt-explore__status-card--has-actions .gt-explore__status {
     flex: 1 1 auto;
     min-width: 0;
+  }
+
+  .gt-explore .gt-explore__status-actions {
+    flex: 0 0 auto;
+    /* The 48px chips are taller than the short landscape card: grow upwards, never over the drawing. */
+    align-self: flex-end;
   }
 
   .gt-explore .gt-explore__status-open {

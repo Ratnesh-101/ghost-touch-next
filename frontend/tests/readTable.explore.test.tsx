@@ -68,6 +68,8 @@ describe('Read table in Explore', () => {
         expect(btn!.getAttribute('aria-label')).toBe(tables.en['readTable.button']);
         expect(btn!.style.minWidth).toBe('48px');
         expect(btn!.style.minHeight).toBe('48px');
+        expect(btn!.closest('.gt-explore__status-card')).not.toBeNull();
+        expect(btn!.closest('.gt-explore__actions')).toBeNull();
       });
     }
 

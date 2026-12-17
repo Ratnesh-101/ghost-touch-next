@@ -4045,7 +4045,7 @@ export function Explore({
 
       <div
         ref={statusCardRef}
-        className={`gt-explore__status-card gt-lab-status-card${isAlive ? ' gt-lab-status-card--alive' : ''}${isHelpDisplayed ? ' gt-explore__status-card--help gt-explore__status--help' : ''}${statusClipped ? ' gt-explore__status-card--clipped' : ''}`}
+        className={`gt-explore__status-card gt-lab-status-card${isAlive ? ' gt-lab-status-card--alive' : ''}${isHelpDisplayed ? ' gt-explore__status-card--help gt-explore__status--help' : ''}${statusClipped ? ' gt-explore__status-card--clipped' : ''}${statusClipped || isReadTableAvailable ? ' gt-explore__status-card--has-actions' : ''}`}
         tabIndex={isHelpDisplayed ? 0 : undefined}
       >
         <StatusText
@@ -4054,18 +4054,37 @@ export function Explore({
         >
           {statusMessage}
         </StatusText>
-        {statusClipped && (
-          <button
-            type="button"
-            ref={statusOpenRef}
-            className="gt-control gt-explore__status-open"
-            onClick={() => {
-              setSheetText(statusMessage);
-              setSheetOpen(true);
-            }}
-          >
-            {t('explore.readAll')}
-          </button>
+        {(statusClipped || isReadTableAvailable) && (
+          <div className="gt-explore__status-actions">
+            {statusClipped && (
+              <button
+                type="button"
+                ref={statusOpenRef}
+                className="gt-control gt-explore__status-open"
+                onClick={() => {
+                  setSheetText(statusMessage);
+                  setSheetOpen(true);
+                }}
+              >
+                {t('explore.readAll')}
+              </button>
+            )}
+            {isReadTableAvailable && (
+              <AccessibleButton
+                data-testid="explore-read-table"
+                className="gt-control gt-explore__read-table"
+                onPointerDown={readTableTap.onPointerDown}
+                onPointerUp={readTableTap.onPointerUp}
+                onPointerCancel={readTableTap.onPointerCancel}
+                onClick={readTableTap.onClick}
+                disabled={isBusy}
+                aria-label={t('readTable.button')}
+                style={{ minWidth: '48px', minHeight: '48px' }}
+              >
+                {t('readTable.button')}
+              </AccessibleButton>
+            )}
+          </div>
         )}
       </div>
 
@@ -4226,21 +4245,6 @@ export function Explore({
                   style={{ minWidth: '48px', minHeight: '48px' }}
                 >
                   {t('coverage.button')}
-                </AccessibleButton>
-              )}
-              {isReadTableAvailable && (
-                <AccessibleButton
-                  data-testid="explore-read-table"
-                  className="gt-control gt-explore__read-table"
-                  onPointerDown={readTableTap.onPointerDown}
-                  onPointerUp={readTableTap.onPointerUp}
-                  onPointerCancel={readTableTap.onPointerCancel}
-                  onClick={readTableTap.onClick}
-                  disabled={isBusy}
-                  aria-label={t('readTable.button')}
-                  style={{ minWidth: '48px', minHeight: '48px' }}
-                >
-                  {t('readTable.button')}
                 </AccessibleButton>
               )}
               {isRangeAvailable && (
