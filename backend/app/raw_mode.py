@@ -81,11 +81,11 @@ def apply_exif_orientation(img: np.ndarray, orientation: int | None) -> np.ndarr
     if orientation == 4:
         return cv2.flip(img, 0)
     if orientation == 5:
-        return cv2.flip(cv2.rotate(img, cv2.ROTATE_90_CLOCKWISE), 0)
+        return cv2.flip(cv2.rotate(img, cv2.ROTATE_90_CLOCKWISE), 1)
     if orientation == 6:
         return cv2.rotate(img, cv2.ROTATE_90_CLOCKWISE)
     if orientation == 7:
-        return cv2.flip(cv2.rotate(img, cv2.ROTATE_90_COUNTERCLOCKWISE), 0)
+        return cv2.flip(cv2.rotate(img, cv2.ROTATE_90_COUNTERCLOCKWISE), 1)
     if orientation == 8:
         return cv2.rotate(img, cv2.ROTATE_90_COUNTERCLOCKWISE)
     return img
