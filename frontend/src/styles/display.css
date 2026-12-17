@@ -494,14 +494,18 @@ html.gt-large-print .gt-capture__sample-btn {
 html.gt-large-print .gt-explore .gt-explore__actions > button,
 html.gt-large-print .gt-explore .gt-explore__actions .gt-control,
 html.gt-large-print .gt-explore .gt-explore__actions .gt-btn {
-  flex: 1 1 calc(25% - var(--gt-space-2xs, 4px));
+  flex: 1 1 calc(33.333% - var(--gt-space-2xs, 4px));
   min-width: var(--gt-target, 48px);
   min-height: var(--gt-target, 48px);
   height: auto;
-  padding: 2px 4px;
+  padding: 6px 8px;
   white-space: normal;
   overflow-wrap: break-word;
   word-break: normal;
+}
+
+html.gt-large-print .gt-explore .gt-explore__actions .gt-explore__back {
+  flex-basis: 100%;
 }
 
 html.gt-large-print .gt-explore .gt-explore__footer .gt-explore__ask-form,

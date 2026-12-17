@@ -432,6 +432,10 @@ html.gt-spooky .gt-explore .gt-explore__canvas-container {
   box-sizing: border-box;
 }
 
+.gt-explore .gt-explore__actions .gt-explore__back {
+  flex-basis: 100%;
+}
+
 .gt-explore__where-am-i,
 .gt-explore__felt,
 .gt-explore__read-table {
