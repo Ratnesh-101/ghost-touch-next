@@ -7,7 +7,7 @@ describe('Explore Back button layout (T106 bug 4)', () => {
   const css = fs.readFileSync(cssPath, 'utf-8') as string;
   const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
 
-  it('no longer forces .gt-explore__back onto its own full row (it shares a row so the canvas stays tall; e2e/explore.footer-canvas.spec.ts checks the real layout)', () => {
+  it('places .gt-explore__back inside .gt-explore__actions on its own full row (flex-basis: 100%)', () => {
     const ruleRegex = /([^{}]+)\{([^{}]*)\}/g;
     let found = false;
     let match: RegExpExecArray | null;
@@ -22,6 +22,6 @@ describe('Explore Back button layout (T106 bug 4)', () => {
         break;
       }
     }
-    expect(found).toBe(false);
+    expect(found).toBe(true);
   });
 });
