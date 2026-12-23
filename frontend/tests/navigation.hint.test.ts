@@ -54,11 +54,19 @@ describe('Lane ux4: gesture hint and start subhint wording (say only what is tru
     title: 'Unparsed diagram',
   };
 
+  function expectTalkBackFirst(text: string): void {
+    const doubleTapIndex = text.toLowerCase().search(/double-tap|डबल-टैप|ડબલ-ટેપ/);
+    const oneFingerIndex = text.toLowerCase().search(/drag one finger|एक उंगली|એક આંગળી/);
+
+    expect(doubleTapIndex).toBeGreaterThanOrEqual(0);
+    expect(oneFingerIndex).toBeGreaterThan(doubleTapIndex);
+  }
+
   describe('DO 1 & DO 2: String table exact copy and parity across languages', () => {
-    const expectedGestureHints: Record<Lang, string> = {
-      en: 'Drag one finger to feel the diagram.',
-      hi: 'चित्र महसूस करने के लिए एक उंगली खींचें।',
-      gu: 'આકૃતિ અનુભવવા માટે એક આંગળી ખેંચો.',
+    const expectedGestureHints: Record<Lang, [RegExp, RegExp]> = {
+      en: [/^With TalkBack, double-tap and hold, then drag\./i, /drag one finger/i],
+      hi: [/डबल-टैप/, /एक उंगली/],
+      gu: [/ડબલ-ટેપ/, /એક આંગળી/],
     };
 
     const expectedTalkBackHints: Record<Lang, string> = {
@@ -81,14 +89,15 @@ describe('Lane ux4: gesture hint and start subhint wording (say only what is tru
           setLang(lang);
         });
 
-        it(`resolves 'explore.gestureHint' without double-tap wording in ${lang}`, () => {
+        it(`resolves 'explore.gestureHint' with TalkBack-first wording in ${lang}`, () => {
           const hint = t('explore.gestureHint');
-          expect(hint).toBe(expectedGestureHints[lang]);
+          const [talkBackWording, oneFingerWording] = expectedGestureHints[lang];
 
-          // Explicit negative checks: gestureHint must never speak double-tap
-          expect(hint.toLowerCase()).not.toContain('double-tap');
-          expect(hint).not.toContain('डबल-टैप');
-          expect(hint).not.toContain('ડબલ-ટેપ');
+          expect(hint).toMatch(talkBackWording);
+          const doubleTapIndex = hint.search(talkBackWording);
+          const oneFingerIndex = hint.search(oneFingerWording);
+          expect(doubleTapIndex).toBeGreaterThanOrEqual(0);
+          expect(oneFingerIndex).toBeGreaterThan(doubleTapIndex);
         });
 
         it(`resolves 'explore.gestureHintTalkBack' with exact double-tap wording in ${lang}`, () => {
@@ -138,11 +147,9 @@ describe('Lane ux4: gesture hint and start subhint wording (say only what is tru
           setLang(lang);
         });
 
-        it('buildEntryAnnouncement contains no "double-tap" in AI mode', () => {
+        it('buildEntryAnnouncement leads with TalkBack wording in AI mode', () => {
           const text = buildEntryAnnouncement(geometryScene, 'ai');
-          expect(text.toLowerCase()).not.toContain('double-tap');
-          expect(text).not.toContain('डबल-टैप');
-          expect(text).not.toContain('ડબલ-ટેપ');
+          expectTalkBackFirst(text);
           expect(text).toContain(t('host.explore.next'));
         });
 
@@ -152,33 +159,25 @@ describe('Lane ux4: gesture hint and start subhint wording (say only what is tru
           expect(textBuild).toBe(textExplore);
         });
 
-        it('buildEntryAnnouncement contains no "double-tap" in function graphs', () => {
+        it('buildEntryAnnouncement leads with TalkBack wording in function graphs', () => {
           const text = buildEntryAnnouncement(functionScene, 'ai');
-          expect(text.toLowerCase()).not.toContain('double-tap');
-          expect(text).not.toContain('डबल-टैप');
-          expect(text).not.toContain('ડબલ-ટેપ');
+          expectTalkBackFirst(text);
           expect(text).toContain(t('host.explore.next'));
         });
 
-        it('buildEntryAnnouncement contains no "double-tap" in sample mode', () => {
+        it('buildEntryAnnouncement leads with TalkBack wording in sample mode', () => {
           const text = buildEntryAnnouncement(geometryScene, 'sample');
-          expect(text.toLowerCase()).not.toContain('double-tap');
-          expect(text).not.toContain('डबल-टैप');
-          expect(text).not.toContain('ડબલ-ટેપ');
+          expectTalkBackFirst(text);
         });
 
-        it('buildEntryAnnouncement contains no "double-tap" in shared mode', () => {
+        it('buildEntryAnnouncement leads with TalkBack wording in shared mode', () => {
           const text = buildEntryAnnouncement(geometryScene, 'shared', 'shared', { honestTitle: true });
-          expect(text.toLowerCase()).not.toContain('double-tap');
-          expect(text).not.toContain('डबल-टैप');
-          expect(text).not.toContain('ડબલ-ટેપ');
+          expectTalkBackFirst(text);
         });
 
-        it('buildEntryAnnouncement contains no "double-tap" in raw mode', () => {
+        it('buildEntryAnnouncement leads with TalkBack wording in raw mode', () => {
           const text = buildEntryAnnouncement(rawScene, 'raw', undefined, undefined, 'unreadable');
-          expect(text.toLowerCase()).not.toContain('double-tap');
-          expect(text).not.toContain('डबल-टैप');
-          expect(text).not.toContain('ડબલ-ટેપ');
+          expectTalkBackFirst(text);
           expect(text).toContain(t('host.raw.next'));
         });
       });
@@ -219,26 +218,28 @@ describe('Lane ux4: gesture hint and start subhint wording (say only what is tru
   });
 
   describe('Back navigation policy (leaveByBack)', () => {
-    it('leaving teach back to explore announces gestureHint (single-finger drag, never double-tap)', () => {
+    it('leaving teach back to explore announces host.explore.next with TalkBack-first wording', () => {
       setLang('en');
       const ctx: BackContext = { dirty: false, fromShare: false, hasScene: true };
       const step = leaveByBack('teach', ctx);
 
       expect(step.next).toBe('explore');
       expect(step.announceKey).toBe('host.explore.next');
-      expect(t(step.announceKey)).toBe('Drag one finger to feel the diagram, or press Help any time.');
-      expect(t(step.announceKey).toLowerCase()).not.toContain('double-tap');
+      const nextAnnouncement = t(step.announceKey);
+      expect(nextAnnouncement).toMatch(/^With TalkBack, double-tap and hold, then drag\./i);
+      expectTalkBackFirst(nextAnnouncement);
     });
 
-    it('leaving correct back to explore announces gestureHint (single-finger drag, never double-tap)', () => {
+    it('leaving correct back to explore announces host.explore.next with TalkBack-first wording', () => {
       setLang('en');
       const ctx: BackContext = { dirty: false, correctDirty: false, fromShare: false };
       const step = leaveByBack('correct', ctx);
 
       expect(step.next).toBe('explore');
       expect(step.announceKey).toBe('host.explore.next');
-      expect(t(step.announceKey)).toBe('Drag one finger to feel the diagram, or press Help any time.');
-      expect(t(step.announceKey).toLowerCase()).not.toContain('double-tap');
+      const nextAnnouncement = t(step.announceKey);
+      expect(nextAnnouncement).toMatch(/^With TalkBack, double-tap and hold, then drag\./i);
+      expectTalkBackFirst(nextAnnouncement);
     });
   });
 });

@@ -128,7 +128,7 @@ const en: Record<string, string> = {
   'capture.photoLost': 'The app restarted while the camera was open, so the photo was lost. Please try again, or use Choose image.',
   'explore.noVibration':
     'No vibration on this device. You will hear a buzz instead. Use Chrome on Android to feel it.',
-  'explore.gestureHint': 'Drag one finger to feel the diagram.',
+  'explore.gestureHint': 'With TalkBack, double-tap and hold, then drag. Otherwise, drag one finger to feel the diagram.',
   'explore.gestureHintTalkBack':
     'Double-tap and hold, then drag to feel the diagram.',
   'explore.backHint': 'Swipe down with two fingers, or press Back, to leave.',
@@ -659,7 +659,7 @@ const en: Record<string, string> = {
   // Explore Help button (Requirement 50, Lane hi4)
   'explore.help': 'Help',
   'help.touch':
-    'Drag one finger to feel the diagram. With TalkBack, double-tap and hold, then drag. A steady buzz is a line, two quick taps are a corner, and a higher tone means higher up.',
+    'With TalkBack, double-tap and hold, then drag. Otherwise, drag one finger to feel the diagram. A steady buzz is a line, two quick taps are a corner, and a higher tone means higher up.',
   'help.back': 'Swipe down with two fingers, or press Back, to leave.',
   'help.ask': 'Press and hold with two fingers, or use the Ask button, to ask a question.',
   'help.guide': 'Say take me to, then a corner name, or say find the peak, to be guided.',
@@ -795,7 +795,7 @@ const en: Record<string, string> = {
   'host.start.greeting': "Hi, I'm Ghost Host. I turn diagrams into touch and sound. Tap anywhere to begin. With TalkBack, double-tap.",
   'host.start.next': 'Tap anywhere to begin, or double-tap with TalkBack.',
   'host.capture.next': 'Take a photo of a diagram, choose an image, or try a sample. Samples work without internet.',
-  'host.explore.next': 'Drag one finger to feel the diagram, or press Help any time.',
+  'host.explore.next': 'With TalkBack, double-tap and hold, then drag. Otherwise, drag one finger to feel the diagram, or press Help any time.',
   'host.ask.next': 'Type your question and press Send, or press Ask to speak.',
   'host.correct.next': 'Choose an element to adjust, or press Save when done.',
   'host.teach.next': 'Choose Add point or Add edge, or press Load to open a diagram.',
@@ -804,15 +804,15 @@ const en: Record<string, string> = {
   'host.saved.emptyNext':
     'Press Back, then take a photo or choose an image. It is saved here. Samples are always on the first screen.',
   'host.settings.next': 'Choose your language and speech speed, or press Close when done.',
-  'host.raw.next': 'Drag one finger to feel the rough outlines, or press Back to try another image.',
+  'host.raw.next': 'With TalkBack, double-tap and hold, then drag. Otherwise, drag one finger to feel the rough outlines, or press Back to try another image.',
 
   // Spooky Ghost Host copy (Lane S2, Requirement 56)
   'spooky.capture.success':
-    'It is alive. The creature opened its eyes on this diagram. Drag one finger to feel it, or press Help.',
+    'It is alive. The creature opened its eyes on this diagram. With TalkBack, double-tap and hold, then drag. Otherwise, drag one finger to feel it, or press Help.',
   'spooky.sample.loaded':
-    'The bolts are tight and the sample is ready. Drag one finger to feel it, or press Help.',
+    'The bolts are tight and the sample is ready. With TalkBack, double-tap and hold, then drag. Otherwise, drag one finger to feel it, or press Help.',
   'spooky.capture.sampleLoaded':
-    'The bolts are tight and the sample is ready. Drag one finger to feel it, or press Help.',
+    'The bolts are tight and the sample is ready. With TalkBack, double-tap and hold, then drag. Otherwise, drag one finger to feel it, or press Help.',
   'spooky.saved':
     'Locked in the creature memory jar. Press Back to return, or choose another diagram.',
   'spooky.saved.success':
@@ -863,8 +863,8 @@ const en: Record<string, string> = {
   'revise.nothingDue': 'Nothing is due right now. Press Practise anyway to keep practising, or press Back.',
   'revise.practiceAnyway': 'Practise anyway',
   'revise.sessionDone': 'All due diagrams revised. Press Practise anyway to keep practising, or press Back.',
-  'revise.canvasLabel': 'Blank diagram canvas. Drag one finger to feel the shape, or double-tap and hold then drag with TalkBack.',
-  'revise.touchHint': 'Drag one finger to feel the diagram, then press This is my answer.',
+  'revise.canvasLabel': 'Blank diagram canvas. With TalkBack, double-tap and hold, then drag. Otherwise, drag one finger to feel the shape.',
+  'revise.touchHint': 'With TalkBack, double-tap and hold, then drag. Otherwise, drag one finger to feel the diagram, then press This is my answer.',
   'revise.choiceHint': 'Choose an answer from memory. The diagram is locked until you answer.',
   'revise.choicesLabel': 'Answer choices',
   'revise.diagramLabel': 'Diagram: {title}.',
@@ -873,10 +873,10 @@ const en: Record<string, string> = {
   'revise.next': 'Next',
   'revise.stop': 'Stop',
   'revise.stopped': 'Revision stopped.',
-  'revise.nothingFelt': 'Nothing was felt yet. Drag on the diagram to feel a part, then press This is my answer.',
+  'revise.nothingFelt': 'Nothing was felt yet. With TalkBack, double-tap and hold, then drag. Otherwise, drag one finger on the diagram to feel a part, then press This is my answer.',
   'revise.right': 'Right!',
   'revise.nextHint': 'Press Next to continue.',
-  'revise.feelAnswerHint': 'Drag on the diagram to feel it, or press Next.',
+  'revise.feelAnswerHint': 'With TalkBack, double-tap and hold, then drag. Otherwise, drag one finger on the diagram to feel it, or press Next.',
   'revise.hereItIs': 'Here it is.',
   'revise.prompt.rightAngle': 'Feel the diagram and touch the corner with the right angle.',
   'revise.prompt.choice.rightAngle': 'Which corner was the right angle?',
@@ -1051,7 +1051,7 @@ const hi: Record<string, string> = {
   'capture.photoLost': 'कैमरा खुला होने पर ऐप फिर से शुरू हो गया, इसलिए फ़ोटो खो गई। कृपया फिर से कोशिश करें, या छवि चुनें का उपयोग करें।',
   'explore.noVibration':
     'इस डिवाइस पर कंपन नहीं है। इसके बजाय आपको एक बज़ सुनाई देगा। इसे महसूस करने के लिए एंड्रॉइड पर क्रोम का उपयोग करें।',
-  'explore.gestureHint': 'चित्र महसूस करने के लिए एक उंगली खींचें।',
+  'explore.gestureHint': 'TalkBack के साथ, डबल-टैप करके दबाए रखें, फिर खींचें। अन्यथा, चित्र महसूस करने के लिए एक उंगली खींचें।',
   'explore.gestureHintTalkBack':
     'डबल-टैप करके दबाए रखें, फिर चित्र महसूस करने के लिए खींचें।',
   'explore.backHint': 'बाहर निकलने के लिए दो उंगलियों से नीचे स्वाइप करें, या वापस दबाएं।',
@@ -1584,7 +1584,7 @@ const hi: Record<string, string> = {
   // Explore Help button (Requirement 50, Lane hi4)
   'explore.help': 'मदद',
   'help.touch':
-    'चित्र महसूस करने के लिए एक उंगली खींचें। स्क्रीन रीडर के साथ, डबल-टैप करके दबाए रखें, फिर खींचें। लगातार कंपन एक रेखा है, दो छोटे झटके एक कोना हैं, और ऊँची आवाज़ का मतलब ऊपर है।',
+    'स्क्रीन रीडर (TalkBack) के साथ, डबल-टैप करके दबाए रखें, फिर खींचें। अन्यथा, चित्र महसूस करने के लिए एक उंगली खींचें। लगातार कंपन एक रेखा है, दो छोटे झटके एक कोना हैं, और ऊँची आवाज़ का मतलब ऊपर है।',
   'help.back': 'बाहर निकलने के लिए दो उंगलियों से नीचे स्वाइप करें, या वापस दबाएं।',
   'help.ask': 'प्रश्न पूछने के लिए दो उंगलियों से दबाकर रखें, या पूछें बटन का उपयोग करें।',
   'help.guide': 'मार्गदर्शन पाने के लिए बोलें कोने का नाम और फिर पर ले चलो, या बोलें शिखर ढूंढो।',
@@ -1722,7 +1722,7 @@ const hi: Record<string, string> = {
   'host.start.greeting': 'नमस्ते, मैं घोस्ट होस्ट हूँ। मैं चित्रों को स्पर्श और ध्वनि में बदलता हूँ। शुरू करने के लिए कहीं भी टैप करें। टॉकबैक के साथ, डबल-टैप करें।',
   'host.start.next': 'शुरू करने के लिए कहीं भी टैप करें, या टॉकबैक के साथ डबल-टैप करें।',
   'host.capture.next': 'चित्र का फोटो लें, छवि चुनें, या नमूना आज़माएं। नमूने बिना इंटरनेट के काम करते हैं।',
-  'host.explore.next': 'चित्र महसूस करने के लिए एक उंगली खींचें, या किसी भी समय मदद दबाएं।',
+  'host.explore.next': 'TalkBack के साथ, डबल-टैप करके दबाए रखें, फिर खींचें। अन्यथा, चित्र महसूस करने के लिए एक उंगली खींचें, या किसी भी समय मदद दबाएं।',
   'host.ask.next': 'अपना प्रश्न टाइप करें और भेजें दबाएं, या बोलने के लिए पूछें दबाएं।',
   'host.correct.next': 'बदलने के लिए कोई तत्व चुनें, या पूरा होने पर सहेजें दबाएं।',
   'host.teach.next': 'बिंदु जोड़ें या किनारा जोड़ें चुनें, या आरेख खोलने के लिए लोड दबाएं।',
@@ -1731,12 +1731,12 @@ const hi: Record<string, string> = {
   'host.saved.emptyNext':
     'बैक दबाएं, फिर फोटो लें या छवि चुनें। वह यहां सहेजा जाएगा। नमूने हमेशा पहली स्क्रीन पर होते हैं।',
   'host.settings.next': 'अपनी भाषा और बोलने की गति चुनें, या पूरा होने पर बंद करें दबाएं।',
-  'host.raw.next': 'कच्ची रूपरेखा महसूस करने के लिए एक उंगली खींचें, या दूसरी छवि आज़माने के लिए बैक दबाएं।',
+  'host.raw.next': 'TalkBack के साथ, डबल-टैप करके दबाए रखें, फिर खींचें। अन्यथा, कच्ची रूपरेखा महसूस करने के लिए एक उंगली खींचें, या दूसरी छवि आज़माने के लिए बैक दबाएं।',
 
   // Spooky Ghost Host copy (Lane S2, Requirement 56; plain, joke-free)
-  'spooky.capture.success': 'चित्र महसूस करने के लिए एक उंगली खींचें, या मदद दबाएं।',
-  'spooky.sample.loaded': 'नमूना तैयार है। महसूस करने के लिए एक उंगली खींचें, या मदद दबाएं।',
-  'spooky.capture.sampleLoaded': 'नमूना तैयार है। महसूस करने के लिए एक उंगली खींचें, या मदद दबाएं।',
+  'spooky.capture.success': 'TalkBack के साथ, डबल-टैप करके दबाए रखें, फिर खींचें। अन्यथा, चित्र महसूस करने के लिए एक उंगली खींचें, या मदद दबाएं।',
+  'spooky.sample.loaded': 'नमूना तैयार है। TalkBack के साथ, डबल-टैप करके दबाए रखें, फिर खींचें। अन्यथा, महसूस करने के लिए एक उंगली खींचें, या मदद दबाएं।',
+  'spooky.capture.sampleLoaded': 'नमूना तैयार है। TalkBack के साथ, डबल-टैप करके दबाए रखें, फिर खींचें। अन्यथा, महसूस करने के लिए एक उंगली खींचें, या मदद दबाएं।',
   'spooky.saved': 'आरेख सहेजा गया। वापस जाने के लिए बैक दबाएं, या दूसरा आरेख चुनें।',
   'spooky.saved.success': 'आरेख सहेजा गया। वापस जाने के लिए बैक दबाएं, या दूसरा आरेख चुनें।',
   'spooky.capture.photo': 'फोटो मुझ तक नहीं पहुंचा। पुनः प्रयास करने के लिए फोटो लें दबाएं, या कोई नमूना आज़माएं।',
@@ -1776,8 +1776,8 @@ const hi: Record<string, string> = {
   'revise.nothingDue': 'अभी कुछ दोहराने के लिए बाकी नहीं है। अभ्यास जारी रखने के लिए फिर भी अभ्यास करें दबाएँ, या वापस दबाएँ।',
   'revise.practiceAnyway': 'फिर भी अभ्यास करें',
   'revise.sessionDone': 'सभी बाकी आरेख दोहरा लिए गए। अभ्यास जारी रखने के लिए फिर भी अभ्यास करें दबाएँ, या वापस दबाएँ।',
-  'revise.canvasLabel': 'बिना लेबल वाला आरेख कैनवास। आकृति महसूस करने के लिए एक उंगली खींचें, या टॉकबैक के साथ डबल-टैप करके दबाए रखें फिर खींचें।',
-  'revise.touchHint': 'आरेख महसूस करने के लिए एक उंगली खींचें, फिर यह मेरा उत्तर है दबाएँ।',
+  'revise.canvasLabel': 'बिना लेबल वाला आरेख कैनवास। TalkBack के साथ, डबल-टैप करके दबाए रखें, फिर खींचें। अन्यथा, आकृति महसूस करने के लिए एक उंगली खींचें।',
+  'revise.touchHint': 'TalkBack के साथ, डबल-टैप करके दबाए रखें, फिर खींचें। अन्यथा, आरेख महसूस करने के लिए एक उंगली खींचें, फिर यह मेरा उत्तर है दबाएँ।',
   'revise.choiceHint': 'याद से एक उत्तर चुनें। उत्तर देने तक आरेख लॉक है।',
   'revise.choicesLabel': 'उत्तर के विकल्प',
   'revise.diagramLabel': 'आरेख: {title}।',
@@ -1786,10 +1786,10 @@ const hi: Record<string, string> = {
   'revise.next': 'अगला',
   'revise.stop': 'रोकें',
   'revise.stopped': 'दोहराना रोका गया।',
-  'revise.nothingFelt': 'अभी कुछ महसूस नहीं हुआ। किसी हिस्से को महसूस करने के लिए आरेख पर उंगली खींचें, फिर यह मेरा उत्तर है दबाएँ।',
+  'revise.nothingFelt': 'अभी कुछ महसूस नहीं हुआ। TalkBack के साथ, डबल-टैप करके दबाए रखें, फिर खींचें। अन्यथा, किसी हिस्से को महसूस करने के लिए आरेख पर एक उंगली खींचें, फिर यह मेरा उत्तर है दबाएँ।',
   'revise.right': 'सही!',
   'revise.nextHint': 'आगे बढ़ने के लिए अगला दबाएँ।',
-  'revise.feelAnswerHint': 'इसे महसूस करने के लिए आरेख पर उंगली खींचें, या अगला दबाएँ।',
+  'revise.feelAnswerHint': 'TalkBack के साथ, डबल-टैप करके दबाए रखें, फिर खींचें। अन्यथा, इसे महसूस करने के लिए आरेख पर एक उंगली खींचें, या अगला दबाएँ।',
   'revise.hereItIs': 'यहीं है।',
   'revise.prompt.rightAngle': 'आरेख को महसूस करें और समकोण वाले कोने को स्पर्श करें।',
   'revise.prompt.choice.rightAngle': 'कौन-सा कोना समकोण था?',
@@ -1964,7 +1964,7 @@ const gu: Record<string, string> = {
   'capture.photoLost': 'કેમેરા ખુલ્લો હતો ત્યારે એપ ફરી શરૂ થઈ, તેથી ફોટો ખોવાઈ ગયો. કૃપા કરીને ફરી પ્રયાસ કરો, અથવા ઇમેજ પસંદ કરો વાપરો.',
   'explore.noVibration':
     'આ ઉપકરણ પર વાઇબ્રેશન નથી. તેના બદલે તમને બઝ સંભળાશે. તેને અનુભવવા માટે Android પર Chrome વાપરો.',
-  'explore.gestureHint': 'આકૃતિ અનુભવવા માટે એક આંગળી ખેંચો.',
+  'explore.gestureHint': 'TalkBack સાથે, ડબલ-ટેપ કરીને દબાવી રાખો, પછી ખેંચો. અન્યથા, આકૃતિ અનુભવવા માટે એક આંગળી ખેંચો.',
   'explore.gestureHintTalkBack':
     'ડબલ-ટેપ કરીને દબાવી રાખો, પછી આકૃતિ અનુભવવા માટે ખેંચો.',
   'explore.backHint': 'બહાર નીકળવા માટે બે આંગળીઓથી નીચે સ્વાઇપ કરો, અથવા પાછા દબાવો.',
@@ -2498,7 +2498,7 @@ const gu: Record<string, string> = {
   // Explore Help button (Requirement 50, Lane hi4)
   'explore.help': 'મદદ',
   'help.touch':
-    'આકૃતિ અનુભવવા માટે એક આંગળી ખેંચો. સ્ક્રીન રીડર સાથે, ડબલ-ટેપ કરીને દબાવી રાખો, પછી ખેંચો. સતત કંપન એક રેખા છે, બે નાના ઝટકા એક ખૂણો છે, અને ઊંચો સૂર એટલે ઉપર.',
+    'સ્ક્રીન રીડર (TalkBack) સાથે, ડબલ-ટેપ કરીને દબાવી રાખો, પછી ખેંચો. અન્યથા, આકૃતિ અનુભવવા માટે એક આંગળી ખેંચો. સતત કંપન એક રેખા છે, બે નાના ઝટકા એક ખૂણો છે, અને ઊંચો સૂર એટલે ઉપર.',
   'help.back': 'બહાર નીકળવા માટે બે આંગળીઓથી નીચે સ્વાઇપ કરો, અથવા પાછા દબાવો.',
   'help.ask': 'પ્રશ્ન પૂછવા માટે બે આંગળીઓથી દબાવી રાખો, અથવા પૂછો બટન વાપરો.',
   'help.guide': 'માર્ગદર્શન મેળવવા માટે બોલો ખૂણાનું નામ અને પછી પર લઈ જાઓ, અથવા બોલો શિખર શોધો.',
@@ -2636,7 +2636,7 @@ const gu: Record<string, string> = {
   'host.start.greeting': 'નમસ્તે, હું ગોસ્ટ હોસ્ટ છું. હું આકૃતિઓને સ્પર્શ અને અવાજમાં બદલું છું. શરૂ કરવા માટે ગમે ત્યાં ટેપ કરો. ટોકબેક સાથે, ડબલ-ટેપ કરો.',
   'host.start.next': 'શરૂ કરવા માટે ગમે ત્યાં ટેપ કરો, અથવા ટોકબેક સાથે ડબલ-ટેપ કરો.',
   'host.capture.next': 'આકૃતિનો ફોટો લો, ઇમેજ પસંદ કરો, અથવા નમૂનો અજમાવો. નમૂના ઇન્ટરનેટ વિના પણ કામ કરે છે.',
-  'host.explore.next': 'આકૃતિ અનુભવવા માટે એક આંગળી ખેંચો, અથવા કોઈપણ સમયે મદદ દબાવો.',
+  'host.explore.next': 'TalkBack સાથે, ડબલ-ટેપ કરીને દબાવી રાખો, પછી ખેંચો. અન્યથા, આકૃતિ અનુભવવા માટે એક આંગળી ખેંચો, અથવા કોઈપણ સમયે મદદ દબાવો.',
   'host.ask.next': 'તમારો પ્રશ્ન લખો અને મોકલો દબાવો, અથવા બોલવા માટે પૂછો દબાવો.',
   'host.correct.next': 'બદલવા માટે કોઈ ઘટક પસંદ કરો, અથવા પૂર્ણ થાય ત્યારે સાચવો દબાવો.',
   'host.teach.next': 'બિંદુ ઉમેરો અથવા કાંઠો ઉમેરો પસંદ કરો, અથવા આકૃતિ ખોલવા માટે લોડ દબાવો.',
@@ -2645,12 +2645,12 @@ const gu: Record<string, string> = {
   'host.saved.emptyNext':
     'બેક દબાવો, પછી ફોટો લો અથવા ઇમેજ પસંદ કરો. તે અહીં સેવ થશે. નમૂનાઓ હંમેશા પહેલી સ્ક્રીન પર હોય છે.',
   'host.settings.next': 'તમારી ભાષા અને વાણી ગતિ પસંદ કરો, અથવા પૂર્ણ થાય ત્યારે બંધ કરો દબાવો.',
-  'host.raw.next': 'કાચી રૂપરેખા અનુભવવા માટે એક આંગળી ખેંચો, અથવા બીજી ઇમેજ અજમાવવા માટે બેક દબાવો.',
+  'host.raw.next': 'TalkBack સાથે, ડબલ-ટેપ કરીને દબાવી રાખો, પછી ખેંચો. અન્યથા, કાચી રૂપરેખા અનુભવવા માટે એક આંગળી ખેંચો, અથવા બીજી ઇમેજ અજમાવવા માટે બેક દબાવો.',
 
   // Spooky Ghost Host copy (Lane S2, Requirement 56; plain, joke-free)
-  'spooky.capture.success': 'આકૃતિ અનુભવવા માટે એક આંગળી ખેંચો, અથવા મદદ દબાવો.',
-  'spooky.sample.loaded': 'નમૂનો તૈયાર છે. અનુભવવા માટે એક આંગળી ખેંચો, અથવા મદદ દબાવો.',
-  'spooky.capture.sampleLoaded': 'નમૂનો તૈયાર છે. અનુભવવા માટે એક આંગળી ખેંચો, અથવા મદદ દબાવો.',
+  'spooky.capture.success': 'TalkBack સાથે, ડબલ-ટેપ કરીને દબાવી રાખો, પછી ખેંચો. અન્યથા, આકૃતિ અનુભવવા માટે એક આંગળી ખેંચો, અથવા મદદ દબાવો.',
+  'spooky.sample.loaded': 'નમૂનો તૈયાર છે. TalkBack સાથે, ડબલ-ટેપ કરીને દબાવી રાખો, પછી ખેંચો. અન્યથા, અનુભવવા માટે એક આંગળી ખેંચો, અથવા મદદ દબાવો.',
+  'spooky.capture.sampleLoaded': 'નમૂનો તૈયાર છે. TalkBack સાથે, ડબલ-ટેપ કરીને દબાવી રાખો, પછી ખેંચો. અન્યથા, અનુભવવા માટે એક આંગળી ખેંચો, અથવા મદદ દબાવો.',
   'spooky.saved': 'આકૃતિ સેવ થઈ. પાછા જવા માટે બેક દબાવો, અથવા બીજી આકૃતિ પસંદ કરો.',
   'spooky.saved.success': 'આકૃતિ સેવ થઈ. પાછા જવા માટે બેક દબાવો, અથવા બીજી આકૃતિ પસંદ કરો.',
   'spooky.capture.photo': 'ફોટો મારા સુધી પહોંચ્યો નથી. ફરી પ્રયાસ કરવા માટે ફોટો લો દબાવો, અથવા નમૂનો અજમાવો.',
@@ -2690,8 +2690,8 @@ const gu: Record<string, string> = {
   'revise.nothingDue': 'અત્યારે કંઈ બાકી નથી. મહાવરો ચાલુ રાખવા છતાં પણ મહાવરો કરો દબાવો, અથવા પાછા દબાવો.',
   'revise.practiceAnyway': 'છતાં પણ મહાવરો કરો',
   'revise.sessionDone': 'બાકી બધી આકૃતિઓનું પુનરાવર્તન થઈ ગયું. મહાવરો ચાલુ રાખવા છતાં પણ મહાવરો કરો દબાવો, અથવા પાછા દબાવો.',
-  'revise.canvasLabel': 'લેબલ વિનાનું આકૃતિ કેનવાસ. આકાર અનુભવવા એક આંગળી ખેંચો, અથવા ટોકબેક સાથે ડબલ-ટેપ કરીને દબાવી રાખો અને ખેંચો.',
-  'revise.touchHint': 'આકૃતિ અનુભવવા એક આંગળી ખેંચો, પછી આ મારો જવાબ છે દબાવો.',
+  'revise.canvasLabel': 'લેબલ વિનાનું આકૃતિ કેનવાસ. TalkBack સાથે, ડબલ-ટેપ કરીને દબાવી રાખો, પછી ખેંચો. અન્યથા, આકાર અનુભવવા એક આંગળી ખેંચો.',
+  'revise.touchHint': 'TalkBack સાથે, ડબલ-ટેપ કરીને દબાવી રાખો, પછી ખેંચો. અન્યથા, આકૃતિ અનુભવવા એક આંગળી ખેંચો, પછી આ મારો જવાબ છે દબાવો.',
   'revise.choiceHint': 'યાદથી એક જવાબ પસંદ કરો. જવાબ આપો ત્યાં સુધી આકૃતિ લોક છે.',
   'revise.choicesLabel': 'જવાબના વિકલ્પો',
   'revise.diagramLabel': 'આકૃતિ: {title}.',
@@ -2700,10 +2700,10 @@ const gu: Record<string, string> = {
   'revise.next': 'આગળ',
   'revise.stop': 'રોકો',
   'revise.stopped': 'પુનરાવર્તન રોક્યું.',
-  'revise.nothingFelt': 'હજી કંઈ અનુભવાયું નથી. કોઈ ભાગ અનુભવવા આકૃતિ પર આંગળી ખેંચો, પછી આ મારો જવાબ છે દબાવો.',
+  'revise.nothingFelt': 'હજી કંઈ અનુભવાયું નથી. TalkBack સાથે, ડબલ-ટેપ કરીને દબાવી રાખો, પછી ખેંચો. અન્યથા, કોઈ ભાગ અનુભવવા આકૃતિ પર એક આંગળી ખેંચો, પછી આ મારો જવાબ છે દબાવો.',
   'revise.right': 'સાચું!',
   'revise.nextHint': 'આગળ વધવા માટે આગળ દબાવો.',
-  'revise.feelAnswerHint': 'તેને અનુભવવા આકૃતિ પર આંગળી ખેંચો, અથવા આગળ દબાવો.',
+  'revise.feelAnswerHint': 'TalkBack સાથે, ડબલ-ટેપ કરીને દબાવી રાખો, પછી ખેંચો. અન્યથા, તેને અનુભવવા આકૃતિ પર એક આંગળી ખેંચો, અથવા આગળ દબાવો.',
   'revise.hereItIs': 'અહીં છે.',
   'revise.prompt.rightAngle': 'આકૃતિને સ્પર્શથી અનુભવો અને કાટખૂણા વાળા ખૂણાને સ્પર્શ કરો.',
   'revise.prompt.choice.rightAngle': 'કયો ખૂણો કાટખૂણો હતો?',
@@ -2827,11 +2827,11 @@ export const ENGLISH_ONLY: Readonly<Record<string, string>> = {
 
   // Spooky Ghost Host copy (Lane S2, Requirement 56; English only, never in hi or gu)
   'spooky.capture.success':
-    'It is alive. The creature opened its eyes on this diagram. Drag one finger to feel it, or press Help.',
+    'It is alive. The creature opened its eyes on this diagram. With TalkBack, double-tap and hold, then drag. Otherwise, drag one finger to feel it, or press Help.',
   'spooky.sample.loaded':
-    'The bolts are tight and the sample is ready. Drag one finger to feel it, or press Help.',
+    'The bolts are tight and the sample is ready. With TalkBack, double-tap and hold, then drag. Otherwise, drag one finger to feel it, or press Help.',
   'spooky.capture.sampleLoaded':
-    'The bolts are tight and the sample is ready. Drag one finger to feel it, or press Help.',
+    'The bolts are tight and the sample is ready. With TalkBack, double-tap and hold, then drag. Otherwise, drag one finger to feel it, or press Help.',
   'spooky.saved':
     'Locked in the creature memory jar. Press Back to return, or choose another diagram.',
   'spooky.saved.success':

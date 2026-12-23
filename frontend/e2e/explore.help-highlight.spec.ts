@@ -74,7 +74,7 @@ test.describe('Help button and highlight in a real browser', () => {
     });
     expect(noScroll).toBe(true);
     await help.tap();
-    await expect(page.locator('.gt-explore__status')).toContainText('Drag one finger to feel the diagram');
+    await expect(page.locator('.gt-explore__status')).toContainText(/double-tap and hold/i);
   });
 
   test('highlight follows a finger on a corner and a side, with pixel probe (#a6ffcc), then clears on lift', async ({ page }) => {

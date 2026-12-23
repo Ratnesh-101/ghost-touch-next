@@ -59,7 +59,7 @@ test.describe('Lane hi8: Help second-finger touch, status card expansion, landsc
 
     // Status contains gesture hint
     const status = page.locator('.gt-explore__status');
-    await expect(status).toContainText('Drag one finger to feel the diagram');
+    await expect(status).toContainText(/double-tap and hold/i);
 
     // Canvas highlight is still vertex:B until primary finger lifts
     await expect(canvas).toHaveAttribute('data-highlight', 'vertex:B');
@@ -84,7 +84,7 @@ test.describe('Lane hi8: Help second-finger touch, status card expansion, landsc
       await help.click();
 
       const status = page.locator('.gt-explore__status');
-      await expect(status).toContainText('Drag one finger to feel the diagram');
+      await expect(status).toContainText(/double-tap and hold/i);
 
       const card = page.locator('.gt-explore__status-card');
       // Assert modifier class on status card or status text
