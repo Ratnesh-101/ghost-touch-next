@@ -5329,3 +5329,4 @@ Draw It Back's start line now explains the TalkBack gesture and Done / Cancel / 
 - Task 4, cancelled extract/complete releases the half-open probe without counting a failure. Claude Code (Sonnet agent); reviewed by Claude Code. Failing first: 2 of 4.
 - Task 5, segments clipped to unfelt bins. Claude Code (Haiku agent); reviewed by Claude Code. Failing first: 2 of 3. Not phone-tested.
 - Task 6, links and API moved to the next deployment; High contrast and Large print described. Claude Code (Haiku agent); deployment checked by Claude Code with curl.
+- Final check of the branch by Claude Code: frontend 4333 passed, 1 todo; build OK; Playwright 398 passed, 2 skipped (emulated); backend 981 passed, 1 skipped with provider API keys unset (with keys set, 1 order-dependent failure in test_shared_http_client); ruff clean. Nothing phone-tested.
