@@ -2,6 +2,7 @@
  * Draw It Back: compare a drawing from memory with the scene (pure core).
  * Position and uniform size are ignored; rotation up to DRAW_BACK.maxRotationDeg is tolerated.
  * Only big errors are reported; a poor match is 'unsure'.
+ * Graphs compare peaks, troughs, start-to-end direction and overall shape.
  */
 import type { DiagramScene } from './scene';
 import { DEFAULT_LANDMARKS, findLandmarks, type LandmarkConfig } from './landmarks';
@@ -13,7 +14,9 @@ export type Direction = 'up' | 'down' | 'left' | 'right';
 export type DrawBackError =
   | { type: 'cornerCount'; expected: number; got: number }
   | { type: 'misplacedCorner'; label: string | null; direction: Direction }
-  | { type: 'peakCount'; expected: number; got: number };
+  | { type: 'peakCount'; expected: number; got: number }
+  | { type: 'troughCount'; expected: number; got: number }
+  | { type: 'direction'; direction: 'up' | 'down' }; // the way the target goes, left to right
 export type DrawBackVerdict =
   | { status: 'refused'; reason: 'unsupported' | 'inkMismatch' }
   | { status: 'empty' }
@@ -43,6 +46,12 @@ export const DRAW_BACK = {
   coverTol: 0.1,          // every target side must have ink within this of the matched corners' line (bbox-diagonal units)
   graphMinWidth: 0.25,    // drawing x-span / max(x-span, y-span)
   fitBox: 0.9,            // graphs are fitted uniformly into [0.05, 0.95]
+  shapeSamples: 32,       // graph heights resampled at this many even x steps
+  flatRatio: 0.25,        // a graph lower than this fraction of its width is not stretched further (noise)
+  directionMin: 0.5,      // end-to-end rise over graph height; less than this has no clear direction
+  shapeRms: 0.2,          // height difference (graph height = 1) above which the shape is 'unsure'
+  backtrackMax: 0.1,      // a stroke may go back this fraction of the width and still be a graph
+  overlapMax: 0.15,       // two strokes may share this fraction of the width
 } as const;
 export const DRAW_LANDMARKS: LandmarkConfig = { ...DEFAULT_LANDMARKS, minProminence: 0.08 };
 
@@ -388,9 +397,46 @@ function fitUnit(lists: Pt[][]): Pt[][] {
   const snap = (v: number): number => Math.round(v * FIT_GRID) / FIT_GRID;
   return lists.map((l) => l.map((p) => ({ x: snap(0.05 + (p.x - b.minX) * k), y: snap(0.05 + (p.y - b.minY) * k) })));
 }
-function peaksOf(lists: Pt[][]): number | null {
+function extremaOf(lists: Pt[][]): { peaks: number; troughs: number } | null {
   const scene = { kind: 'function_graph', polylines: lists.filter((l) => l.length >= 2).map((l, i) => ({ id: `d${i}`, points: l.map((p) => [p.x, p.y] as [number, number]) })) } as DiagramScene;
-  return findLandmarks(scene, DRAW_LANDMARKS)?.peaks.length ?? null;
+  const lm = findLandmarks(scene, DRAW_LANDMARKS);
+  return lm ? { peaks: lm.peaks.length, troughs: lm.troughs.length } : null;
+}
+
+/** True when the lists read as one y = f(x) curve: none doubles back and no two share much of the x range. */
+function isFunctionOfX(lists: Pt[][]): boolean {
+  const width = bbox(lists.flat()).w;
+  const spans = lists.map((l) => bbox(l)).sort((a, b) => a.minX - b.minX);
+  let right = -Infinity;
+  for (const s of spans) {
+    if (right - s.minX > DRAW_BACK.overlapMax * width) return false;
+    right = Math.max(right, s.minX + s.w);
+  }
+  return lists.every((l) => {
+    const way = l[l.length - 1]!.x < l[0]!.x ? -1 : 1;
+    let far = -Infinity;
+    return l.every((p) => { far = Math.max(far, way * p.x); return far - way * p.x <= DRAW_BACK.backtrackMax * width; });
+  });
+}
+
+/**
+ * The curve's height at even x steps, normalised to its own box (position and stretch do not matter),
+ * and its end-to-end rise in the same units (positive = up on screen).
+ */
+function profileOf(lists: Pt[][]): { z: number[]; rise: number } {
+  const pts = lists.flat().sort((a, b) => a.x - b.x);
+  const x0 = pts[0]!.x, width = pts[pts.length - 1]!.x - x0, n = DRAW_BACK.shapeSamples;
+  let j = 1;
+  const ys = Array.from({ length: n }, (_, i) => {
+    const x = x0 + (width * i) / (n - 1);
+    while (j < pts.length - 1 && pts[j]!.x < x) j++;
+    const a = pts[j - 1]!, b = pts[j]!;
+    const t = b.x > a.x ? Math.max(0, Math.min(1, (x - a.x) / (b.x - a.x))) : 0;
+    return a.y + t * (b.y - a.y);
+  });
+  const height = Math.max(Math.max(...ys) - Math.min(...ys), DRAW_BACK.flatRatio * width) || 1;
+  const mean = ys.reduce((a, y) => a + y, 0) / n;
+  return { z: ys.map((y) => (y - mean) / height), rise: (ys[0]! - ys[n - 1]!) / height };
 }
 
 function gradeGraph(scene: DiagramScene, strokes: readonly Stroke[]): DrawBackVerdict | null {
@@ -398,14 +444,27 @@ function gradeGraph(scene: DiagramScene, strokes: readonly Stroke[]): DrawBackVe
   if (tl.length === 0) return null;
   const tb = bbox(tl.flat());
   if (!(Math.max(tb.w, tb.h) > 0)) return null;
-  const expected = peaksOf(fitUnit(tl));
-  if (expected === null) return null;
+  const tu = fitUnit(tl), target = extremaOf(tu);
+  if (target === null) return null;
   const ss = cleanStrokes(strokes), all = ss.flat(), b = bbox(all);
   if (all.length < DRAW_BACK.minInkPoints || !(b.diag > 0)) return { status: 'empty' };
   if (b.w < DRAW_BACK.graphMinWidth * Math.max(b.w, b.h)) return { status: 'unsure' };
-  const got = peaksOf(fitUnit(ss));
-  if (got === null || got > 2 * expected + 3) return { status: 'unsure' };
-  return { status: 'graded', kind: 'graph', expected, got, errors: got === expected ? [] : [{ type: 'peakCount', expected, got }] };
+  const su = fitUnit(ss), drawn = extremaOf(su);
+  if (drawn === null || drawn.peaks > 2 * target.peaks + 3 || drawn.troughs > 2 * target.troughs + 3) return { status: 'unsure' };
+  // Several curves or a loop cannot be compared height by height, so they are never cleared.
+  if (!isFunctionOfX(tu) || !isFunctionOfX(su)) return { status: 'unsure' };
+  const t = profileOf(tu), d = profileOf(su);
+  const expected = target.peaks, got = drawn.peaks, errors: DrawBackError[] = [];
+  if (got !== expected) errors.push({ type: 'peakCount', expected, got });
+  if (drawn.troughs !== target.troughs) errors.push({ type: 'troughCount', expected: target.troughs, got: drawn.troughs });
+  const directed = Math.abs(t.rise) > DRAW_BACK.directionMin;
+  const clear = Math.abs(d.rise) > DRAW_BACK.directionMin;
+  if (directed && clear && Math.sign(t.rise) !== Math.sign(d.rise)) errors.push({ type: 'direction', direction: t.rise > 0 ? 'up' : 'down' });
+  if (errors.length === 0) {
+    const rms = Math.sqrt(t.z.reduce((a, z, i) => a + (z - d.z[i]!) ** 2, 0) / t.z.length);
+    if ((directed && !clear) || rms > DRAW_BACK.shapeRms) return { status: 'unsure' };
+  }
+  return { status: 'graded', kind: 'graph', expected, got, errors };
 }
 
 export function gradeDrawing(scene: DiagramScene, strokes: readonly Stroke[], opts: { raw?: boolean } = {}): DrawBackVerdict {
@@ -440,7 +499,8 @@ export function drawBackLines(v: DrawBackVerdict): DrawBackLine[] {
       const out: DrawBackLine[] = [];
       for (const e of v.errors) {
         if (e.type === 'misplacedCorner') out.push(e.label ? { key: 'drawBack.misplaced', params: { name: e.label, dir: e.direction } } : { key: 'drawBack.misplacedUnnamed', params: { dir: e.direction } });
-        else out.push({ key: e.type === 'cornerCount' ? 'drawBack.cornerCount' : 'drawBack.peakCount', params: { got: String(e.got), expected: String(e.expected) } });
+        else if (e.type === 'direction') out.push({ key: 'drawBack.direction', params: { dir: e.direction } });
+        else out.push({ key: `drawBack.${e.type}`, params: { got: String(e.got), expected: String(e.expected) } });
       }
       if (v.errors.length === 0 || v.errors.every((e) => e.type === 'misplacedCorner'))
         out.unshift({ key: noun === 'corners' ? 'drawBack.cornersMatch' : 'drawBack.peaksMatch', params: { n: String(v.expected) } });

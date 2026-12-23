@@ -36,6 +36,7 @@ I (the orchestrator) could not check any of these. Everything below needs a real
 ## 5. Language
 - [ ] Hindi and Gujarati strings are machine-translated everywhere (including Read table and Display). A native speaker must proofread them. Only "is the text not English" was tested.
 - [ ] Native speaker review needed for the new Hindi and Gujarati gesture lines (TalkBack first, then one finger) in: explore.gestureHint, help.touch, host.explore.next, host.raw.next, spooky.capture.success, spooky.sample.loaded, spooky.capture.sampleLoaded, revise.canvasLabel, revise.touchHint, revise.nothingFelt, revise.feelAnswerHint.
+- [ ] Native speaker review needed for the new Hindi and Gujarati Draw It Back lines: drawBack.troughCount, drawBack.direction.
 
 ## 6. Blind-user sessions (BPA Ahmedabad, Bhopal): not done yet
 No blind student has used this app. Suggested tasks, per the ASI devil's-advocate review:

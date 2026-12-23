@@ -5324,3 +5324,4 @@ Draw It Back's start line now explains the TalkBack gesture and Done / Cancel / 
 
 ## 2026-12-23 — Pre-BPA fixes (branch fix/pre-bpa)
 - Task 1, TalkBack gesture in spoken hints. Code and tests drafted by ASI1, applied by Antigravity (agy, 2 hand-edited lines); diff reviewed by Claude Code. Failing first: 33 of 40. After: 40 of 40. Hindi and Gujarati need a native speaker. Not phone-tested.
+- Task 2, Draw It Back compares troughs, direction and shape. Written by a Claude Code Sonnet agent, starting from a draft test left by a stopped Antigravity run; reviewed by Claude Code. Failing first: 11 of 28. Thresholds tuned on synthetic drawings only. Not phone-tested.
