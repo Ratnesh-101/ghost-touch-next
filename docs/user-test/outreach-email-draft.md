@@ -24,9 +24,11 @@ My name is `[SENDER_NAME]`, and I am a student developer working on an open-sour
 ### How It Works
 Traditional tactile diagrams require specialized embossers or swell paper that take days or weeks to prepare. Ghost Touch uses the phone’s built-in vibration motor and synthesized audio to make diagrams touch-accessible on demand:
 - Tracing a line creates continuous haptic feedback.
-- Touching a corner or vertex produces a distinct pulse and speaks the label (e.g., "Point A", "Right angle").
+- Touching a corner or vertex produces a distinct pulse and speaks the label (e.g., "Point A").
 - Following a math curve plays a rising or falling tone that indicates height.
-- Crucially, it is built to work alongside Google Android’s **TalkBack** screen reader.
+- It is designed to be used with Android’s **TalkBack** screen reader. The TalkBack gesture (double-tap, hold, then drag) has been tested only in an early prototype on one phone, not in the full app.
+
+**No blind student has tested the app yet.** Your students would be among the first.
 
 We have attached a short 30-second video demonstrating how the touch interaction works on a standard phone screen.
 
