@@ -5332,3 +5332,4 @@ Draw It Back's start line now explains the TalkBack gesture and Done / Cancel / 
 - Final check of the branch by Claude Code: frontend 4333 passed, 1 todo; build OK; Playwright 398 passed, 2 skipped (emulated); backend 981 passed, 1 skipped with provider API keys unset (with keys set, 1 order-dependent failure in test_shared_http_client); ruff clean. Nothing phone-tested.
 - Review of fix/pre-bpa by two Claude Code (Sonnet) agents: Draw It Back still praised wrong curve shapes (7 new tests failed first); bars.noValues had no TalkBack gesture; one test passed without its fix. Equation wording in README/DEVPOST corrected by Claude Code. Not phone-tested.
 - Test kit in docs/user-test rewritten to a one-page script, results sheet, consent script and offline fallback. Claude Code (Sonnet agent). Not tried on a phone; print length unchecked.
+- docs/RELEASE_PRE_BPA.md written from repo config; nothing run. Claude Code (Sonnet agent).
