@@ -81,4 +81,4 @@ services:
         value: production
       # Replace this with the deployed Vercel frontend URL (no trailing slash)
       - key: ALLOWED_ORIGINS
-        value: https://ghost-touch-iota.vercel.app
+        value: https://ghost-touch-next-rasd.vercel.app
