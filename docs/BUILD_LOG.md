@@ -5328,3 +5328,4 @@ Draw It Back's start line now explains the TalkBack gesture and Done / Cancel / 
 - Task 3, equation route only for a single unlabelled curve; rescue skipped for richer traces. Claude Code (Sonnet agent); reviewed by Claude Code. Failing first: 10 of 16.
 - Task 4, cancelled extract/complete releases the half-open probe without counting a failure. Claude Code (Sonnet agent); reviewed by Claude Code. Failing first: 2 of 4.
 - Task 5, segments clipped to unfelt bins. Claude Code (Haiku agent); reviewed by Claude Code. Failing first: 2 of 3. Not phone-tested.
+- Task 6, links and API moved to the next deployment; High contrast and Large print described. Claude Code (Haiku agent); deployment checked by Claude Code with curl.
