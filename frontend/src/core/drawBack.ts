@@ -36,6 +36,8 @@ export const DRAW_BACK = {
   misplacedMin: 0.35,     // in units where the target's RMS radius is 1
   misplacedRatio: 1.1,
   unsureRms: 0.3,
+  nearOutline: 0.045,     // ink this close to the whole outline (target diagonal = 1) is never criticised: 'unsure'
+  farOutline: 0.07,       // ink this far from it is never praised: 'unsure'
   tapFrac: 0.05,         // a stroke smaller than this fraction of the largest stroke is a tap (TalkBack double-tap)
   trimMax: 0.45,          // a stroke end past a crossing by <= this fraction of its end segment is trimmed back to it
   trimAbs: 0.25,          // ... and by at most this, in bbox-diagonal units
@@ -354,6 +356,46 @@ function directionOf(v: Pt): Direction {
   return Math.abs(v.x) >= Math.abs(v.y) ? (v.x > 0 ? 'right' : 'left') : v.y > 0 ? 'down' : 'up';
 }
 
+/**
+ * How far a drawing is from the whole target outline, as a fraction of the target's diagonal, after fitting the ink
+ * to it (shift, size, rotation up to maxRotationDeg). Both ways: outline without ink, and ink off every side
+ * (sides extended, so running past a corner costs nothing).
+ */
+function outlineGap(pts: Pt[], edges: [number, number][], strokes: readonly Stroke[]): number {
+  const tb = bbox(pts), full = cleanStrokes(strokes), ib = bbox(full.flat());
+  // About 300 points are enough to measure a gap, and keep a very long drawing quick.
+  const step = Math.ceil(full.reduce((n, st) => n + st.length, 0) / 300);
+  const clean = full.map((st) => st.filter((_, i) => i % step === 0 || i === st.length - 1));
+  if (!(tb.diag > 0) || !(ib.diag > 0)) return Infinity;
+  const lerp = (a: Pt, b: Pt, t: number): Pt => ({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) });
+  const sides = edges.map(([i, j]) => [pts[i]!, pts[j]!] as const);
+  const samples = sides.flatMap(([a, b]) => Array.from({ length: 16 }, (_, k) => lerp(a, b, k / 16)));
+  const k = tb.diag / ib.diag;
+  let ink = clean.map((st) => st.map((p) => ({ x: tb.minX + tb.w / 2 + (p.x - ib.minX - ib.w / 2) * k, y: tb.minY + tb.h / 2 + (p.y - ib.minY - ib.h / 2) * k })));
+  for (let pass = 0; pass < 6; pass++) {
+    const all = ink.flat();
+    const near = samples.map((q) => all.reduce((a, p) => (Math.hypot(p.x - q.x, p.y - q.y) < Math.hypot(a.x - q.x, a.y - q.y) ? p : a)));
+    const map = procrustes(samples, near);
+    ink = ink.map((st) => st.map(map));
+  }
+  let gap = 0;
+  for (const q of samples) {
+    let d = Infinity;
+    for (const st of ink) for (let i = 1; i < st.length; i++) d = Math.min(d, distToSeg(q, st[i - 1]!, st[i]!));
+    gap = Math.max(gap, d);
+  }
+  const long = sides.map(([a, b]) => [lerp(a, b, -0.3), lerp(a, b, 1.3)] as const);
+  for (const st of ink) for (const p of st) gap = Math.max(gap, Math.min(...long.map(([a, b]) => distToSeg(p, a, b))));
+  return gap / tb.diag;
+}
+
+/** A verdict close to the line is not given: no error for a near-perfect outline, no praise for a far one. */
+function doubt(v: DrawBackVerdict, target: { pts: Pt[]; edges: [number, number][] }, strokes: readonly Stroke[]): DrawBackVerdict {
+  if (v.status !== 'graded') return v;
+  const gap = outlineGap(target.pts, target.edges, strokes);
+  return (v.errors.length ? gap <= DRAW_BACK.nearOutline : gap > DRAW_BACK.farOutline) ? { status: 'unsure' } : v;
+}
+
 function gradePolygon(target: { pts: Pt[]; labels: (string | null)[]; edges: [number, number][] }, strokes: readonly Stroke[]): DrawBackVerdict {
   const { corners: drawn, ink } = drawing(strokes);
   if (drawn.length === 0) return { status: 'empty' };
@@ -500,7 +542,7 @@ export function gradeDrawing(scene: DiagramScene, strokes: readonly Stroke[], op
     if (inkRefused(scene)) return { status: 'refused', reason: 'inkMismatch' };
     if (scene.kind === 'geometry') {
       const t = polygonTarget(scene);
-      return t ? gradePolygon(t, strokes) : { status: 'refused', reason: 'unsupported' };
+      return t ? doubt(gradePolygon(t, strokes), t, strokes) : { status: 'refused', reason: 'unsupported' };
     }
     if (scene.kind === 'function_graph') return gradeGraph(scene, strokes) ?? { status: 'refused', reason: 'unsupported' };
     return { status: 'refused', reason: 'unsupported' };
