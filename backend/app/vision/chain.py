@@ -200,10 +200,16 @@ class ProviderBreaker:
             return not self._probe_in_flight
         return False
 
-    def start_call(self) -> None:
-        """Mark a call as started."""
-        if self.state == "half-open":
+    def start_call(self) -> bool:
+        """Mark a call as started. Returns True if this call took the half-open probe."""
+        if self.state == "half-open" and not self._probe_in_flight:
             self._probe_in_flight = True
+            return True
+        return False
+
+    def release_probe(self) -> None:
+        """Give the probe back without recording an outcome (cancelled call)."""
+        self._probe_in_flight = False
 
     def record_success(self) -> None:
         """Success closes the breaker and resets failure count."""
@@ -314,60 +320,67 @@ class ProviderChain:
         last_error: VisionError | None = None
         for provider in providers_to_try:
             breaker = self.get_breaker(provider.name)
-            breaker.start_call()
+            took_probe = breaker.start_call()
             stop_chain = False
             attempts = 1 if breaker.state == "half-open" else (1 + self.retries)
-            for attempt in range(attempts):
-                try:
-                    logger.info("Calling vision provider: %s", provider.name)
-                    timeout = self._call_timeout(self.call_timeout, deadline)
-                    raw_text = await provider.extract(image, mime, prompt, timeout=timeout)
-                    breaker.record_success()
-                    return raw_text, provider.name
-                except VisionError as exc:
-                    last_error = exc
-                    if "budget exhausted" in exc.reason.lower():
-                        logger.warning(
-                            "Vision provider %s budget exhausted; stopping chain", provider.name
+            try:
+                for attempt in range(attempts):
+                    try:
+                        logger.info("Calling vision provider: %s", provider.name)
+                        timeout = self._call_timeout(self.call_timeout, deadline)
+                        raw_text = await provider.extract(image, mime, prompt, timeout=timeout)
+                        breaker.record_success()
+                        return raw_text, provider.name
+                    except VisionError as exc:
+                        last_error = exc
+                        if "budget exhausted" in exc.reason.lower():
+                            logger.warning(
+                                "Vision provider %s budget exhausted; stopping chain", provider.name
+                            )
+                            stop_chain = True
+                            break
+                        if attempt + 1 < attempts and is_transient(exc):
+                            if deadline is not None:
+                                remaining = deadline - self.clock()
+                                required = self.retry_backoff + self.min_useful_call_time
+                                if remaining < required:
+                                    logger.warning(
+                                        "Vision provider %s transient failure (%s) not retried: "
+                                        "remaining deadline (%.2fs) < required (%.2fs)",
+                                        provider.name,
+                                        exc.__class__.__name__,
+                                        remaining,
+                                        required,
+                                    )
+                                    breaker.record_failure(exc)
+                                    break
+                            logger.info(
+                                "Retrying provider %s after %s",
+                                provider.name,
+                                exc.__class__.__name__,
+                            )
+                            if self.retry_backoff > 0:
+                                await self._sleep(self.retry_backoff)
+                            continue
+                        else:
+                            logger.warning(
+                                "Vision provider %s failed: %s", provider.name, exc.reason
+                            )
+                            breaker.record_failure(exc)
+                            break
+                    except Exception as exc:
+                        last_error = (
+                            exc
+                            if isinstance(exc, VisionError)
+                            else VisionError(provider.name, str(exc))
                         )
-                        stop_chain = True
-                        break
-                    if attempt + 1 < attempts and is_transient(exc):
-                        if deadline is not None:
-                            remaining = deadline - self.clock()
-                            required = self.retry_backoff + self.min_useful_call_time
-                            if remaining < required:
-                                logger.warning(
-                                    "Vision provider %s transient failure (%s) not retried: "
-                                    "remaining deadline (%.2fs) < required (%.2fs)",
-                                    provider.name,
-                                    exc.__class__.__name__,
-                                    remaining,
-                                    required,
-                                )
-                                breaker.record_failure(exc)
-                                break
-                        logger.info(
-                            "Retrying provider %s after %s",
-                            provider.name,
-                            exc.__class__.__name__,
-                        )
-                        if self.retry_backoff > 0:
-                            await self._sleep(self.retry_backoff)
-                        continue
-                    else:
-                        logger.warning("Vision provider %s failed: %s", provider.name, exc.reason)
+                        logger.warning("Vision provider %s failed: %s", provider.name, exc)
                         breaker.record_failure(exc)
                         break
-                except Exception as exc:
-                    last_error = (
-                        exc
-                        if isinstance(exc, VisionError)
-                        else VisionError(provider.name, str(exc))
-                    )
-                    logger.warning("Vision provider %s failed: %s", provider.name, exc)
-                    breaker.record_failure(exc)
-                    break
+            except asyncio.CancelledError:
+                if took_probe:
+                    breaker.release_probe()
+                raise
             if stop_chain:
                 break
 
@@ -413,60 +426,67 @@ class ProviderChain:
         last_error: VisionError | None = None
         for provider in providers_to_try:
             breaker = self.get_breaker(provider.name)
-            breaker.start_call()
+            took_probe = breaker.start_call()
             stop_chain = False
             attempts = 1 if breaker.state == "half-open" else effective_attempts
-            for attempt in range(attempts):
-                try:
-                    logger.info("Calling text completion provider: %s", provider.name)
-                    call_to = self._call_timeout(base_timeout, deadline)
-                    answer_text = await provider.complete(prompt, timeout=call_to)
-                    breaker.record_success()
-                    return answer_text, provider.name
-                except VisionError as exc:
-                    last_error = exc
-                    if "budget exhausted" in exc.reason.lower():
-                        logger.warning(
-                            "Provider %s budget exhausted; stopping chain", provider.name
+            try:
+                for attempt in range(attempts):
+                    try:
+                        logger.info("Calling text completion provider: %s", provider.name)
+                        call_to = self._call_timeout(base_timeout, deadline)
+                        answer_text = await provider.complete(prompt, timeout=call_to)
+                        breaker.record_success()
+                        return answer_text, provider.name
+                    except VisionError as exc:
+                        last_error = exc
+                        if "budget exhausted" in exc.reason.lower():
+                            logger.warning(
+                                "Provider %s budget exhausted; stopping chain", provider.name
+                            )
+                            stop_chain = True
+                            break
+                        if attempt + 1 < attempts and is_transient(exc):
+                            if deadline is not None:
+                                remaining = deadline - self.clock()
+                                required = self.retry_backoff + self.min_useful_call_time
+                                if remaining < required:
+                                    logger.warning(
+                                        "Provider %s complete transient failure (%s) not retried: "
+                                        "remaining deadline (%.2fs) < required (%.2fs)",
+                                        provider.name,
+                                        exc.__class__.__name__,
+                                        remaining,
+                                        required,
+                                    )
+                                    breaker.record_failure(exc)
+                                    break
+                            logger.info(
+                                "Retrying provider %s after %s",
+                                provider.name,
+                                exc.__class__.__name__,
+                            )
+                            if self.retry_backoff > 0:
+                                await self._sleep(self.retry_backoff)
+                            continue
+                        else:
+                            logger.warning(
+                                "Provider %s complete failed: %s", provider.name, exc.reason
+                            )
+                            breaker.record_failure(exc)
+                            break
+                    except Exception as exc:
+                        last_error = (
+                            exc
+                            if isinstance(exc, VisionError)
+                            else VisionError(provider.name, str(exc))
                         )
-                        stop_chain = True
-                        break
-                    if attempt + 1 < attempts and is_transient(exc):
-                        if deadline is not None:
-                            remaining = deadline - self.clock()
-                            required = self.retry_backoff + self.min_useful_call_time
-                            if remaining < required:
-                                logger.warning(
-                                    "Provider %s complete transient failure (%s) not retried: "
-                                    "remaining deadline (%.2fs) < required (%.2fs)",
-                                    provider.name,
-                                    exc.__class__.__name__,
-                                    remaining,
-                                    required,
-                                )
-                                breaker.record_failure(exc)
-                                break
-                        logger.info(
-                            "Retrying provider %s after %s",
-                            provider.name,
-                            exc.__class__.__name__,
-                        )
-                        if self.retry_backoff > 0:
-                            await self._sleep(self.retry_backoff)
-                        continue
-                    else:
-                        logger.warning("Provider %s complete failed: %s", provider.name, exc.reason)
+                        logger.warning("Provider %s complete failed: %s", provider.name, exc)
                         breaker.record_failure(exc)
                         break
-                except Exception as exc:
-                    last_error = (
-                        exc
-                        if isinstance(exc, VisionError)
-                        else VisionError(provider.name, str(exc))
-                    )
-                    logger.warning("Provider %s complete failed: %s", provider.name, exc)
-                    breaker.record_failure(exc)
-                    break
+            except asyncio.CancelledError:
+                if took_probe:
+                    breaker.release_probe()
+                raise
             if stop_chain:
                 break
 
