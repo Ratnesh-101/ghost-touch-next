@@ -5333,7 +5333,8 @@ Draw It Back's start line now explains the TalkBack gesture and Done / Cancel / 
 - Review of fix/pre-bpa by two Claude Code (Sonnet) agents: Draw It Back still praised wrong curve shapes (7 new tests failed first); bars.noValues had no TalkBack gesture; one test passed without its fix. Equation wording in README/DEVPOST corrected by Claude Code. Not phone-tested.
 - Test kit in docs/user-test rewritten to a one-page script, results sheet, consent script and offline fallback. Claude Code (Sonnet agent). Not tried on a phone; print length unchecked.
 - docs/RELEASE_PRE_BPA.md written from repo config; nothing run. Claude Code (Sonnet agent).
-- Polygon grading: no error when the ink lies within 0.045 of the outline, no praise beyond 0.07. 44 fast-check failures pinned (failed first). Sweep of seeds 1-300 and 100001-100100: no failures. Written by Claude Code (Opus/Sonnet session, not Kiro or agy). Thresholds tuned on synthetic drawings; not phone-tested.
+- Polygon grading: no error when the ink lies within 0.045 of the outline, no praise beyond 0.07. 44 fast-check failures pinned (failed first). Sweep of seeds 1-300 and 100001-100100: no failures. Written by Claude Code in the main session, not Kiro or agy. Thresholds tuned on synthetic drawings; not phone-tested.
 - Outreach email: removed the spoken Right angle claim; TalkBack gesture tested only in the prototype; no blind student has tested the app. Claude Code.
 - render.yaml ALLOWED_ORIGINS updated; nothing synced. Claude Code.
 - Facilitator script shortened; all four sheets render to one A4 page at 11pt, 15mm margins. Claude Code.
+- Final check: frontend 4392 passed, 1 todo; build OK; backend 981 passed, 1 skipped (provider keys unset); ruff clean. Playwright result in the session report. Nothing phone-tested.
