@@ -18,6 +18,7 @@ const KEYS: readonly string[] = [
   'revise.touchHint',
   'revise.nothingFelt',
   'revise.feelAnswerHint',
+  'bars.noValues',
 ];
 
 /** Double-tap phrase that must appear in every hint string, per language. */
@@ -95,6 +96,8 @@ describe('englishOnly TalkBack overrides', () => {
       expect(value).toBeDefined();
       expect(typeof value).toBe('string');
       expect(value!.length).toBeGreaterThan(0);
+      // TalkBack gesture first: this override is what is spoken in English.
+      expect(value).toMatch(/double-tap and hold.*one finger/i);
     });
   }
 });

@@ -535,3 +535,71 @@ describe('drawBack shape grading: named errors', () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// Bow: how the curve leaves its own end-to-end chord
+// ---------------------------------------------------------------------------
+
+/** y = f(u) with f rising from 0 to 1, drawn upward on screen. */
+const rising = (f: (u: number) => number): Pt[] => samplePath((u) => 0.8 - 0.6 * f(u), 41);
+const square = rising((u) => u * u);
+const root = rising(Math.sqrt);
+const steepExp = rising((u) => Math.expm1(4 * u) / Math.expm1(4));
+const straight = rising((u) => u);
+
+/** Slow hand drift (a few long waves) on top of the per-point jitter. */
+function handWobble(points: Pt[], amp: number, seed: number): Pt[] {
+  const rand = mulberry32(seed + 9000);
+  const phase = rand() * 2 * Math.PI, waves = 1 + rand() * 2;
+  return wobble(points, amp / 2, seed).map((p, i) => pt(p.x, p.y + amp * Math.sin(phase + (2 * Math.PI * waves * i) / (points.length - 1))));
+}
+
+describe('drawBack shape grading: bow against the end-to-end chord', () => {
+  const wrong: [string, Pt[], Pt[]][] = [
+    ['u^2 drawn as line', square, straight],
+    ['steep exponential drawn as line', steepExp, straight],
+    ['sqrt drawn as line', root, straight],
+    ['u^2 drawn as sqrt', square, root],
+    ['line drawn as u^2', straight, square],
+  ];
+  it.each(wrong)("is 'unsure' for %s", (name, target, drawn) => {
+    const scene = makeScene([target]);
+    expect(gradeDrawing(scene, [mkStroke(drawn)]).status, `${name}, exact`).toBe('unsure');
+    for (let seed = 0; seed < 100; seed++) {
+      for (const d of [wobble(drawn, LINE_WOBBLE, seed), handWobble(drawn, LINE_WOBBLE, seed)]) {
+        expect(gradeDrawing(scene, [mkStroke(d)]).status, `${name}, seed=${seed}`).toBe('unsure');
+      }
+    }
+  });
+
+  const right: [string, DiagramScene, Pt[]][] = [
+    ['parabola', makeScene([parabolaU]), parabolaU],
+    ['half parabola', makeScene([square]), square],
+    ['exponential', makeScene([steepExp]), steepExp],
+    ['sqrt', makeScene([root]), root],
+    ['line', makeScene([straight]), straight],
+    ['sine', sineScene, sineTarget],
+  ];
+  it.each(right)('does not criticise, and mostly praises, a rough %s', (name, scene, target) => {
+    let total = 0, praised = 0;
+    for (let seed = 0; seed < 100; seed++) {
+      const rough = seed % 2 ? handWobble(target, CURVE_WOBBLE, seed) : wobble(target, CURVE_WOBBLE, seed);
+      const variants: Stroke[][] = [
+        [rough],
+        [rough.map((p) => pt(p.x * 400, p.y * 200))],
+        [rough.map((p) => pt(p.x * 200, p.y * 400))],
+        [reversed(rough)],
+        splitStrokes(rough, 'overlap'),
+        splitStrokes(rough, 'gap'),
+      ];
+      for (const strokes of variants) {
+        const v = gradeDrawing(scene, strokes);
+        if (v.status === 'graded') expect(v.errors, `${name}, seed=${seed}`).toEqual([]);
+        else expect(v.status, `${name}, seed=${seed}`).toBe('unsure');
+        total++;
+        if (lineKeys(v).includes('drawBack.noBigErrors')) praised++;
+      }
+    }
+    expect(praised / total, `${name} praised share`).toBeGreaterThanOrEqual(0.95);
+  });
+});

@@ -50,6 +50,8 @@ export const DRAW_BACK = {
   flatRatio: 0.25,        // a graph lower than this fraction of its width is not stretched further (noise)
   directionMin: 0.5,      // end-to-end rise over graph height; less than this has no clear direction
   shapeRms: 0.2,          // height difference (graph height = 1) above which the shape is 'unsure'
+  bowMin: 0.08,           // RMS distance from the end-to-end chord (graph height = 1) at which a curve counts as bowed
+  bowRatio: 0.5,          // a bowed target needs at least this share of its bow drawn, the same way; less is 'unsure'
   backtrackMax: 0.1,      // a stroke may go back this fraction of the width and still be a graph
   overlapMax: 0.15,       // two strokes may share this fraction of the width
 } as const;
@@ -419,6 +421,31 @@ function isFunctionOfX(lists: Pt[][]): boolean {
   });
 }
 
+/** One curve drawn in several strokes, as one left-to-right line (a stroke end is not a peak or trough). */
+function joinStrokes(lists: Pt[][]): Pt[][] {
+  const out: Pt[] = [];
+  const ltr = lists.map((l) => (l[l.length - 1]!.x < l[0]!.x ? [...l].reverse() : l));
+  for (const l of ltr.sort((a, b) => a[0]!.x - b[0]!.x)) {
+    const end = out.length ? out[out.length - 1]!.x : -Infinity;
+    out.push(...l.filter((p) => p.x > end));
+  }
+  return [out];
+}
+
+/** How far the curve leaves the straight line between its own ends, at each sample. */
+function bowOf(z: number[]): number[] {
+  const n = z.length;
+  return z.map((v, i) => v - (z[0]! + ((z[n - 1]! - z[0]!) * i) / (n - 1)));
+}
+
+/** True when the drawing is straight where the target bows, bows the other way, or bows where the target is straight. */
+function bowDiffers(target: number[], drawn: number[]): boolean {
+  const t = bowOf(target), d = bowOf(drawn);
+  const dot = (a: number[], b: number[]): number => a.reduce((s, v, i) => s + v * b[i]!, 0) / a.length;
+  const tt = dot(t, t);
+  return Math.sqrt(tt) < DRAW_BACK.bowMin ? Math.sqrt(dot(d, d)) >= DRAW_BACK.bowMin : dot(d, t) < DRAW_BACK.bowRatio * tt;
+}
+
 /**
  * The curve's height at even x steps, normalised to its own box (position and stretch do not matter),
  * and its end-to-end rise in the same units (positive = up on screen).
@@ -449,7 +476,7 @@ function gradeGraph(scene: DiagramScene, strokes: readonly Stroke[]): DrawBackVe
   const ss = cleanStrokes(strokes), all = ss.flat(), b = bbox(all);
   if (all.length < DRAW_BACK.minInkPoints || !(b.diag > 0)) return { status: 'empty' };
   if (b.w < DRAW_BACK.graphMinWidth * Math.max(b.w, b.h)) return { status: 'unsure' };
-  const su = fitUnit(ss), drawn = extremaOf(su);
+  const su = fitUnit(ss), drawn = extremaOf(tu.length === 1 && su.length > 1 && isFunctionOfX(su) ? joinStrokes(su) : su);
   if (drawn === null || drawn.peaks > 2 * target.peaks + 3 || drawn.troughs > 2 * target.troughs + 3) return { status: 'unsure' };
   // Several curves or a loop cannot be compared height by height, so they are never cleared.
   if (!isFunctionOfX(tu) || !isFunctionOfX(su)) return { status: 'unsure' };
@@ -462,7 +489,7 @@ function gradeGraph(scene: DiagramScene, strokes: readonly Stroke[]): DrawBackVe
   if (directed && clear && Math.sign(t.rise) !== Math.sign(d.rise)) errors.push({ type: 'direction', direction: t.rise > 0 ? 'up' : 'down' });
   if (errors.length === 0) {
     const rms = Math.sqrt(t.z.reduce((a, z, i) => a + (z - d.z[i]!) ** 2, 0) / t.z.length);
-    if ((directed && !clear) || rms > DRAW_BACK.shapeRms) return { status: 'unsure' };
+    if ((directed && !clear) || rms > DRAW_BACK.shapeRms || bowDiffers(t.z, d.z)) return { status: 'unsure' };
   }
   return { status: 'graded', kind: 'graph', expected, got, errors };
 }
