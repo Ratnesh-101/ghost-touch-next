@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import json
 import logging
 import os
+import re
 import threading
 import time
 from collections.abc import AsyncIterator, Callable
@@ -363,6 +365,21 @@ async def _run_improve_pass_locked(
             )
     except Exception as exc:
         logger.warning("Background improve pass failed: %s", exc)
+
+
+def _raw_trace_is_rich(raw_text: str) -> bool:
+    """True if a rejected reply still shows more than one curve or any labelled point."""
+    fenced = re.search(r"```(?:json)?\s*([\s\S]*?)\s*```", raw_text, re.IGNORECASE)
+    try:
+        data = json.loads(fenced.group(1) if fenced else raw_text)
+    except (ValueError, RecursionError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    polylines, points = data.get("polylines"), data.get("points")
+    if isinstance(polylines, list) and len(polylines) > 1:
+        return True
+    return isinstance(points, list) and any(isinstance(p, dict) and p.get("label") for p in points)
 
 
 def validate_env_settings() -> None:
@@ -836,8 +853,14 @@ async def process_scene(
             used = provider_state["name"]
             result = validator(raw_text)
             if result.scene is not None:
-                if result.scene.kind == "function_graph":
+                scene = result.scene
+                if (
+                    scene.kind == "function_graph"
+                    and len(scene.polylines) == 1
+                    and not any(p.label for p in scene.points)
+                ):
                     # A traced curve is imprecise: read the equation and sample it ourselves.
+                    # The route draws one curve and no points, so a richer trace is kept.
                     sampled = await sampled_graph_scene()
                     if sampled is not None:
                         return await ai_payload(sampled, used, " (equation route)"), ""
@@ -862,6 +885,8 @@ async def process_scene(
                 return await ai_payload(retry_result.scene, used, " (after retry)"), ""
 
             # Last attempt before Raw Mode: it may be a function graph the tracer could not draw.
+            if _raw_trace_is_rich(raw_text) or _raw_trace_is_rich(retry_raw):
+                return None, "invalid"
             rescued = await sampled_graph_scene()
             if rescued is not None:
                 return await ai_payload(rescued, used, " (equation rescue)"), ""
