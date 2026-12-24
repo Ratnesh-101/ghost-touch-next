@@ -663,6 +663,10 @@ function nearestPolylinePoint(
   let bestAny: { pos: NormPoint; dist: number } | null = null;
   const span = poly.maxX - poly.minX;
 
+  const binWidth = span / POLYLINE_BINS;
+  // Keeps a clipped piece strictly inside its bin, away from the felt neighbour's boundary.
+  const binInset = binWidth * 1e-3;
+
   for (let i = 1; i < pts.length; i += 1) {
     const a = pts[i - 1]!;
     const b = pts[i]!;
@@ -670,12 +674,41 @@ function nearestPolylinePoint(
     if (!bestAny || cand.dist < bestAny.dist) {
       bestAny = cand;
     }
-    const midX = (a.x + b.x) / 2;
-    const u = clamp01((midX - poly.minX) / span);
-    const bin = Math.min(POLYLINE_BINS - 1, Math.floor(u * POLYLINE_BINS));
-    if ((mask & (1 << bin)) === 0) {
-      if (!bestUnfelt || cand.dist < bestUnfelt.dist) {
-        bestUnfelt = cand;
+    const dx = b.x - a.x;
+    if (Math.abs(dx) <= EPS) {
+      // Vertical piece: one x, so it lies in one bin (midpoint bin, as before).
+      const u = clamp01((a.x - poly.minX) / span);
+      const bin = Math.min(POLYLINE_BINS - 1, Math.floor(u * POLYLINE_BINS));
+      if ((mask & (1 << bin)) === 0) {
+        if (!bestUnfelt || cand.dist < bestUnfelt.dist) {
+          bestUnfelt = cand;
+        }
+      }
+      continue;
+    }
+    // Clip this segment to the x-range of each unfelt bin; take the closest point on each piece.
+    const dy = b.y - a.y;
+    const lenSq = dx * dx + dy * dy;
+    const minSegX = Math.min(a.x, b.x);
+    const maxSegX = Math.max(a.x, b.x);
+    for (let k = 0; k < POLYLINE_BINS; k += 1) {
+      if ((mask & (1 << k)) !== 0) continue;
+      const lo = poly.minX + k * binWidth + binInset;
+      const hi = poly.minX + (k + 1) * binWidth - binInset;
+      const xl = Math.max(lo, minSegX);
+      const xh = Math.min(hi, maxSegX);
+      if (xl > xh) continue;
+      const t1 = (xl - a.x) / dx;
+      const t2 = (xh - a.x) / dx;
+      const tLo = clamp01(Math.min(t1, t2));
+      const tHi = clamp01(Math.max(t1, t2));
+      const proj = ((ref.x - a.x) * dx + (ref.y - a.y) * dy) / lenSq;
+      const t = Math.min(tHi, Math.max(tLo, proj));
+      const px = a.x + t * dx;
+      const py = a.y + t * dy;
+      const dist = Math.hypot(ref.x - px, ref.y - py);
+      if (!bestUnfelt || dist < bestUnfelt.dist) {
+        bestUnfelt = { pos: { x: px, y: py }, dist };
       }
     }
   }

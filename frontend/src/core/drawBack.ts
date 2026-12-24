@@ -2,6 +2,7 @@
  * Draw It Back: compare a drawing from memory with the scene (pure core).
  * Position and uniform size are ignored; rotation up to DRAW_BACK.maxRotationDeg is tolerated.
  * Only big errors are reported; a poor match is 'unsure'.
+ * Graphs compare peaks, troughs, start-to-end direction and overall shape.
  */
 import type { DiagramScene } from './scene';
 import { DEFAULT_LANDMARKS, findLandmarks, type LandmarkConfig } from './landmarks';
@@ -13,7 +14,9 @@ export type Direction = 'up' | 'down' | 'left' | 'right';
 export type DrawBackError =
   | { type: 'cornerCount'; expected: number; got: number }
   | { type: 'misplacedCorner'; label: string | null; direction: Direction }
-  | { type: 'peakCount'; expected: number; got: number };
+  | { type: 'peakCount'; expected: number; got: number }
+  | { type: 'troughCount'; expected: number; got: number }
+  | { type: 'direction'; direction: 'up' | 'down' }; // the way the target goes, left to right
 export type DrawBackVerdict =
   | { status: 'refused'; reason: 'unsupported' | 'inkMismatch' }
   | { status: 'empty' }
@@ -33,6 +36,8 @@ export const DRAW_BACK = {
   misplacedMin: 0.35,     // in units where the target's RMS radius is 1
   misplacedRatio: 1.1,
   unsureRms: 0.3,
+  nearOutline: 0.045,     // ink this close to the whole outline (target diagonal = 1) is never criticised: 'unsure'
+  farOutline: 0.07,       // ink this far from it is never praised: 'unsure'
   tapFrac: 0.05,         // a stroke smaller than this fraction of the largest stroke is a tap (TalkBack double-tap)
   trimMax: 0.45,          // a stroke end past a crossing by <= this fraction of its end segment is trimmed back to it
   trimAbs: 0.25,          // ... and by at most this, in bbox-diagonal units
@@ -43,6 +48,14 @@ export const DRAW_BACK = {
   coverTol: 0.1,          // every target side must have ink within this of the matched corners' line (bbox-diagonal units)
   graphMinWidth: 0.25,    // drawing x-span / max(x-span, y-span)
   fitBox: 0.9,            // graphs are fitted uniformly into [0.05, 0.95]
+  shapeSamples: 32,       // graph heights resampled at this many even x steps
+  flatRatio: 0.25,        // a graph lower than this fraction of its width is not stretched further (noise)
+  directionMin: 0.5,      // end-to-end rise over graph height; less than this has no clear direction
+  shapeRms: 0.2,          // height difference (graph height = 1) above which the shape is 'unsure'
+  bowMin: 0.08,           // RMS distance from the end-to-end chord (graph height = 1) at which a curve counts as bowed
+  bowRatio: 0.5,          // a bowed target needs at least this share of its bow drawn, the same way; less is 'unsure'
+  backtrackMax: 0.1,      // a stroke may go back this fraction of the width and still be a graph
+  overlapMax: 0.15,       // two strokes may share this fraction of the width
 } as const;
 export const DRAW_LANDMARKS: LandmarkConfig = { ...DEFAULT_LANDMARKS, minProminence: 0.08 };
 
@@ -343,6 +356,46 @@ function directionOf(v: Pt): Direction {
   return Math.abs(v.x) >= Math.abs(v.y) ? (v.x > 0 ? 'right' : 'left') : v.y > 0 ? 'down' : 'up';
 }
 
+/**
+ * How far a drawing is from the whole target outline, as a fraction of the target's diagonal, after fitting the ink
+ * to it (shift, size, rotation up to maxRotationDeg). Both ways: outline without ink, and ink off every side
+ * (sides extended, so running past a corner costs nothing).
+ */
+function outlineGap(pts: Pt[], edges: [number, number][], strokes: readonly Stroke[]): number {
+  const tb = bbox(pts), full = cleanStrokes(strokes), ib = bbox(full.flat());
+  // About 300 points are enough to measure a gap, and keep a very long drawing quick.
+  const step = Math.ceil(full.reduce((n, st) => n + st.length, 0) / 300);
+  const clean = full.map((st) => st.filter((_, i) => i % step === 0 || i === st.length - 1));
+  if (!(tb.diag > 0) || !(ib.diag > 0)) return Infinity;
+  const lerp = (a: Pt, b: Pt, t: number): Pt => ({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) });
+  const sides = edges.map(([i, j]) => [pts[i]!, pts[j]!] as const);
+  const samples = sides.flatMap(([a, b]) => Array.from({ length: 16 }, (_, k) => lerp(a, b, k / 16)));
+  const k = tb.diag / ib.diag;
+  let ink = clean.map((st) => st.map((p) => ({ x: tb.minX + tb.w / 2 + (p.x - ib.minX - ib.w / 2) * k, y: tb.minY + tb.h / 2 + (p.y - ib.minY - ib.h / 2) * k })));
+  for (let pass = 0; pass < 6; pass++) {
+    const all = ink.flat();
+    const near = samples.map((q) => all.reduce((a, p) => (Math.hypot(p.x - q.x, p.y - q.y) < Math.hypot(a.x - q.x, a.y - q.y) ? p : a)));
+    const map = procrustes(samples, near);
+    ink = ink.map((st) => st.map(map));
+  }
+  let gap = 0;
+  for (const q of samples) {
+    let d = Infinity;
+    for (const st of ink) for (let i = 1; i < st.length; i++) d = Math.min(d, distToSeg(q, st[i - 1]!, st[i]!));
+    gap = Math.max(gap, d);
+  }
+  const long = sides.map(([a, b]) => [lerp(a, b, -0.3), lerp(a, b, 1.3)] as const);
+  for (const st of ink) for (const p of st) gap = Math.max(gap, Math.min(...long.map(([a, b]) => distToSeg(p, a, b))));
+  return gap / tb.diag;
+}
+
+/** A verdict close to the line is not given: no error for a near-perfect outline, no praise for a far one. */
+function doubt(v: DrawBackVerdict, target: { pts: Pt[]; edges: [number, number][] }, strokes: readonly Stroke[]): DrawBackVerdict {
+  if (v.status !== 'graded') return v;
+  const gap = outlineGap(target.pts, target.edges, strokes);
+  return (v.errors.length ? gap <= DRAW_BACK.nearOutline : gap > DRAW_BACK.farOutline) ? { status: 'unsure' } : v;
+}
+
 function gradePolygon(target: { pts: Pt[]; labels: (string | null)[]; edges: [number, number][] }, strokes: readonly Stroke[]): DrawBackVerdict {
   const { corners: drawn, ink } = drawing(strokes);
   if (drawn.length === 0) return { status: 'empty' };
@@ -388,9 +441,71 @@ function fitUnit(lists: Pt[][]): Pt[][] {
   const snap = (v: number): number => Math.round(v * FIT_GRID) / FIT_GRID;
   return lists.map((l) => l.map((p) => ({ x: snap(0.05 + (p.x - b.minX) * k), y: snap(0.05 + (p.y - b.minY) * k) })));
 }
-function peaksOf(lists: Pt[][]): number | null {
+function extremaOf(lists: Pt[][]): { peaks: number; troughs: number } | null {
   const scene = { kind: 'function_graph', polylines: lists.filter((l) => l.length >= 2).map((l, i) => ({ id: `d${i}`, points: l.map((p) => [p.x, p.y] as [number, number]) })) } as DiagramScene;
-  return findLandmarks(scene, DRAW_LANDMARKS)?.peaks.length ?? null;
+  const lm = findLandmarks(scene, DRAW_LANDMARKS);
+  return lm ? { peaks: lm.peaks.length, troughs: lm.troughs.length } : null;
+}
+
+/** True when the lists read as one y = f(x) curve: none doubles back and no two share much of the x range. */
+function isFunctionOfX(lists: Pt[][]): boolean {
+  const width = bbox(lists.flat()).w;
+  const spans = lists.map((l) => bbox(l)).sort((a, b) => a.minX - b.minX);
+  let right = -Infinity;
+  for (const s of spans) {
+    if (right - s.minX > DRAW_BACK.overlapMax * width) return false;
+    right = Math.max(right, s.minX + s.w);
+  }
+  return lists.every((l) => {
+    const way = l[l.length - 1]!.x < l[0]!.x ? -1 : 1;
+    let far = -Infinity;
+    return l.every((p) => { far = Math.max(far, way * p.x); return far - way * p.x <= DRAW_BACK.backtrackMax * width; });
+  });
+}
+
+/** One curve drawn in several strokes, as one left-to-right line (a stroke end is not a peak or trough). */
+function joinStrokes(lists: Pt[][]): Pt[][] {
+  const out: Pt[] = [];
+  const ltr = lists.map((l) => (l[l.length - 1]!.x < l[0]!.x ? [...l].reverse() : l));
+  for (const l of ltr.sort((a, b) => a[0]!.x - b[0]!.x)) {
+    const end = out.length ? out[out.length - 1]!.x : -Infinity;
+    out.push(...l.filter((p) => p.x > end));
+  }
+  return [out];
+}
+
+/** How far the curve leaves the straight line between its own ends, at each sample. */
+function bowOf(z: number[]): number[] {
+  const n = z.length;
+  return z.map((v, i) => v - (z[0]! + ((z[n - 1]! - z[0]!) * i) / (n - 1)));
+}
+
+/** True when the drawing is straight where the target bows, bows the other way, or bows where the target is straight. */
+function bowDiffers(target: number[], drawn: number[]): boolean {
+  const t = bowOf(target), d = bowOf(drawn);
+  const dot = (a: number[], b: number[]): number => a.reduce((s, v, i) => s + v * b[i]!, 0) / a.length;
+  const tt = dot(t, t);
+  return Math.sqrt(tt) < DRAW_BACK.bowMin ? Math.sqrt(dot(d, d)) >= DRAW_BACK.bowMin : dot(d, t) < DRAW_BACK.bowRatio * tt;
+}
+
+/**
+ * The curve's height at even x steps, normalised to its own box (position and stretch do not matter),
+ * and its end-to-end rise in the same units (positive = up on screen).
+ */
+function profileOf(lists: Pt[][]): { z: number[]; rise: number } {
+  const pts = lists.flat().sort((a, b) => a.x - b.x);
+  const x0 = pts[0]!.x, width = pts[pts.length - 1]!.x - x0, n = DRAW_BACK.shapeSamples;
+  let j = 1;
+  const ys = Array.from({ length: n }, (_, i) => {
+    const x = x0 + (width * i) / (n - 1);
+    while (j < pts.length - 1 && pts[j]!.x < x) j++;
+    const a = pts[j - 1]!, b = pts[j]!;
+    const t = b.x > a.x ? Math.max(0, Math.min(1, (x - a.x) / (b.x - a.x))) : 0;
+    return a.y + t * (b.y - a.y);
+  });
+  const height = Math.max(Math.max(...ys) - Math.min(...ys), DRAW_BACK.flatRatio * width) || 1;
+  const mean = ys.reduce((a, y) => a + y, 0) / n;
+  return { z: ys.map((y) => (y - mean) / height), rise: (ys[0]! - ys[n - 1]!) / height };
 }
 
 function gradeGraph(scene: DiagramScene, strokes: readonly Stroke[]): DrawBackVerdict | null {
@@ -398,14 +513,27 @@ function gradeGraph(scene: DiagramScene, strokes: readonly Stroke[]): DrawBackVe
   if (tl.length === 0) return null;
   const tb = bbox(tl.flat());
   if (!(Math.max(tb.w, tb.h) > 0)) return null;
-  const expected = peaksOf(fitUnit(tl));
-  if (expected === null) return null;
+  const tu = fitUnit(tl), target = extremaOf(tu);
+  if (target === null) return null;
   const ss = cleanStrokes(strokes), all = ss.flat(), b = bbox(all);
   if (all.length < DRAW_BACK.minInkPoints || !(b.diag > 0)) return { status: 'empty' };
   if (b.w < DRAW_BACK.graphMinWidth * Math.max(b.w, b.h)) return { status: 'unsure' };
-  const got = peaksOf(fitUnit(ss));
-  if (got === null || got > 2 * expected + 3) return { status: 'unsure' };
-  return { status: 'graded', kind: 'graph', expected, got, errors: got === expected ? [] : [{ type: 'peakCount', expected, got }] };
+  const su = fitUnit(ss), drawn = extremaOf(tu.length === 1 && su.length > 1 && isFunctionOfX(su) ? joinStrokes(su) : su);
+  if (drawn === null || drawn.peaks > 2 * target.peaks + 3 || drawn.troughs > 2 * target.troughs + 3) return { status: 'unsure' };
+  // Several curves or a loop cannot be compared height by height, so they are never cleared.
+  if (!isFunctionOfX(tu) || !isFunctionOfX(su)) return { status: 'unsure' };
+  const t = profileOf(tu), d = profileOf(su);
+  const expected = target.peaks, got = drawn.peaks, errors: DrawBackError[] = [];
+  if (got !== expected) errors.push({ type: 'peakCount', expected, got });
+  if (drawn.troughs !== target.troughs) errors.push({ type: 'troughCount', expected: target.troughs, got: drawn.troughs });
+  const directed = Math.abs(t.rise) > DRAW_BACK.directionMin;
+  const clear = Math.abs(d.rise) > DRAW_BACK.directionMin;
+  if (directed && clear && Math.sign(t.rise) !== Math.sign(d.rise)) errors.push({ type: 'direction', direction: t.rise > 0 ? 'up' : 'down' });
+  if (errors.length === 0) {
+    const rms = Math.sqrt(t.z.reduce((a, z, i) => a + (z - d.z[i]!) ** 2, 0) / t.z.length);
+    if ((directed && !clear) || rms > DRAW_BACK.shapeRms || bowDiffers(t.z, d.z)) return { status: 'unsure' };
+  }
+  return { status: 'graded', kind: 'graph', expected, got, errors };
 }
 
 export function gradeDrawing(scene: DiagramScene, strokes: readonly Stroke[], opts: { raw?: boolean } = {}): DrawBackVerdict {
@@ -414,7 +542,7 @@ export function gradeDrawing(scene: DiagramScene, strokes: readonly Stroke[], op
     if (inkRefused(scene)) return { status: 'refused', reason: 'inkMismatch' };
     if (scene.kind === 'geometry') {
       const t = polygonTarget(scene);
-      return t ? gradePolygon(t, strokes) : { status: 'refused', reason: 'unsupported' };
+      return t ? doubt(gradePolygon(t, strokes), t, strokes) : { status: 'refused', reason: 'unsupported' };
     }
     if (scene.kind === 'function_graph') return gradeGraph(scene, strokes) ?? { status: 'refused', reason: 'unsupported' };
     return { status: 'refused', reason: 'unsupported' };
@@ -440,7 +568,8 @@ export function drawBackLines(v: DrawBackVerdict): DrawBackLine[] {
       const out: DrawBackLine[] = [];
       for (const e of v.errors) {
         if (e.type === 'misplacedCorner') out.push(e.label ? { key: 'drawBack.misplaced', params: { name: e.label, dir: e.direction } } : { key: 'drawBack.misplacedUnnamed', params: { dir: e.direction } });
-        else out.push({ key: e.type === 'cornerCount' ? 'drawBack.cornerCount' : 'drawBack.peakCount', params: { got: String(e.got), expected: String(e.expected) } });
+        else if (e.type === 'direction') out.push({ key: 'drawBack.direction', params: { dir: e.direction } });
+        else out.push({ key: `drawBack.${e.type}`, params: { got: String(e.got), expected: String(e.expected) } });
       }
       if (v.errors.length === 0 || v.errors.every((e) => e.type === 'misplacedCorner'))
         out.unshift({ key: noun === 'corners' ? 'drawBack.cornersMatch' : 'drawBack.peaksMatch', params: { n: String(v.expected) } });

@@ -7,6 +7,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { DiagramScene } from '../src/core/scene';
 import { gradeDrawing, type DrawBackVerdict, type Pt, type Stroke } from '../src/core/drawBack';
+import PINNED from './fixtures/drawBack.pinned.json';
 import sineJson from '../public/samples/sine.json';
 
 const sine = sineJson as unknown as DiagramScene;
@@ -217,6 +218,25 @@ describe('drawBack NIGHT2 grading', () => {
     for (const f of [0.3, 0.4, 0.5]) {
       const cut = [lerp(P5[0]!, P5[4]!, f), lerp(P5[0]!, P5[1]!, f), P5[1]!, P5[2]!, P5[3]!, P5[4]!];
       for (const st of [[loop(cut)], sides(cut)]) expect(praised(gradeDrawing(poly('P', P5), st))).toBe(false);
+    }
+  });
+});
+
+// Every fast-check failure found on 24 Dec over seeds 1..1500 (numRuns 200): seed, path and counterexample.
+describe('drawBack pinned polygon failures', () => {
+  it.each(PINNED as { prop: string; seed: number; path: string; args: any[] }[])('$prop seed $seed is not criticised', ({ prop, args }) => {
+    const [p, s, start] = args as [Pt[], Parameters<typeof shake>[1], number];
+    const r = start % p.length, rp = [...p.slice(r), ...p.slice(0, r)], how = args[args.length - 1] as string;
+    const strokes = how === 'sides' ? sides(rp) : how === 'loop' ? [loop(rp)] : overshot(rp, args[3] as number[]);
+    expect(prop.startsWith('N')).toBe(true);
+    expect(criticised(gradeDrawing(poly('P', p), shake(strokes, s)))).toBe(false);
+  });
+
+  it('a triangle with one corner dragged far out is not praised', () => {
+    const t: Pt[] = [0, 1, 2].map((i) => ({ x: 0.5 + 0.33 * Math.cos((2 * Math.PI * i) / 3), y: 0.5 + 0.33 * Math.sin((2 * Math.PI * i) / 3) }));
+    for (let k = 0; k < 3; k++) {
+      const moved = t.map((q, i) => (i === k ? { x: 0.5 + (q.x - 0.5) * 2.2, y: 0.5 + (q.y - 0.5) * 2.2 } : q));
+      expect(gradeDrawing(poly('P', t), [loop(moved)])).not.toEqual(NO_ERRORS(3));
     }
   });
 });

@@ -230,7 +230,8 @@ describe('Item 1 & Item 2: Help and Where am I touch tap & status card help expa
         // Exactly one utterance spoken, never two
         const spoken = rig.spoken();
         expect(spoken).toHaveLength(1);
-        expect(spoken[0]).toContain('Drag one finger to feel the diagram');
+        expect(spoken[0]?.toLowerCase()).toContain('double-tap and hold');
+        expect(spoken[0]?.toLowerCase()).toContain('drag one finger');
 
         // No vibration and no tone
         expect(rig.vibrations()).toHaveLength(0);

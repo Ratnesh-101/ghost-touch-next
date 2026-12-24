@@ -46,7 +46,7 @@ for (const [label, button, extra] of SAMPLES) {
       expect(await card.boundingBox()).toEqual(cardBefore);
 
       await readAll.click();
-      await expect(page.getByText(/Drag one finger to feel the diagram/).last()).toBeVisible();
+      await expect(page.getByText(/double-tap and hold/i).last()).toBeVisible();
     });
   }
 }
