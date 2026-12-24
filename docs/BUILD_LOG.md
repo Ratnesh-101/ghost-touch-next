@@ -5338,3 +5338,14 @@ Draw It Back's start line now explains the TalkBack gesture and Done / Cancel / 
 - render.yaml ALLOWED_ORIGINS updated; nothing synced. Claude Code.
 - Facilitator script shortened; all four sheets render to one A4 page at 11pt, 15mm margins. Claude Code.
 - Final check: frontend 4392 passed, 1 todo; build OK; backend 981 passed, 1 skipped (provider keys unset); ruff clean. Playwright result in the session report. Nothing phone-tested.
+
+## 2026-12-24 — Phone results and release approval
+Phone results for fix/pre-bpa, recorded exactly as the owner gave them:
+
+```
+Phone results on fix/pre-bpa. Phone: <model>, Android <version>
+1:  2:  3:  4:  5:  6:  7:  8:  9:  10:
+```
+
+No model, Android version or pass/fail was filled in, so no step is recorded as phone-tested. The owner approved the release anyway.
+- Rollback targets before the release: main 2814701; live API commit 34ac3aa; live frontend bundle index-BpzCdyp4.js.
