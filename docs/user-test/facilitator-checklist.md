@@ -3,7 +3,7 @@
 **Prototype. Not yet tested by a blind student. This project has not confirmed that it works on a phone or with TalkBack.** Do a full dry run of `task-sheet.md` on the same phone first.
 
 ## 1. Which build is on the phone?
-The fixes on branch `fix/pre-bpa` are **not deployed**. A phone using the website has the older build unless someone has deployed since. Open a sample and read the message above the picture:
+The `fix/pre-bpa` frontend fixes were deployed on 24 Dec (merge `9b8cc1e`). A phone can still hold an older saved copy. Open a sample and read the message above the picture:
 - "With TalkBack, double-tap and hold, then drag..." = build with the fixes.
 - "Drag one finger to feel the diagram, or press Help any time." = older build.
 
