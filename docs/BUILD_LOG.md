@@ -5350,3 +5350,4 @@ Phone results on fix/pre-bpa. Phone: <model>, Android <version>
 No model, Android version or pass/fail was filled in, so no step is recorded as phone-tested. The owner approved the release anyway.
 - Rollback targets before the release: main 2814701; live API commit 34ac3aa; live frontend bundle index-BpzCdyp4.js.
 - 2026-12-24 — Release: fix/pre-bpa merged to main as 9b8cc1e and pushed (Claude Code). Vercel served the new bundle within about 1 minute. Render still reported 34ac3aa after 7 minutes and needs a manual deploy. No live phone check yet.
+- 2026-12-25 — Render did not auto-deploy. Deploy of 9b8cc1e triggered through the Render MCP server with the owner's OK (Claude Code). API status reports 9b8cc1e, health 200, CORS allows the frontend. Rollback target 34ac3aa. No photo or phone check yet.
