@@ -678,6 +678,8 @@ export function Explore({
   const walkSpeechRef = useRef<boolean>(false);
   const walkTouchSpokenRef = useRef<boolean>(false);
   const coverageSpeechRef = useRef<boolean>(false);
+  /** The corner the guide just reached; `last` is the newest line of its arrival speech. */
+  const arrivalRef = useRef<{ id: string; last: string; named: boolean } | null>(null);
   const readTableSpeechRef = useRef<boolean>(false);
   const coverageCompletedRef = useRef<boolean>(false);
   const coverageCompletedSpokenNowRef = useRef<boolean>(false);
@@ -768,7 +770,11 @@ export function Explore({
     return false;
   }, [drivers.speech]);
 
+  /** False once anything else has been said. */
+  const isArrivalLatest = (): boolean => arrivalRef.current?.last === lastSpokenRef.current;
+
   const isAskAnswerSpeaking = (): boolean => {
+    if (isArrivalLatest() && isSpeechSpeaking()) return true;
     if (
       !askAnswerSpeakingRef.current &&
       !walkSpeechRef.current &&
@@ -2502,6 +2508,8 @@ export function Explore({
         const msg = t('guide.arrived').replace('{label}', resolvedLabel);
         setStatusMessage(msg);
         lastSpokenRef.current = msg;
+        const corner = sceneRef.current.points?.find((p) => p.x === target.x && p.y === target.y);
+        arrivalRef.current = corner ? { id: corner.id, last: msg, named: false } : null;
         markSpeechStart();
       },
       onStopped: (_reason) => {
@@ -2805,7 +2813,22 @@ export function Explore({
     const hasCoverageCompletion = coverageCompletedSpokenNowRef.current;
     coverageCompletedSpokenNowRef.current = false;
     const joined = moveEffects.find((e) => e.kind === 'speak');
-    if (joined?.kind === 'speak') {
+    // The corner's own sentence waits for "Arrived at ..."; finger jitter then does not repeat it.
+    const arrival =
+      isArrivalLatest() &&
+      moveResult.target.kind === 'vertex' &&
+      moveResult.target.id === arrivalRef.current?.id
+        ? arrivalRef.current
+        : null;
+    const queueCorner = arrival !== null && !arrival.named;
+    const skipCorner = arrival !== null && arrival.named && isSpeechSpeaking();
+    if (joined?.kind === 'speak' && !skipCorner) {
+      if (queueCorner) {
+        arrival.named = true;
+        arrival.last = joined.text;
+      } else {
+        arrivalRef.current = null;
+      }
       askAnswerSpeakingRef.current = false;
       walkSpeechRef.current = hasWalkSpeech;
       coverageSpeechRef.current = false;
@@ -2817,7 +2840,11 @@ export function Explore({
       }
     }
     proximityState.current = moveResult.proximityState;
-    runEffects(moveEffects, drivers, lang);
+    const holdSpeech = queueCorner || skipCorner;
+    runEffects(holdSpeech ? moveEffects.filter((e) => e.kind !== 'speak') : moveEffects, drivers, lang);
+    if (queueCorner && joined?.kind === 'speak') {
+      drivers.speech.speak(joined.text, lang, { queue: true });
+    }
 
     if (
       hasCoverageCompletion &&
@@ -2833,6 +2860,7 @@ export function Explore({
       } catch {
         // speech is best-effort
       }
+      if (arrivalRef.current !== null && isArrivalLatest()) arrivalRef.current.last = completeText;
       lastSpokenRef.current = completeText;
       setStatusMessage(completeText);
     }
@@ -3177,7 +3205,8 @@ export function Explore({
       pageEdgeState.current = initialPageEdgeState();
       guideController.current.move(norm, now);
       scheduleDraw(view, coords);
-      return;
+      if (guideController.current.isGuiding() || arrivalRef.current === null) return;
+      primaryPointerId.current = null;
     }
 
     // GT-04: Self-heal if the tracked primary pointer is not in activePointers
