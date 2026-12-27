@@ -50,7 +50,7 @@ import type { PulseKind } from '../drivers/haptics';
 import { leaveExploreEntry, onBack as subscribeBack, pushExploreEntry } from '../drivers/navigation';
 import { askErrorMessage, AskManager, LISTENING_BEEP_HZ, LISTENING_BEEP_MS, type AskOutcome } from '../flow/ask';
 import type { GuideTarget } from '../api/ask';
-import { isGuideActive, isHuntEnvOn } from '../config/features';
+import { isGuideActive, isGuideEnvOn, isHuntEnvOn } from '../config/features';
 import { huntWalk } from '../core/hunt';
 import { cappedDpr, reconcileCanvasBox, type CanvasBox } from '../flow/canvasSize';
 import { GuideController } from '../flow/guide';
@@ -68,6 +68,7 @@ import {
   whereAmI,
 } from '../flow/commands';
 import { drawBackSpeech } from '../flow/drawBack';
+import { mistakeTarget } from '../flow/findMistake';
 import { buildSketch } from '../core/sketch';
 import { sketchSummaryText } from '../flow/sketch';
 import { playSketch, type SketchPlayback } from '../drivers/sketchPlayer';
@@ -1534,6 +1535,7 @@ export function Explore({
     }
 
     guideController.current?.stop('user');
+    setOfferedTarget(null);
     clearWalkInterval();
     walkRef.current = initialWalkState();
     walkSpeechRef.current = false;
@@ -1584,7 +1586,11 @@ export function Explore({
       return;
     }
 
-    const msg = joinAnnouncements([drawBackSpeech(v), t('drawBack.restored')]);
+    const target = isGuideEnvOn() ? mistakeTarget(sceneRef.current, v) : null;
+    setOfferedTarget(target);
+    const lines = [drawBackSpeech(v), t('drawBack.restored')];
+    if (target) lines.push(t('ask.guideOffer'));
+    const msg = joinAnnouncements(lines);
     if (v.status === 'graded' && v.errors.length === 0) {
       try {
         drivers.audio.playEarcon?.('success');
@@ -1654,7 +1660,8 @@ export function Explore({
     // Check if recognized phrase is an Explore voice command
     const cmd = parseExploreCommand(transcript, {
       isGuideActive: isGuide,
-      isWalkActive: isWalk,
+      // Only lets "stop" through: Guide me can run with the Guide setting off.
+      isWalkActive: isWalk || Boolean(guideController.current?.isGuiding()),
       isDrawActive: drawActiveRef.current,
       hasBars: (scene.bars?.length ?? 0) > 0,
       scene,
@@ -4174,7 +4181,7 @@ export function Explore({
       <footer className={`gt-explore__footer${showTextFallback || rangeOpen ? ' gt-explore__footer--typing' : ''}`}>
         <div className={`gt-explore__actions${drawActive ? ' gt-explore__actions--drawing' : ''}`}>
             <>
-              {offeredTarget && isGuideActive() && (
+              {offeredTarget && isGuideEnvOn() && (
                 <AccessibleButton
                   data-testid="explore-guide-me"
                   className="gt-control gt-btn gt-btn--primary gt-explore__guide-me"
