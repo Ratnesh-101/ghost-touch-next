@@ -5358,3 +5358,12 @@ No model, Android version or pass/fail was filled in, so no step is recorded as 
 - Known issue: bar charts still cut off "Arrived at Q2".
 - Open, from the agy review, not fixed. Reproduced with temporary tests: (a) after arriving outside the corner's touch area, a later tap on that corner is not silenced by lifting; (b) the same after a scene change; (c) on a corner lying on an axis, moving 26 px off it across the axis cuts "Arrived at C." with "y-axis". Not reproduced: "Centre." cutting off the arrival. Confirmed by reading: arrivalSpeech test 8 passes if only one of its two lines is heard after Back. Not tested: a stale arrival kept by "You have felt every part."
 - Not phone-tested.
+
+## 2026-12-28 — Arrival speech follow-up fix (branch feat/find-my-mistake)
+- Claude Code wrote this fix in Explore.tsx and its tests: the arrival state now ends on lift, on any new touch, when the first finger lifts while another stays down, and on a scene change; an axis name crossed while the arrival is being said is skipped and does not count as spoken. ASI:One wrote the earlier edge tests and the changelog. Adaption's edge-test task failed with HTTP 502.
+- This closes the open items (a), (b) and (c) above. "You have felt every part." did not cut off the arrival, so nothing changed for it. arrivalSpeech test 8 now fails if either line is heard after Back.
+- agy reviewed the first version of the fix and found two problems, both fixed here. The final version was not reviewed by agy.
+- Checks: targeted tests 384 passed; full frontend suite from frontend/ with --maxWorkers=2: 4488 passed, 1 todo; build OK after removing an unused variable in one test (arrivalSpeech 72 passed afterwards).
+- Open: bar charts still cut off "Arrived at Q2".
+- Open, two fingers, seen by reading the code and not tested: after a second finger touches the screen during "Arrived at C.", lifting the resting finger can cut the sentence short.
+- Not phone-tested.

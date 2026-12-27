@@ -240,7 +240,8 @@ describe.each<Lang>(['en', 'hi', 'gu'])('arrival speech (%s)', (lang) => {
       expect(rig.onBack).toHaveBeenCalledTimes(1);
       expect(synth.cut).toEqual(expect.arrayContaining([arrived(), corner('C')]));
       rig.advance(6000);
-      expect(synth.heard).toEqual(expect.not.arrayContaining([arrived(), corner('C')]));
+      expect(synth.heard).not.toContain(arrived());
+      expect(synth.heard).not.toContain(corner('C'));
       expect(synth.heard.at(-1)).toBe('Next screen');
     });
   });
@@ -318,7 +319,7 @@ describe.each<Lang>(['en', 'hi', 'gu'])('arrival speech (%s)', (lang) => {
     });
   });
 
-  it('13. "You have felt every part." joins the queue and jitter does not cut it', async () => {
+  it.each(['move', 'touch-down'])('13. "You have felt every part." joins the queue and cuts nothing (%s)', async (how) => {
     await withExplore({ scene: triangle }, async (rig) => {
       const A = [0.25, 0.25] as const;
       // Every part except corner C.
@@ -332,7 +333,8 @@ describe.each<Lang>(['en', 'hi', 'gu'])('arrival speech (%s)', (lang) => {
       }
       at(rig, 'up', A);
       const synth = await guideToC(rig);
-      moveToC(rig);
+      if (how === 'move') moveToC(rig);
+      else at(rig, 'down', C);
       synth.cut = [];
       rig.advance(600);
       at(rig, 'move', C, 0, -26);
@@ -341,6 +343,150 @@ describe.each<Lang>(['en', 'hi', 'gu'])('arrival speech (%s)', (lang) => {
       rig.advance(8000);
       expect(synth.cut).toEqual([]);
       expect(synth.heard.slice(-3)).toEqual([arrived(), corner('C'), t('coverage.complete')]);
+    });
+  });
+
+  /** A canvas big enough that the arrive radius reaches beyond the corner's 22 px area. */
+  function useBigCanvas() {
+    const side = 1000;
+    HTMLCanvasElement.prototype.getBoundingClientRect = () =>
+      ({ x: 0, y: 0, left: 0, top: 0, right: side, bottom: side, width: side, height: side, toJSON: () => ({}) }) as DOMRect;
+    const scale = (side - 48) / SIZE;
+    return (rig: Rig, kind: 'down' | 'move' | 'up', [x, y]: readonly [number, number], dx = 0, dy = 0) =>
+      at(rig, kind, [x * scale, y * scale], dx, dy);
+  }
+
+  it('14. after arriving beside C, a later tap on C stops talking on lift', async () => {
+    const big = useBigCanvas();
+    await withExplore({ scene: triangle }, async (rig) => {
+      const synth = await guideToC(rig);
+      big(rig, 'down', [0.6, 0.3]);
+      rig.advance(3000);
+      // Below and left of C: inside the arrive radius, outside the corner, on no line.
+      big(rig, 'move', C, -28, 28);
+      rig.advance(200);
+      big(rig, 'up', C, -28, 28);
+      rig.advance(6000);
+      expect(synth.heard).toContain(arrived());
+      expect(about(synth.heard, 'C')).toEqual([]);
+      synth.cut = [];
+      big(rig, 'down', C);
+      rig.advance(100);
+      big(rig, 'up', C);
+      rig.advance(6000);
+      expect(about(synth.cut, 'C')).toHaveLength(1);
+      expect(about(synth.heard, 'C')).toEqual([]);
+    });
+  });
+
+  it('15. a scene change ends the arrival, so C then cuts in as usual', async () => {
+    const big = useBigCanvas();
+    await withExplore({ scene: triangle }, async (rig) => {
+      const synth = await guideToC(rig);
+      big(rig, 'down', [0.6, 0.3]);
+      rig.advance(3000);
+      big(rig, 'move', C, -28, 28);
+      expect(synth.speaking).toBe(true);
+      await rig.rerender({ ...triangle, title: 'Another triangle' });
+      rig.advance(100);
+      big(rig, 'move', C);
+      expect(synth.cut).toContain(arrived());
+      expect(rig.speak.mock.calls.some((c) => (c[2] as { queue?: boolean } | undefined)?.queue)).toBe(false);
+    });
+  });
+
+  it.each([
+    ['left, onto the y axis', -26, 0],
+    ['down, onto the x axis', 0, 26],
+  ])('16. moving off C %s does not cut "Arrived at C."', async (_where, dx, dy) => {
+    const scene = { ...triangle, axes: { x_axis_y: C[1], y_axis_x: C[0] } } as DiagramScene;
+    await withExplore({ scene }, async (rig) => {
+      const synth = await guideToC(rig);
+      moveToC(rig);
+      synth.cut = [];
+      rig.advance(700);
+      at(rig, 'move', C, dx, dy);
+      rig.advance(200);
+      at(rig, 'move', C);
+      rig.advance(9000);
+      expect(synth.cut).toEqual([]);
+      expect(count(synth.heard, arrived())).toBe(1);
+      expect(about(synth.heard, 'C')).toHaveLength(1);
+    });
+  });
+
+  const FAR = [0.6, 0.3] as const;
+  const queued = (rig: Rig) => rig.speak.mock.calls.some((c) => (c[2] as { queue?: boolean } | undefined)?.queue);
+
+  it('17. a skipped axis name does not count as spoken', async () => {
+    const scene = { ...triangle, axes: { x_axis_y: C[1], y_axis_x: C[0] } } as DiagramScene;
+    await withExplore({ scene }, async (rig) => {
+      await guideToC(rig);
+      moveToC(rig);
+      rig.advance(2000);
+      rig.clearCalls();
+      at(rig, 'move', C, -26, 0); // skipped: the arrival is still being said
+      rig.advance(100);
+      at(rig, 'move', C);
+      expect(rig.spoken().join(' ')).not.toContain(t('explore.yAxis'));
+      rig.advance(1100); // the sentences have ended, less than 2 s after the skip
+      at(rig, 'move', C, 26, 0);
+      expect(rig.spoken().join(' ')).toContain(t('explore.yAxis'));
+    });
+  });
+
+  it('18. a new touch by a second finger ends the arrival', async () => {
+    const big = useBigCanvas();
+    await withExplore({ scene: triangle }, async (rig) => {
+      const synth = await guideToC(rig);
+      big(rig, 'down', FAR);
+      rig.advance(3000);
+      big(rig, 'move', C, -28, 28);
+      expect(rig.spoken()).toContain(arrived());
+      rig.down(900, 100, 2);
+      rig.advance(100);
+      rig.up(900, 100, 2);
+      big(rig, 'move', C);
+      expect(synth.cut).toContain(arrived());
+      expect(queued(rig)).toBe(false);
+    });
+  });
+
+  it('19. lifting the arriving finger while another stays down ends the arrival', async () => {
+    useBigCanvas();
+    await withExplore({ scene: triangle }, async (rig) => {
+      const synth = await guideToC(rig);
+      const scale = 952 / SIZE;
+      const first = [FAR[0] * SIZE * scale, FAR[1] * SIZE * scale] as const;
+      const beside = [C[0] * SIZE * scale - 28, C[1] * SIZE * scale + 28] as const;
+      rig.down(first[0], first[1], 1);
+      rig.down(first[0] + 40, first[1], 2); // the guide now follows finger 2
+      rig.move(first[0] + 100, first[1], 2); // drifting cancels the two-finger long-press (Ask)
+      rig.advance(3000);
+      rig.move(beside[0], beside[1], 2);
+      expect(rig.spoken()).toContain(arrived());
+      rig.advance(100);
+      rig.up(beside[0], beside[1], 2); // finger 1 is promoted
+      rig.advance(100);
+      rig.move(C[0] * SIZE * scale, C[1] * SIZE * scale, 1);
+      expect(synth.cut).toContain(arrived());
+      expect(queued(rig)).toBe(false);
+    });
+  });
+
+  it('20. a brief second-finger touch while the first rests on C cuts and repeats nothing', async () => {
+    await withExplore({ scene: triangle }, async (rig) => {
+      const synth = await guideToC(rig);
+      moveToC(rig);
+      synth.cut = [];
+      rig.advance(300);
+      rig.down(300, 40, 2);
+      rig.advance(100);
+      rig.up(300, 40, 2);
+      rig.advance(6000);
+      expect(synth.cut).toEqual([]);
+      expect(count(synth.heard, arrived())).toBe(1);
+      expect(about(synth.heard, 'C')).toEqual([corner('C')]);
     });
   });
 });

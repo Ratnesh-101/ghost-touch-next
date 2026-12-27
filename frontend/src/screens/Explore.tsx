@@ -972,6 +972,7 @@ export function Explore({
   useEffect(() => {
     if (prevSceneRef.current !== scene) {
       prevSceneRef.current = scene;
+      arrivalRef.current = null;
       readTableSpeechRef.current = false;
       activeRangeRef.current = null;
       setActiveRange(null);
@@ -2742,6 +2743,7 @@ export function Explore({
     }
 
     // Pace axis crossings (Lane A7)
+    const axisWordsBefore = speechPacingState.current.lastAxisWords;
     const pacedAxisCrossings: string[] = [];
     for (const axisText of moveResult.axisCrossings) {
       const paced = paceSpeech(speechPacingState.current, {
@@ -2822,7 +2824,14 @@ export function Explore({
         : null;
     const queueCorner = arrival !== null && !arrival.named;
     const skipCorner = arrival !== null && arrival.named && isSpeechSpeaking();
-    if (joined?.kind === 'speak' && !skipCorner) {
+    // An axis name alone, crossed on leaving the corner, is skipped while the arrival is being said.
+    const skipAxis =
+      pacedAxisCrossings.length > 0 &&
+      extraAnnouncements.length + edgeAnnouncements.length + compassAnnouncements.length === 0 &&
+      !pacedEffects.some((e) => e.kind === 'speak') &&
+      isArrivalLatest() &&
+      isSpeechSpeaking();
+    if (joined?.kind === 'speak' && !skipCorner && !skipAxis) {
       if (queueCorner) {
         arrival.named = true;
         arrival.last = joined.text;
@@ -2839,8 +2848,12 @@ export function Explore({
         setStatusMessage(joined.text);
       }
     }
+    // A skipped axis name was never said, so it must not count against the next real crossing.
+    if (skipAxis || (skipCorner && pacedAxisCrossings.length > 0)) {
+      speechPacingState.current = { ...speechPacingState.current, lastAxisWords: axisWordsBefore };
+    }
     proximityState.current = moveResult.proximityState;
-    const holdSpeech = queueCorner || skipCorner;
+    const holdSpeech = queueCorner || skipCorner || skipAxis;
     runEffects(holdSpeech ? moveEffects.filter((e) => e.kind !== 'speak') : moveEffects, drivers, lang);
     if (queueCorner && joined?.kind === 'speak') {
       drivers.speech.speak(joined.text, lang, { queue: true });
@@ -3182,6 +3195,9 @@ export function Explore({
     const now = performance.now();
     const view = viewportRef.current;
     const lang = LANG_BCP47[getLang()] ?? 'en-IN';
+
+    // Any new touch ends an earlier arrival.
+    arrivalRef.current = null;
 
     // Track active pointer for gesture detection
     activePointers.current.set(e.pointerId, {
@@ -3562,6 +3578,7 @@ export function Explore({
       if (promotedPointerId !== null && promotedCoords !== null) {
         // Promote oldest surviving pointer to primary (Finding 14, Requirement 4.8)
         primaryPointerId.current = promotedPointerId;
+        arrivalRef.current = null;
         directionsSettingRef.current = getStoredDirectionsSetting();
         findingSoundSettingRef.current = getStoredFindingSoundSetting();
         graphScanSettingRef.current = getStoredGraphScanSetting();
@@ -3670,6 +3687,7 @@ export function Explore({
             }
           }, 300);
         }
+        arrivalRef.current = null;
       }
     }
   };
