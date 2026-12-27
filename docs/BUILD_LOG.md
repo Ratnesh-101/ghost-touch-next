@@ -5351,3 +5351,10 @@ No model, Android version or pass/fail was filled in, so no step is recorded as 
 - Rollback targets before the release: main 2814701; live API commit 34ac3aa; live frontend bundle index-BpzCdyp4.js.
 - 2026-12-24 — Release: fix/pre-bpa merged to main as 9b8cc1e and pushed (Claude Code). Vercel served the new bundle within about 1 minute. Render still reported 34ac3aa after 7 minutes and needs a manual deploy. No live phone check yet.
 - 2026-12-25 — Render did not auto-deploy. Deploy of 9b8cc1e triggered through the Render MCP server with the owner's OK (Claude Code). API status reports 9b8cc1e, health 200, CORS allows the frontend. Rollback target 34ac3aa. No photo or phone check yet.
+
+## 2026-12-28 — Find my mistake and arrival speech (branch feat/find-my-mistake, not pushed)
+- Who wrote what: Claude Duet wrote both patches (mistakeTarget, the Explore.tsx changes and their tests). ASI:One wrote findMistake.edge.test.ts (6 tests) and a changelog draft (kept in .swarm, not committed). Adaption wrote nothing for this feature: its model provider returned HTTP 502 three times on the edge-test task. agy (gemini-helium-high) reviewed. Claude Code applied, ran, checked and logged.
+- Checks: targeted tests 320 passed; build OK. Full frontend suite: 4436 passed, 9 failed, 1 todo, plus 1 file that failed to load. All 9 were timeouts under load; their files passed alone on this branch and on main. The load failure (host.screen.oracle) was from running outside frontend/; from frontend/ it passed 10/10 on both.
+- Known issue: bar charts still cut off "Arrived at Q2".
+- Open, from the agy review, not fixed. Reproduced with temporary tests: (a) after arriving outside the corner's touch area, a later tap on that corner is not silenced by lifting; (b) the same after a scene change; (c) on a corner lying on an axis, moving 26 px off it across the axis cuts "Arrived at C." with "y-axis". Not reproduced: "Centre." cutting off the arrival. Confirmed by reading: arrivalSpeech test 8 passes if only one of its two lines is heard after Back. Not tested: a stale arrival kept by "You have felt every part."
+- Not phone-tested.
