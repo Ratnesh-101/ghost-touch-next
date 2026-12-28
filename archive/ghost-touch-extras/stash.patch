@@ -1,0 +1,237 @@
+diff --git a/backend/.env.example b/backend/.env.example
+index 6f575d4..7688a1d 100644
+--- a/backend/.env.example
++++ b/backend/.env.example
+@@ -87,3 +87,6 @@ ALLOWED_ORIGINS=http://localhost:5173
+ 
+ # Port for local development (Render sets $PORT automatically in production)
+ PORT=8000
++
++# Check graph drawings against the ink in the photo (T-IW). Set to 0 to turn it off.
++INK_CHECK_ENABLED=1
+diff --git a/backend/app/ask.py b/backend/app/ask.py
+index 07185a7..a0ade59 100644
+--- a/backend/app/ask.py
++++ b/backend/app/ask.py
+@@ -301,6 +301,7 @@ def compact_scene(scene: DiagramScene, drop_coordinates: bool = False) -> dict[s
+                 compact_polylines.append(poly.model_dump(exclude_none=True))
+         compact["polylines"] = compact_polylines
+ 
++    compact.pop("ink_check", None)
+     return compact
+ 
+ 
+diff --git a/backend/app/main.py b/backend/app/main.py
+index ac7b391..195ef3c 100644
+--- a/backend/app/main.py
++++ b/backend/app/main.py
+@@ -50,6 +50,7 @@ from app.raw_mode import RawModeError, build_raw_scene
+ from app.scene_cache import image_key, scene_cache
+ from app.schema import DiagramScene
+ from app.validate import ValidationResult, validate_scene
++from app.verify_ink import check_ink
+ from app.vision import (
+     GeminiProvider,
+     ProviderChain,
+@@ -798,7 +799,18 @@ async def process_scene(
+             ai_budget = max(0.05, total_deadline * 0.7)
+         ai_deadline = start_time + ai_budget
+ 
+-        def ai_payload(scene: Any, provider: str, note: str = "") -> dict[str, Any]:
++        async def ai_payload(scene: Any, provider: str, note: str = "") -> dict[str, Any]:
++            if getattr(scene, "kind", None) == "function_graph":
++                ink_start = time.monotonic()
++                verdict = None
++                try:
++                    verdict = await asyncio.to_thread(check_ink, image_bytes, scene)
++                    scene = scene.model_copy(update={"ink_check": verdict})
++                except Exception as exc:
++                    logger.info("ink_check skipped on error: %s", exc)
++                ink_ms = int((time.monotonic() - ink_start) * 1000)
++                logger.info("ink_check verdict=%s elapsed_ms=%d", verdict, ink_ms)
++
+             # A8: Return 'ai' to client; provider name kept in server logs only
+             response.headers["X-Vision-Provider"] = "ai"
+             elapsed_ms = int((time.monotonic() - start_time) * 1000)
+@@ -826,8 +838,8 @@ async def process_scene(
+                     # A traced curve is imprecise: read the equation and sample it ourselves.
+                     sampled = await sampled_graph_scene()
+                     if sampled is not None:
+-                        return ai_payload(sampled, used, " (equation route)"), ""
+-                return ai_payload(result.scene, used), ""
++                        return await ai_payload(sampled, used, " (equation route)"), ""
++                return await ai_payload(result.scene, used), ""
+ 
+             # One validation retry on the same provider that answered
+             remaining = ai_deadline - time.monotonic()
+@@ -845,12 +857,12 @@ async def process_scene(
+             )
+             retry_result = validator(retry_raw)
+             if retry_result.scene is not None:
+-                return ai_payload(retry_result.scene, used, " (after retry)"), ""
++                return await ai_payload(retry_result.scene, used, " (after retry)"), ""
+ 
+             # Last attempt before Raw Mode: it may be a function graph the tracer could not draw.
+             rescued = await sampled_graph_scene()
+             if rescued is not None:
+-                return ai_payload(rescued, used, " (equation rescue)"), ""
++                return await ai_payload(rescued, used, " (equation rescue)"), ""
+             return None, "invalid"
+ 
+         async def sampled_graph_scene() -> Any | None:
+diff --git a/backend/app/schema.py b/backend/app/schema.py
+index f343fc2..e0c98c3 100644
+--- a/backend/app/schema.py
++++ b/backend/app/schema.py
+@@ -99,6 +99,12 @@ class DiagramScene(BaseModel):
+         allow_inf_nan=False,
+         description="Aspect ratio (width / height) of the diagram's bounding box",
+     )
++    ink_check: Literal["match", "mismatch"] | None = Field(
++        default=None,
++        description="Server-only ink check of function_graph curves against the photo. "
++        "'mismatch' = the drawn curve does not follow the ink; null = not checked or unsure. "
++        "Never a claim that the diagram is correct.",
++    )
+ 
+     @model_validator(mode="after")
+     def _check_invariants(self) -> DiagramScene:
+diff --git a/backend/app/validate.py b/backend/app/validate.py
+index 2cb7899..e10309c 100644
+--- a/backend/app/validate.py
++++ b/backend/app/validate.py
+@@ -664,6 +664,9 @@ def validate_scene(raw: str | dict[str, Any]) -> ValidationResult:
+             scene=None, errors=[f"Expected JSON object, got {type(data).__name__}"]
+         )
+ 
++    # Server-only field: clients, shared links, and the model may never set ink_check.
++    data.pop("ink_check", None)
++
+     errors: list[str] = []
+ 
+     # Meta-tracking for F5 (referenced element drop prevention)
+diff --git a/frontend/src/App.tsx b/frontend/src/App.tsx
+index 39e7d56..423ef69 100644
+--- a/frontend/src/App.tsx
++++ b/frontend/src/App.tsx
+@@ -930,17 +930,21 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
+     if (viewRef.current.screen !== 'correct') return;
+     correctDirty.current = false;
+     leaveCorrectEntry();
+-    lastExploreScene.current = scene;
+-    const exploreMsg = exploreAnnouncement(scene, 'ai');
++    const { ink_check: _inkCheck, ...cleanedScene } = scene as DiagramScene & {
++      ink_check?: unknown;
++    };
++    const nextScene: DiagramScene = cleanedScene;
++    lastExploreScene.current = nextScene;
++    const exploreMsg = exploreAnnouncement(nextScene, 'ai');
+     const prefix = notice ?? t('correct.saved');
+     const spokenAnnounced = `${prefix} ${exploreMsg}`;
+     drivers.speech.speak(spokenAnnounced, LANG_BCP47[currentLang]);
+     setView({
+       screen: 'explore',
+-      scene,
++      scene: nextScene,
+       announced: makeExploreAnnounced(spokenAnnounced),
+     });
+-    void saveDiagram(scene);
++    void saveDiagram(nextScene);
+   };
+ 
+   const handleCancelCorrect = (): void => {
+diff --git a/frontend/src/flow/navigation.ts b/frontend/src/flow/navigation.ts
+index 30469cf..f5e9833 100644
+--- a/frontend/src/flow/navigation.ts
++++ b/frontend/src/flow/navigation.ts
+@@ -95,6 +95,11 @@ export function rawReasonSentence(reason?: RawReason | string | null): string {
+   return t(`raw.reason.${mapped}`);
+ }
+ 
++/** Whether the backend ink-check flagged a mismatch between the curve and the page. */
++export function inkMismatch(scene: DiagramScene): boolean {
++  return (scene as { ink_check?: unknown }).ink_check === 'mismatch';
++}
++
+ export interface ExploreAnnouncementOptions {
+   honestTitle?: boolean;
+   rawReason?: RawReason | string;
+@@ -138,7 +143,26 @@ export function exploreAnnouncement(
+   const hint = `${t('host.explore.next')} ${t('explore.backHint')}`;
+   const isRaw = mode === 'raw' || scene.kind === 'unknown';
+   const overview = isRaw ? '' : buildOverview(scene, name);
+-  const lead = overview.length > 0 ? overview : name;
++  const inkWarn =
++    mode === 'ai' && !isRaw && !isShared && inkMismatch(scene) ? t('ink.mismatch') : '';
++  let lead: string;
++  if (overview.length > 0) {
++    if (inkWarn) {
++      const trimmedName = name.trim();
++      if (trimmedName !== '' && overview.startsWith(trimmedName)) {
++        const rest = overview.slice(trimmedName.length).replace(/^[.\s]+/, '');
++        lead = rest
++          ? joinAnnouncements([trimmedName, inkWarn, rest])
++          : joinAnnouncements([trimmedName, inkWarn]);
++      } else {
++        lead = joinAnnouncements([inkWarn, overview]);
++      }
++    } else {
++      lead = overview;
++    }
++  } else {
++    lead = inkWarn ? joinAnnouncements([name, inkWarn]) : name;
++  }
+ 
+   const resolvedRawReason = rawReason ?? options?.rawReason;
+ 
+diff --git a/frontend/src/i18n/index.ts b/frontend/src/i18n/index.ts
+index f8d5567..4269147 100644
+--- a/frontend/src/i18n/index.ts
++++ b/frontend/src/i18n/index.ts
+@@ -773,6 +773,7 @@ const en: Record<string, string> = {
+   'camera.notReady': 'The camera is still starting. Try again in a moment.',
+   'camera.denied': 'Camera permission was blocked. Press Take photo again to use the phone camera app instead.',
+   'camera.failed': 'The camera could not start. Press Take photo again to use the phone camera app instead.',
++  'ink.mismatch': 'This curve may not match the page.',
+ };
+ 
+ // TODO-REVIEW: machine-translated strings for Hindi
+@@ -1486,6 +1487,7 @@ const hi: Record<string, string> = {
+   'camera.notReady': 'कैमरा अभी शुरू हो रहा है। थोड़ी देर में फिर कोशिश करें।',
+   'camera.denied': 'कैमरे की अनुमति रोकी गई। फ़ोन का कैमरा ऐप इस्तेमाल करने के लिए फोटो लें फिर से दबाएं।',
+   'camera.failed': 'कैमरा शुरू नहीं हो सका। फ़ोन का कैमरा ऐप इस्तेमाल करने के लिए फोटो लें फिर से दबाएं।',
++  'ink.mismatch': 'यह वक्र शायद पेज से मेल न खाए।',
+ };
+ 
+ // TODO-REVIEW: machine-translated strings for Gujarati
+@@ -2200,6 +2202,7 @@ const gu: Record<string, string> = {
+   'camera.notReady': 'કેમેરા હજી શરૂ થઈ રહ્યો છે. થોડી વારમાં ફરી પ્રયાસ કરો.',
+   'camera.denied': 'કેમેરાની પરવાનગી અવરોધિત છે. ફોનની કેમેરા એપ વાપરવા માટે ફરીથી ફોટો લો દબાવો.',
+   'camera.failed': 'કેમેરા શરૂ થઈ શક્યો નહીં. ફોનની કેમેરા એપ વાપરવા માટે ફરીથી ફોટો લો દબાવો.',
++  'ink.mismatch': 'આ વક્ર કદાચ પાના સાથે મેળ ન ખાય.',
+ };
+ 
+ /**
+diff --git a/frontend/src/types/scene.gen.ts b/frontend/src/types/scene.gen.ts
+index ed318dd..8cb5332 100644
+--- a/frontend/src/types/scene.gen.ts
++++ b/frontend/src/types/scene.gen.ts
+@@ -20,6 +20,10 @@ export type YBase = number;
+ export type YTop = number;
+ export type Bars = Bar[];
+ export type Facts = string[];
++/**
++ * Server-only ink check of function_graph curves against the photo. 'mismatch' = the drawn curve does not follow the ink; null = not checked or unsure. Never a claim that the diagram is correct.
++ */
++export type InkCheck = ("match" | "mismatch") | null;
+ export type Kind = "geometry" | "function_graph" | "bar_chart" | "unknown";
+ export type Id1 = string;
+ export type Label1 = string | null;
+@@ -46,6 +50,7 @@ export interface DiagramScene {
+   axes?: Axes | null;
+   bars?: Bars;
+   facts?: Facts;
++  ink_check?: InkCheck;
+   kind: Kind;
+   points?: Points;
+   polylines?: Polylines;
