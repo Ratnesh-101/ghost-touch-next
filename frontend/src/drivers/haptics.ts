@@ -41,6 +41,11 @@ export function fallbackPulse(pattern: readonly number[]): number {
   return Math.max(on, MIN_FALLBACK_PULSE_MS);
 }
 
+/** True when a pattern has at least one positive "on" entry (even index). */
+function hasOnEntry(pattern: readonly number[]): boolean {
+  return pattern.some((ms, i) => i % 2 === 0 && ms > 0);
+}
+
 export class WebHapticDriver implements HapticDriver {
   readonly supported: boolean;
   private last: boolean | null = null;
@@ -60,7 +65,9 @@ export class WebHapticDriver implements HapticDriver {
       return false;
     }
     let ok = this.tryVibrate(host, pattern);
-    if (!ok && Array.isArray(pattern)) {
+    // Only fall back when the pattern actually buzzes. A cancel pattern ([] or [0])
+    // has no "on" entry, so a rejected cancel must not become a 100 ms buzz.
+    if (!ok && Array.isArray(pattern) && hasOnEntry(pattern)) {
       // Some Android builds (Samsung/OnePlus) reject or silently drop array
       // patterns. Fall back to one solid pulse so corners are still felt.
       ok = this.tryVibrate(host, fallbackPulse(pattern));

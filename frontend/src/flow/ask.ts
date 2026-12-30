@@ -85,6 +85,8 @@ export interface AskDeps {
   speech: SpeechDriver;
   scene: DiagramScene;
   lang?: string;
+  /** The question came from the text box, so failures use the typed wording (press Send again). */
+  typed?: boolean;
   /** Say aloud and display in status text. */
   say: (text: string) => void;
   onStatusChange?: (status: string) => void;
@@ -413,6 +415,10 @@ export class AskManager {
       ) {
         return { kind: 'cancelled' };
       }
+      // The driver cancels the microphone itself when the page is hidden: end silently.
+      if (!budgetExceeded && err instanceof ListenError && err.reason === 'cancelled') {
+        return { kind: 'cancelled' };
+      }
       try {
         deps.audio.playEarcon?.('error');
       } catch {
@@ -536,7 +542,7 @@ export class AskManager {
         // non-fatal
       }
       const finalErr = budgetExceeded ? new AskRequestError('timeout') : err;
-      const message = askErrorMessage(finalErr);
+      const message = askErrorMessage(finalErr, undefined, undefined, { typed: deps.typed });
       try {
         deps.say(message);
       } catch {

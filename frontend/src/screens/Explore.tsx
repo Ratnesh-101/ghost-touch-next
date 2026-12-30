@@ -45,7 +45,7 @@ import {
 } from '../core/coverage';
 import { speakableName } from '../core/speakable';
 import { highlightFor, type Highlight } from '../core/highlight';
-import { FallbackHapticDriver, getStoredHighContrastSetting, runEffects, runProximityEffects, type Drivers } from '../drivers';
+import { FallbackHapticDriver, getStoredHighContrastSetting, ListenError, runEffects, runProximityEffects, type Drivers } from '../drivers';
 import type { PulseKind } from '../drivers/haptics';
 import { leaveExploreEntry, onBack as subscribeBack, pushExploreEntry } from '../drivers/navigation';
 import { askErrorMessage, AskManager, LISTENING_BEEP_HZ, LISTENING_BEEP_MS, type AskOutcome } from '../flow/ask';
@@ -2002,6 +2002,11 @@ export function Explore({
         transcript = await drivers.speech.listen(lang);
       } catch (err: unknown) {
         if (leaving.current) return;
+        // The page was hidden mid-listen: not a failure, so no error sound or text box.
+        if (err instanceof ListenError && err.reason === 'cancelled') {
+          setStatusMessage(lastSpokenRef.current);
+          return;
+        }
         try {
           drivers.audio.playEarcon?.('error');
           markSpeechStart();
@@ -2136,6 +2141,7 @@ export function Explore({
     let outcome: AskOutcome | null = null;
     try {
       outcome = await askManager.current.submitTextAsk(q, {
+        typed: true,
         audio: drivers.audio,
         speech: drivers.speech,
         scene,
@@ -4085,6 +4091,10 @@ export function Explore({
       applyRangeInput(transcript);
     } catch (err: unknown) {
       if (leaving.current) return;
+      if (err instanceof ListenError && err.reason === 'cancelled') {
+        setStatusMessage(lastSpokenRef.current);
+        return;
+      }
       speakRangeLine(askErrorMessage(err), lang);
       pendingRangeFocusRef.current = true;
       focusAfterRender(rangeInputRef);

@@ -5375,3 +5375,14 @@ No model, Android version or pass/fail was filled in, so no step is recorded as 
 - Changed on purpose: after Done, focus goes to Hear again, not the canvas (one unit and one e2e assertion updated). "Corners: {n}" is now "You drew {n} corners" (translation CSV updated). With 10 or more footer buttons in portrait, Back shares the last row so the canvas stays at least 230 px.
 - Reviews: forked Claude reviewers and two agy agents. Fixed from them: panel left open when guiding by voice, two Guide me buttons, corner list reachable behind the panel, Hear again active while busy, missing Hindi and Gujarati phrases. An Opus review before the merge found, and this change fixes: Walk and Hunt starting behind the panel, an Ask offer with its Guide me hidden, natural requests still going to Ask, and focus after a spoken or typed "done".
 - Not phone-tested, not TalkBack-tested. Hindi and Gujarati need native review.
+
+## 2026-12-30 — Claude Code with agy and subagents — review findings fixed (branch fix/review-findings)
+- Found by read-only agy reviews of the core code; each checked before fixing.
+- agy (Gemini Helium High): backend upload pre-check now allows multipart overhead, with tests.
+- Claude Sonnet subagents: drawing grader made faster with verdicts unchanged (it failed its speed test on CI); a listen cancelled by leaving the page ends silently.
+- Claude Haiku subagent: a cancel pattern no longer causes a fallback buzz. No haptic values changed.
+- Claude Code: typed questions now get the typed error lines (spoken ones unchanged); a replaced listen session is aborted, and one test assertion changed from stop to abort.
+- Not fixed on purpose: duplicate point ids (a property test pins the old behaviour; validation renames duplicates).
+- An Opus review found the cancelled-listen fix did not reach Explore; fixed there too.
+- e2e/host.guide.spec.ts expected the voice wording after a typed question; it now expects the typed line (T118a item 8).
+- Not phone-tested.

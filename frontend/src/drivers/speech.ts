@@ -570,7 +570,7 @@ export class WebSpeechDriver implements SpeechDriver {
       return Promise.reject(new ListenError('unsupported'));
     }
     // A second call (for example a double-tap) replaces the first session.
-    this.cancelActive?.('failed', false);
+    this.cancelActive?.('failed', true);
 
     const win = this.win;
     const doc = this.doc;
