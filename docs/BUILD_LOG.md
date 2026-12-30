@@ -5386,3 +5386,8 @@ No model, Android version or pass/fail was filled in, so no step is recorded as 
 - An Opus review found the cancelled-listen fix did not reach Explore; fixed there too.
 - e2e/host.guide.spec.ts expected the voice wording after a typed question; it now expects the typed line (T118a item 8).
 - Not phone-tested.
+
+## 2026-12-30 — Claude Code with Claude Haiku subagents — two open arrival-speech bugs (branch fix/arrival-speech)
+- Haiku: "Arrived at Q2" on bar charts is no longer cut off; a second finger no longer lets the lift cut "Arrived at C.". agy read-only analysis agreed on both causes.
+- Opus review found a stale second-finger flag and bars with repeated or empty labels; Claude Code fixed both, with tests.
+- Not phone-tested.

@@ -709,8 +709,12 @@ export function Explore({
   const walkSpeechRef = useRef<boolean>(false);
   const walkTouchSpokenRef = useRef<boolean>(false);
   const coverageSpeechRef = useRef<boolean>(false);
+  /** The arrival line a second finger interrupted: the lift that follows must not stop that line. */
+  const arrivalTouchedRef = useRef<string | null>(null);
   /** The corner the guide just reached; `last` is the newest line of its arrival speech. */
-  const arrivalRef = useRef<{ id: string; last: string; named: boolean } | null>(null);
+  const arrivalRef = useRef<{ id: string; kind: 'vertex' | 'bar'; last: string; named: boolean } | null>(
+    null,
+  );
   const readTableSpeechRef = useRef<boolean>(false);
   const coverageCompletedRef = useRef<boolean>(false);
   const coverageCompletedSpokenNowRef = useRef<boolean>(false);
@@ -2603,7 +2607,17 @@ export function Explore({
         setStatusMessage(msg);
         lastSpokenRef.current = msg;
         const corner = sceneRef.current.points?.find((p) => p.x === target.x && p.y === target.y);
-        arrivalRef.current = corner ? { id: corner.id, last: msg, named: false } : null;
+        // By centre, as the guide resolves a bar: labels can repeat or be empty.
+        const bar = corner
+          ? undefined
+          : sceneRef.current.bars?.find(
+              (b) => (b.x0 + b.x1) / 2 === target.x && (b.y_base + b.y_top) / 2 === target.y,
+            );
+        arrivalRef.current = corner
+          ? { id: corner.id, kind: 'vertex', last: msg, named: false }
+          : bar
+            ? { id: bar.id, kind: 'bar', last: msg, named: false }
+            : null;
         markSpeechStart();
       },
       onStopped: (_reason) => {
@@ -2916,7 +2930,7 @@ export function Explore({
     // The corner's own sentence waits for "Arrived at ..."; finger jitter then does not repeat it.
     const arrival =
       isArrivalLatest() &&
-      moveResult.target.kind === 'vertex' &&
+      moveResult.target.kind === arrivalRef.current?.kind &&
       moveResult.target.id === arrivalRef.current?.id
         ? arrivalRef.current
         : null;
@@ -3295,7 +3309,11 @@ export function Explore({
     const view = viewportRef.current;
     const lang = LANG_BCP47[getLang()] ?? 'en-IN';
 
-    // Any new touch ends an earlier arrival.
+    // Any new touch ends an earlier arrival, but an extra finger must not let the lift cut it off.
+    if (activePointers.current.size === 0) arrivalTouchedRef.current = null;
+    else if (arrivalRef.current !== null && isArrivalLatest() && isSpeechSpeaking()) {
+      arrivalTouchedRef.current = arrivalRef.current.last;
+    }
     arrivalRef.current = null;
 
     // Track active pointer for gesture detection
@@ -3775,7 +3793,10 @@ export function Explore({
         scheduleDraw(viewportRef.current, null);
 
         clearLiftSpeechQuietTimer();
-        if (!leaving.current && !isAskAnswerSpeaking()) {
+        // Only while that line is still the latest: anything said since goes quiet on lift as usual.
+        const keepArrival = arrivalTouchedRef.current === lastSpokenRef.current;
+        arrivalTouchedRef.current = null;
+        if (!leaving.current && !keepArrival && !isAskAnswerSpeaking()) {
           liftSpeechQuietTimer.current = setTimeout(() => {
             liftSpeechQuietTimer.current = null;
             if (!leaving.current && !isAskAnswerSpeaking()) {
