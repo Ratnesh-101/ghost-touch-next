@@ -4,7 +4,7 @@ import { act } from 'react';
 import triangleJson from '../public/samples/triangle.json';
 import barchartJson from '../public/samples/barchart.json';
 import type { DiagramScene } from '../src/core/scene';
-import { setLang, t } from '../src/i18n';
+import { setLang, t, tf } from '../src/i18n';
 import { setupRigEnv, SIZE, teardownRigEnv, withExplore, type Rig } from './support/exploreRig';
 
 const triangle = triangleJson as unknown as DiagramScene;
@@ -205,13 +205,15 @@ describe('Explore Draw It Back UI (DB-B)', () => {
     });
   });
 
-  it('9. NIGHT-bughunt: focus moves to Done on entry and to the canvas on exit', async () => {
+  it('9. NIGHT-bughunt: focus moves to Done on entry, to Hear again after Done, and to the canvas on close', async () => {
     await withExplore({ scene: triangle }, async (rig) => {
       await sendCommand(rig, 'draw it back');
       expect(document.activeElement).toBe(findButtonByLabel(rig, t('drawBack.done')));
 
       traceTriangle(rig);
       act(() => findButtonByLabel(rig, t('drawBack.done'))!.click());
+      expect(document.activeElement).toBe(findButtonByLabel(rig, t('drawBack.hearAgain')));
+      act(() => findButtonByLabel(rig, t('drawBack.close'))!.click());
       expect(document.activeElement).toBe(rig.container.querySelector('canvas'));
 
       await sendCommand(rig, 'draw it back');
@@ -232,6 +234,144 @@ describe('Explore Draw It Back UI (DB-B)', () => {
       traceTriangle(rig);
       act(() => findButtonByLabel(rig, t('drawBack.done'))!.click());
       expect(rig.spoken().join(' ')).toContain(t('drawBack.noBigErrors'));
+    });
+  });
+
+  const byId = (rig: Rig, id: string) => rig.container.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`);
+  const panel = (rig: Rig) => rig.container.querySelector('[data-testid="explore-draw-result"]');
+  const heading = (rig: Rig) => panel(rig)?.querySelector('h2')?.textContent;
+  const panelText = (rig: Rig) =>
+    `${heading(rig)} ${panel(rig)!.querySelector('p')!.textContent}`;
+  async function finishTriangle(rig: Rig): Promise<void> {
+    act(() => byId(rig, 'explore-draw-back')!.click());
+    traceTriangle(rig);
+    rig.clearCalls();
+    act(() => byId(rig, 'explore-draw-done')!.click());
+    await rig.flush();
+  }
+
+  it('11. the Draw it back button starts drawing, and is absent where it cannot work', async () => {
+    await withExplore({ scene: triangle }, async (rig) => {
+      const btn = byId(rig, 'explore-draw-back')!;
+      expect(btn.getAttribute('aria-label')).toBe(t('drawBack.button'));
+      expect(parseFloat(btn.style.minWidth)).toBeGreaterThanOrEqual(48);
+      expect(parseFloat(btn.style.minHeight)).toBeGreaterThanOrEqual(48);
+      rig.clearCalls();
+      act(() => btn.click());
+      expect(rig.spoken()).toContain(t('drawBack.start'));
+      expect(byId(rig, 'explore-draw-done')).not.toBeNull();
+    });
+    await withExplore({ scene: barchart }, async (rig) => {
+      expect(byId(rig, 'explore-draw-back')).toBeNull();
+    });
+  });
+
+  it('12. the result panel leads with the verdict, speaks its own text and stays until closed', async () => {
+    await withExplore({ scene: triangle }, async (rig) => {
+      await finishTriangle(rig);
+      expect(heading(rig)).toBe(t('drawBack.wellDone'));
+      expect(panelText(rig)).toContain(tf('drawBack.cornersMatch', { n: '3' }));
+      expect(rig.spoken()).toEqual([panelText(rig)]);
+      expect(byId(rig, 'explore-guide-me')).toBeNull();
+      // TalkBack must not reach the corner list hidden behind the panel.
+      expect(byId(rig, 'explore-a11y-tree')).toBeNull();
+
+      rig.advance(10_000);
+      expect(panel(rig)).not.toBeNull();
+      rig.clearCalls();
+      act(() => byId(rig, 'explore-hear-again')!.click());
+      expect(rig.spoken()).toEqual([panelText(rig)]);
+
+      act(() => byId(rig, 'explore-result-close')!.click());
+      expect(panel(rig)).toBeNull();
+    });
+  });
+
+  it('13. Draw again replaces the panel with a new drawing', async () => {
+    await withExplore({ scene: triangle }, async (rig) => {
+      await finishTriangle(rig);
+      act(() => byId(rig, 'explore-draw-again')!.click());
+      expect(panel(rig)).toBeNull();
+      expect(byId(rig, 'explore-draw-done')).not.toBeNull();
+    });
+  });
+
+  it('14. an unsure drawing keeps "Not sure" and offers no Guide me', async () => {
+    await withExplore({ scene: triangle }, async (rig) => {
+      act(() => byId(rig, 'explore-draw-back')!.click());
+      // One straight line cannot be matched to a triangle.
+      rig.down(0.2 * SIZE, 0.2 * SIZE);
+      for (let i = 1; i <= 8; i++) rig.move((0.2 + 0.07 * i) * SIZE, 0.2 * SIZE);
+      rig.up(0.76 * SIZE, 0.2 * SIZE);
+      act(() => byId(rig, 'explore-draw-done')!.click());
+      expect(heading(rig)).toBe(t('drawBack.unsure'));
+      expect(byId(rig, 'explore-guide-me')).toBeNull();
+    });
+  });
+
+  it('15. the click that trails a touch tap on Done presses nothing underneath', async () => {
+    await withExplore({ scene: triangle }, async (rig) => {
+      act(() => byId(rig, 'explore-draw-back')!.click());
+      traceTriangle(rig);
+      const done = byId(rig, 'explore-draw-done')!;
+      for (const type of ['pointerdown', 'pointerup']) {
+        const e = new MouseEvent(type, { bubbles: true });
+        Object.assign(e, { pointerId: 9, pointerType: 'touch' });
+        act(() => {
+          done.dispatchEvent(e);
+        });
+      }
+      rig.clearCalls();
+      act(() => byId(rig, 'explore-draw-again')!.click()); // the ghost click
+      expect(panel(rig)).not.toBeNull();
+      expect(rig.spoken()).toEqual([]);
+
+      act(() => byId(rig, 'explore-draw-again')!.click()); // a real one
+      expect(panel(rig)).toBeNull();
+    });
+  });
+
+  it('16. lifting the drawing finger after Done does not stop the result speech', async () => {
+    await withExplore({ scene: triangle }, async (rig) => {
+      act(() => byId(rig, 'explore-draw-back')!.click());
+      traceTriangle(rig);
+      rig.down(0.25 * SIZE, 0.25 * SIZE, 7);
+      act(() => byId(rig, 'explore-draw-done')!.click());
+      rig.setSpeaking(true);
+      rig.stopSpeaking.mockClear();
+      rig.up(0.25 * SIZE, 0.25 * SIZE, 7);
+      rig.advance(1000);
+      expect(rig.stopSpeaking).not.toHaveBeenCalled();
+    });
+  });
+
+  it('17. the panel is in Hindi and Gujarati too', async () => {
+    for (const lang of ['hi', 'gu'] as const) {
+      setLang(lang);
+      await withExplore({ scene: triangle }, async (rig) => {
+        await finishTriangle(rig);
+        expect(heading(rig)).toBe(t('drawBack.wellDone'));
+        expect(byId(rig, 'explore-hear-again')!.textContent).toBe(t('drawBack.hearAgain'));
+        expect(rig.spoken()).toEqual([panelText(rig)]);
+      });
+    }
+  });
+
+  it('18. Walk me through closes the panel, so the walk can be touched', async () => {
+    await withExplore({ scene: triangle }, async (rig) => {
+      await finishTriangle(rig);
+      act(() => byId(rig, 'explore-walk')!.click());
+      expect(panel(rig)).toBeNull();
+    });
+  });
+
+  it('19. a typed "done" puts focus on Hear again', async () => {
+    await withExplore({ scene: triangle }, async (rig) => {
+      act(() => byId(rig, 'explore-draw-back')!.click());
+      traceTriangle(rig);
+      await sendCommand(rig, 'done');
+      rig.advance(10);
+      expect(document.activeElement).toBe(byId(rig, 'explore-hear-again'));
     });
   });
 });

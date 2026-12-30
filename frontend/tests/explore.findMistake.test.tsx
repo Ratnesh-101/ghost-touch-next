@@ -86,6 +86,29 @@ describe('Explore Find my mistake (Guide setting off)', () => {
     });
   });
 
+  it('2b. Guide me does not start by itself, and repeats the mistake first when tapped', async () => {
+    await withExplore({ scene: triangle }, async (rig) => {
+      const speech = await drawAndFinish(rig, WRONG_C);
+      expect(speech.startsWith(t('drawBack.fixOne'))).toBe(true);
+      rig.advance(5000);
+      expect(rig.spoken().join(' ')).not.toContain(t('guide.start').replace('{label}', 'C'));
+
+      rig.clearCalls();
+      act(() => guideMe(rig)!.click());
+      const mistake = tf('drawBack.misplaced', { name: 'C', dir: t('drawBack.dir.left') });
+      expect(rig.spoken().at(-1)).toBe(`${mistake} ${t('guide.start').replace('{label}', 'C')}`);
+    });
+  });
+
+  it('2c. guiding started by voice also closes the result panel', async () => {
+    await withExplore({ scene: triangle, guide: true }, async (rig) => {
+      await drawAndFinish(rig, WRONG_C);
+      expect(rig.container.querySelector('[data-testid="explore-draw-result"]')).not.toBeNull();
+      await sendCommand(rig, 'guide me to C');
+      expect(rig.container.querySelector('[data-testid="explore-draw-result"]')).toBeNull();
+    });
+  });
+
   it('3. a correct drawing gives no offer', async () => {
     await withExplore({ scene: triangle }, async (rig) => {
       const speech = await drawAndFinish(rig, CORRECT);

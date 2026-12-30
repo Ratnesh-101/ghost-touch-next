@@ -382,6 +382,10 @@ export function matchAngleCommand(norm: string): string | null {
 }
 
 /** Pure parser for voice commands supporting English, Hindi, and Gujarati. */
+/** "(let me) draw it / this / the triangle (again)": anchored, so a question never matches. */
+const ENGLISH_DRAW_REQUEST =
+  /^(?:(?:let me|i want to|i would like to|can i|may i|try|try to) )?(?:re)?draw(?:ing)? (?:it|this|the (?:shape|triangle|graph|diagram|figure))(?: again| back)?$/;
+
 export function parseExploreCommand(
   transcript: string,
   guideActiveOrOptions:
@@ -423,6 +427,15 @@ export function parseExploreCommand(
     drawBackList.some(
       (p) => norm === p || ` ${norm} `.includes(` ${p} `),
     )
+  ) {
+    return { type: 'draw_back', raw: transcript };
+  }
+
+  // Natural requests count only as the whole utterance, so "how do I draw a perpendicular" goes to Ask.
+  const request = norm.replace(/^please | please$/g, '');
+  if (
+    ENGLISH_DRAW_REQUEST.test(request) ||
+    drawBackPhrases('drawBack.requestPhrases').map(normalizeInput).includes(request)
   ) {
     return { type: 'draw_back', raw: transcript };
   }

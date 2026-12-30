@@ -1362,3 +1362,48 @@ html.gt-spooky .gt-explore .gt-explore__canvas-container {
 
 
 
+
+/* A crowded portrait footer (10+ buttons): Back shares the last row, so the diagram keeps its height. */
+@media (orientation: portrait) {
+  html:not(.gt-large-print) .gt-explore .gt-explore__actions:has(> button:nth-of-type(10)) .gt-explore__back {
+    flex-basis: calc(25% - var(--gt-space-2xs, 4px));
+  }
+}
+
+/* Draw It Back result: covers the diagram (never resizes it) until closed. */
+.gt-explore__result {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gt-space-xs, 8px);
+  padding: var(--gt-space-md, 16px);
+  box-sizing: border-box;
+  background: var(--gt-surface-card, #12121b);
+  border: 2px solid var(--gt-line, #39ff88);
+  border-radius: var(--gt-radius-md, 12px);
+  color: var(--gt-text, #eafff5);
+}
+
+.gt-explore__result-title,
+.gt-explore__result-text {
+  margin: 0;
+}
+
+.gt-explore__result-title {
+  font-size: 1.25rem;
+}
+
+.gt-explore__result-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--gt-space-xs, 8px);
+  margin-top: auto;
+}
+
+.gt-explore__result-actions > .gt-control {
+  min-width: 48px;
+  min-height: 48px;
+}
