@@ -20,6 +20,8 @@ services:
         sync: false
       - key: NEBIUS_API_KEY
         sync: false
+      - key: TURNSTILE_SECRET_KEY
+        sync: false
       # Non-secret service configuration with defaults
       - key: GEMINI_MODEL
         value: gemini-3.5-flash-lite

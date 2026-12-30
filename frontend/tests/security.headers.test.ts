@@ -45,8 +45,9 @@ describe('Content-Security-Policy (A6-04)', () => {
     expect(csp).toHaveProperty('upgrade-insecure-requests');
   });
 
-  it('keeps scripts strict: own origin only, no inline, no eval, no wildcard', () => {
-    expect(csp['script-src']).toEqual(["'self'"]);
+  it('keeps scripts strict: own origin and Turnstile only, no inline, no eval, no wildcard', () => {
+    expect(csp['script-src']).toEqual(["'self'", 'https://challenges.cloudflare.com']);
+    expect(csp['frame-src']).toEqual(['https://challenges.cloudflare.com']);
     for (const [directive, sources] of Object.entries(csp)) {
       expect(sources, directive).not.toContain("'unsafe-eval'");
       expect(sources, directive).not.toContain('*');

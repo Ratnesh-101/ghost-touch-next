@@ -7,6 +7,7 @@ interface ImportMetaEnv {
   readonly VITE_FEATURE_HUNT?: string;
   readonly VITE_FEATURE_SPOOKY?: string;
   readonly VITE_FEATURE_CAMERA?: string;
+  readonly VITE_TURNSTILE_SITE_KEY?: string;
 }
 
 interface ImportMeta {

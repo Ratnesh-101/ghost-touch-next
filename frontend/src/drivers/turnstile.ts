@@ -1,0 +1,378 @@
+/**
+ * Cloudflare Turnstile browser driver (explicit rendering, interaction-only).
+ *
+ * Feature is OFF unless `VITE_TURNSTILE_SITE_KEY` is configured.
+ * - Loads `https://challenges.cloudflare.com/turnstile/v0/api.js` lazily only when a
+ *   protected request is about to be made.
+ * - Renders once into a screen-reader-reachable container (never `aria-hidden` or `display:none`)
+ *   with `appearance: 'interaction-only'` and `execution: 'execute'`.
+ * - Gets a fresh single-use token per request and per retry, resets after use, and gives up
+ *   after 8 seconds (returning `null` so the request proceeds without a token).
+ * - Never touches Turnstile when offline (`navigator.onLine === false`).
+ */
+
+export const TURNSTILE_SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+export const TURNSTILE_HEADER = 'X-Turnstile-Token';
+export const TURNSTILE_TIMEOUT_MS = 8_000;
+/** When Cloudflare asks the person to act, give them time to find the control with a screen reader. */
+export const TURNSTILE_INTERACTIVE_MS = 60_000;
+export const TURNSTILE_CONTAINER_ID = 'gt-turnstile-container';
+
+export interface TurnstileRenderOptions {
+  sitekey: string;
+  appearance?: 'always' | 'execute' | 'interaction-only';
+  execution?: 'render' | 'execute';
+  callback?: (token: string) => void;
+  'error-callback'?: (errorCode?: unknown) => void;
+  'expired-callback'?: () => void;
+  'timeout-callback'?: () => void;
+  'before-interactive-callback'?: () => void;
+}
+
+export interface TurnstileApi {
+  render: (
+    container: HTMLElement | string,
+    options: TurnstileRenderOptions,
+  ) => string | undefined;
+  execute: (
+    widgetOrContainer?: string | HTMLElement,
+    options?: TurnstileRenderOptions,
+  ) => void;
+  reset: (widgetOrContainer?: string | HTMLElement) => void;
+  remove?: (widgetOrContainer?: string | HTMLElement) => void;
+}
+
+interface WindowWithTurnstile {
+  turnstile?: TurnstileApi;
+}
+
+export interface TurnstileTokenOptions {
+  signal?: AbortSignal;
+  timeoutMs?: number;
+  siteKey?: string;
+}
+
+interface PendingRun {
+  resolve: (token: string | null) => void;
+  settled: boolean;
+  timer: ReturnType<typeof setTimeout> | null;
+  cleanupAbort: (() => void) | null;
+  api: TurnstileApi;
+  target: string | HTMLElement;
+}
+
+let scriptPromise: Promise<TurnstileApi | null> | null = null;
+let containerEl: HTMLElement | null = null;
+let widgetId: string | undefined;
+let renderedSiteKey: string | null = null;
+let activeRun: PendingRun | null = null;
+let tokenQueue: Promise<void> = Promise.resolve();
+
+/** Read configured Turnstile site key dynamically, or null when disabled. */
+export function getTurnstileSiteKey(): string | null {
+  const raw: unknown = import.meta.env?.['VITE_TURNSTILE_SITE_KEY'];
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function isBrowserOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
+function getWindowTurnstile(): TurnstileApi | null {
+  if (typeof window === 'undefined') return null;
+  const candidate = (window as unknown as WindowWithTurnstile).turnstile;
+  if (
+    candidate &&
+    typeof candidate.render === 'function' &&
+    typeof candidate.execute === 'function' &&
+    typeof candidate.reset === 'function'
+  ) {
+    return candidate;
+  }
+  return null;
+}
+
+function finishActiveRun(token: string | null): void {
+  const run = activeRun;
+  if (!run || run.settled) return;
+  run.settled = true;
+  activeRun = null;
+
+  if (run.timer !== null) {
+    clearTimeout(run.timer);
+    run.timer = null;
+  }
+  if (run.cleanupAbort) {
+    run.cleanupAbort();
+    run.cleanupAbort = null;
+  }
+
+  try {
+    run.api.reset(run.target);
+  } catch {
+    // Ignore reset errors if widget was torn down.
+  }
+
+  run.resolve(token);
+}
+
+function startScriptLoad(): Promise<TurnstileApi | null> {
+  const existingApi = getWindowTurnstile();
+  if (existingApi) {
+    return Promise.resolve(existingApi);
+  }
+  if (scriptPromise) {
+    return scriptPromise;
+  }
+
+  scriptPromise = new Promise<TurnstileApi | null>((resolve) => {
+    const existingScript = document.querySelector<HTMLScriptElement>(
+      `script[src^="${TURNSTILE_SCRIPT_URL}"]`,
+    );
+    const script = existingScript ?? document.createElement('script');
+
+    const cleanup = (): void => {
+      script.removeEventListener('load', onLoad);
+      script.removeEventListener('error', onError);
+    };
+
+    const onLoad = (): void => {
+      cleanup();
+      const api = getWindowTurnstile();
+      if (!api) {
+        scriptPromise = null;
+      }
+      resolve(api);
+    };
+
+    const onError = (): void => {
+      cleanup();
+      scriptPromise = null;
+      if (!existingScript && script.parentNode) {
+        script.parentNode.removeChild(script);
+      }
+      resolve(null);
+    };
+
+    script.addEventListener('load', onLoad, { once: true });
+    script.addEventListener('error', onError, { once: true });
+
+    if (!existingScript) {
+      script.src = TURNSTILE_SCRIPT_URL;
+      script.async = true;
+      script.defer = true;
+      const parent = document.head ?? document.body;
+      parent.appendChild(script);
+    }
+  });
+
+  return scriptPromise;
+}
+
+function waitWithDeadline<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<T | null> {
+  if (signal?.aborted) {
+    return Promise.resolve(null);
+  }
+  return new Promise<T | null>((resolve) => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const finish = (value: T | null): void => {
+      if (settled) return;
+      settled = true;
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      signal?.removeEventListener('abort', onAbort);
+      resolve(value);
+    };
+
+    const onAbort = (): void => finish(null);
+    signal?.addEventListener('abort', onAbort, { once: true });
+
+    timer = setTimeout(() => {
+      finish(null);
+    }, Math.max(1, timeoutMs));
+
+    promise.then(
+      (value) => finish(value),
+      () => finish(null),
+    );
+  });
+}
+
+function ensureContainer(): HTMLElement {
+  if (containerEl && document.body.contains(containerEl)) {
+    return containerEl;
+  }
+  const existing = document.getElementById(TURNSTILE_CONTAINER_ID);
+  if (existing) {
+    containerEl = existing;
+    return containerEl;
+  }
+  const div = document.createElement('div');
+  div.id = TURNSTILE_CONTAINER_ID;
+  // Position unobtrusively without hiding from screen readers (TalkBack needs access
+  // whenever Cloudflare presents an interactive challenge).
+  div.style.position = 'fixed';
+  div.style.bottom = '16px';
+  div.style.left = '50%';
+  div.style.transform = 'translateX(-50%)';
+  div.style.zIndex = '1000';
+  document.body.appendChild(div);
+  containerEl = div;
+  return div;
+}
+
+function ensureRenderedWidget(api: TurnstileApi, siteKey: string): string | HTMLElement | null {
+  const container = ensureContainer();
+  if (renderedSiteKey !== siteKey && widgetId !== undefined) {
+    try {
+      api.remove?.(widgetId);
+    } catch {
+      // Ignore cleanup errors.
+    }
+    widgetId = undefined;
+    renderedSiteKey = null;
+  }
+
+  if (renderedSiteKey === siteKey) {
+    return widgetId ?? container;
+  }
+
+  try {
+    widgetId = api.render(container, {
+      sitekey: siteKey,
+      appearance: 'interaction-only',
+      execution: 'execute',
+      callback: (token: string) => {
+        finishActiveRun(typeof token === 'string' && token.length > 0 ? token : null);
+      },
+      'error-callback': () => finishActiveRun(null),
+      'expired-callback': () => finishActiveRun(null),
+      'timeout-callback': () => finishActiveRun(null),
+      'before-interactive-callback': () => {
+        if (!activeRun || activeRun.settled) return;
+        if (activeRun.timer !== null) clearTimeout(activeRun.timer);
+        activeRun.timer = setTimeout(() => finishActiveRun(null), TURNSTILE_INTERACTIVE_MS);
+      },
+    });
+    renderedSiteKey = siteKey;
+    return widgetId ?? container;
+  } catch {
+    widgetId = undefined;
+    renderedSiteKey = null;
+    return null;
+  }
+}
+
+function executeWidget(
+  api: TurnstileApi,
+  target: string | HTMLElement,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  if (signal?.aborted) {
+    return Promise.resolve(null);
+  }
+
+  return new Promise<string | null>((resolve) => {
+    const onAbort = (): void => finishActiveRun(null);
+    signal?.addEventListener('abort', onAbort, { once: true });
+
+    const timer = setTimeout(() => {
+      finishActiveRun(null);
+    }, Math.max(1, timeoutMs));
+
+    activeRun = {
+      resolve,
+      settled: false,
+      timer,
+      cleanupAbort: () => signal?.removeEventListener('abort', onAbort),
+      api,
+      target,
+    };
+
+    try {
+      api.execute(target);
+    } catch {
+      finishActiveRun(null);
+    }
+  });
+}
+
+async function acquireFreshToken(
+  siteKey: string,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  const deadline = Date.now() + timeoutMs;
+  const api = await waitWithDeadline(startScriptLoad(), timeoutMs, signal);
+  if (!api || signal?.aborted) {
+    return null;
+  }
+
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) {
+    return null;
+  }
+
+  const target = ensureRenderedWidget(api, siteKey);
+  if (!target) {
+    return null;
+  }
+
+  return executeWidget(api, target, remaining, signal);
+}
+
+/**
+ * Obtain a fresh single-use Turnstile token, or `null` when Turnstile is disabled,
+ * offline, aborted, errored, or timed out (after 8 seconds).
+ */
+export async function getTurnstileToken(
+  options: TurnstileTokenOptions = {},
+): Promise<string | null> {
+  const siteKey = options.siteKey?.trim() || getTurnstileSiteKey();
+  if (!siteKey) return null;
+  if (isBrowserOffline()) return null;
+  if (typeof window === 'undefined' || typeof document === 'undefined') return null;
+  if (options.signal?.aborted) return null;
+
+  const timeoutMs = options.timeoutMs ?? TURNSTILE_TIMEOUT_MS;
+
+  const run = tokenQueue.then(() => acquireFreshToken(siteKey, timeoutMs, options.signal));
+  tokenQueue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
+/** Reset internal driver state between tests. */
+export function _resetTurnstileForTesting(): void {
+  finishActiveRun(null);
+  const api = getWindowTurnstile();
+  if (api && widgetId !== undefined) {
+    try {
+      api.remove?.(widgetId);
+    } catch {
+      // Ignore cleanup errors.
+    }
+  }
+  if (containerEl && containerEl.parentNode) {
+    containerEl.parentNode.removeChild(containerEl);
+  }
+  scriptPromise = null;
+  containerEl = null;
+  widgetId = undefined;
+  renderedSiteKey = null;
+  activeRun = null;
+  tokenQueue = Promise.resolve();
+}

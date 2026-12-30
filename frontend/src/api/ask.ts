@@ -7,6 +7,11 @@
  * Timeout is 17 s (Lane hx5). Errors match the style of `api/scene.ts`.
  */
 import type { DiagramScene } from '../core/scene';
+import {
+  getTurnstileSiteKey,
+  getTurnstileToken,
+  TURNSTILE_HEADER,
+} from '../drivers/turnstile';
 import { parseRetryAfter } from './scene';
 
 export type AskSource = 'ai' | 'facts' | 'unknown';
@@ -24,7 +29,14 @@ export interface AskResponse {
 /** Ask client timeout budget: 17 seconds. */
 export const ASK_TIMEOUT_MS = 17_000;
 
-export type AskFailure = 'timeout' | 'network' | 'http' | 'bad-response' | 'aborted' | 'busy';
+export type AskFailure =
+  | 'timeout'
+  | 'network'
+  | 'http'
+  | 'forbidden'
+  | 'bad-response'
+  | 'aborted'
+  | 'busy';
 
 export class AskRequestError extends Error {
   constructor(
@@ -43,6 +55,8 @@ export interface AskRequestOptions {
   /** Aborting this cancels the request (e.g. on unmount or screen leave). */
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
+  /** Injectable Turnstile token provider (defaults to drivers/turnstile.ts). */
+  getTurnstileToken?: (signal?: AbortSignal) => Promise<string | null>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -125,6 +139,20 @@ export async function requestAsk(
 ): Promise<AskResponse> {
   const { baseUrl = defaultBaseUrl(), timeoutMs = ASK_TIMEOUT_MS, signal, fetchImpl } = options;
   const doFetch = fetchImpl ?? fetch;
+
+  if (signal?.aborted) {
+    throw new AskRequestError('aborted');
+  }
+  let turnstileToken: string | null = null;
+  if (options.getTurnstileToken) {
+    turnstileToken = await options.getTurnstileToken(signal);
+  } else if (getTurnstileSiteKey()) {
+    turnstileToken = await getTurnstileToken({ signal });
+  }
+  if (signal?.aborted) {
+    throw new AskRequestError('aborted');
+  }
+
   const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -136,11 +164,15 @@ export async function requestAsk(
   signal?.addEventListener('abort', onExternalAbort);
 
   try {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    if (turnstileToken) {
+      headers[TURNSTILE_HEADER] = turnstileToken;
+    }
     const response = await doFetch(`${baseUrl}/api/v1/ask`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers,
       body: JSON.stringify({
         scene,
         question: question.trim(),
@@ -148,6 +180,9 @@ export async function requestAsk(
       }),
       signal: controller.signal,
     });
+    if (response.status === 403) {
+      throw new AskRequestError('forbidden');
+    }
     if (response.status === 429 || response.status === 503) {
       const retryAfterSeconds = parseRetryAfter(getHeader(response, 'retry-after'));
       throw new AskRequestError('busy', retryAfterSeconds);

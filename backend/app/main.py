@@ -51,6 +51,7 @@ from app.paid_budget import is_budget_exhausted, set_budget_client
 from app.raw_mode import RawModeError, build_raw_scene
 from app.scene_cache import image_key, scene_cache
 from app.schema import DiagramScene
+from app.turnstile import require_turnstile
 from app.validate import ValidationResult, validate_scene
 from app.verify_ink import check_ink
 from app.vision import (
@@ -517,7 +518,7 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=origins,
         allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Content-Type"],
+        allow_headers=["Content-Type", "X-Turnstile-Token"],
         expose_headers=["X-Vision-Provider", "X-Scene-Cache"],
     )
 
@@ -593,6 +594,7 @@ async def process_scene(
         Callable[[str | dict[str, Any]], ValidationResult], Depends(get_validator)
     ],
     improve_provider: Annotated[VisionProvider | None, Depends(get_improve_provider)] = None,
+    _turnstile: Annotated[None, Depends(require_turnstile)] = None,
 ) -> dict[str, Any]:
     """Convert an uploaded diagram image into a validated DiagramScene.
 
@@ -985,6 +987,7 @@ async def ask_question_route(
     request: AskRequest,
     raw_request: Request,
     chain: Annotated[ProviderChain, Depends(get_provider_chain)],
+    _turnstile: Annotated[None, Depends(require_turnstile)] = None,
 ) -> Any:
     """Answer questions about a diagram scene (Task 9.1).
 

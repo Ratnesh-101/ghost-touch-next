@@ -148,6 +148,8 @@ export function askErrorMessage(
         return sayTyped('ask.errorBusy');
       case 'bad-response':
         return sayTyped('ask.errorBadResponse');
+      case 'forbidden':
+        return sayTyped('ask.errorForbidden');
       case 'http':
       default:
         return sayTyped('ask.errorServer');

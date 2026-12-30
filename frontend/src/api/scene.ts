@@ -8,6 +8,11 @@
  */
 import type { DiagramScene } from '../core/scene';
 import { isRenderableScene } from '../core/sceneGuard';
+import {
+  getTurnstileSiteKey,
+  getTurnstileToken,
+  TURNSTILE_HEADER,
+} from '../drivers/turnstile';
 import { t } from '../i18n';
 
 export type SceneMode = 'ai' | 'raw';
@@ -165,6 +170,7 @@ export type SceneFailure =
   | 'timeout'
   | 'network'
   | 'http'
+  | 'forbidden'
   | 'bad-response'
   | 'aborted'
   | 'busy'
@@ -250,6 +256,8 @@ export interface SceneRequestOptions {
   jitter?: number | boolean;
   /** Injectable random generator for jitter testing. */
   random?: () => number;
+  /** Injectable Turnstile token provider (defaults to drivers/turnstile.ts). */
+  getTurnstileToken?: (signal?: AbortSignal) => Promise<string | null>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -331,6 +339,15 @@ export async function requestScene(
     | { kind: 'network'; error: unknown }
   > => {
     if (signal?.aborted) return { kind: 'aborted' };
+
+    let turnstileToken: string | null = null;
+    if (options.getTurnstileToken) {
+      turnstileToken = await options.getTurnstileToken(signal);
+    } else if (getTurnstileSiteKey()) {
+      turnstileToken = await getTurnstileToken({ signal });
+    }
+    if (signal?.aborted) return { kind: 'aborted' };
+
     const attemptController = new AbortController();
     let timedOut = false;
     const timer = setTimeout(() => {
@@ -342,11 +359,15 @@ export async function requestScene(
     signal?.addEventListener('abort', onExternalAbort, { once: true });
 
     try {
-      const response = await doFetch(`${baseUrl}/api/v1/scene`, {
+      const init: RequestInit = {
         method: 'POST',
         body: createBody(),
         signal: attemptController.signal,
-      });
+      };
+      if (turnstileToken) {
+        init.headers = { [TURNSTILE_HEADER]: turnstileToken };
+      }
+      const response = await doFetch(`${baseUrl}/api/v1/scene`, init);
       return { kind: 'response', response };
     } catch (err: unknown) {
       if (signal?.aborted) return { kind: 'aborted' };
@@ -456,6 +477,9 @@ export async function requestScene(
   }
 
   if (!response.ok) {
+    if (response.status === 403) {
+      throw new SceneRequestError('forbidden');
+    }
     if (response.status === 504) {
       throw new SceneRequestError('timeout');
     }

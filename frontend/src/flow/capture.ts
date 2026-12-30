@@ -89,6 +89,8 @@ export function captureErrorMessage(
         return flow.errorLine('capture.errorTimeout');
       case 'network':
         return flow.errorLine(isOffline() ? 'capture.errorOffline' : 'capture.errorServer');
+      case 'forbidden':
+        return flow.errorLine('capture.errorForbidden');
       case 'http':
       case 'bad-response':
         return flow.errorLine('capture.errorServer');

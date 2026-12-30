@@ -84,6 +84,9 @@ const en: Record<string, string> = {
   'ask.errorServer': 'The answer service had a problem. Try again later, or type your question in the box below the diagram.',
   'ask.errorServer.typed':
     'The answer service had a problem. Wait a little, then press Send again.',
+  'ask.errorForbidden': 'The security check did not go through. Try again, or type your question in the box below the diagram.',
+  'ask.errorForbidden.typed':
+    'The security check did not go through. Wait a moment, then press Send again.',
   'ask.errorBadResponse': "I got an answer I couldn't read. Try asking again, or type your question in the box below the diagram.",
   'ask.errorBadResponse.typed':
     "I got an answer I couldn't read. Press Send to ask again.",
@@ -113,6 +116,7 @@ const en: Record<string, string> = {
   'capture.errorGateway': 'The reader is still starting up. Wait a few seconds, then try again.',
   'capture.errorTimeout': 'That took too long. Try again, or pick a sample.',
   'capture.errorServer': "I can't reach the reader. Samples and saved diagrams still work. Try again, or pick a sample.",
+  'capture.errorForbidden': 'The security check did not go through. Try again, or pick a sample.',
   'capture.errorSample': 'Could not open that sample. Please try again.',
   'capture.errorType': 'That file type is not supported. Choose a JPEG, PNG or WebP image.',
   'capture.errorSize': 'That file is too large. Choose a smaller one, up to 10 megabytes.',
@@ -1021,6 +1025,9 @@ const hi: Record<string, string> = {
   'ask.errorServer': 'उत्तर देने वाली सेवा में समस्या आई। बाद में पुनः प्रयास करें, या चित्र के नीचे दिए गए बॉक्स में अपना प्रश्न टाइप करें।',
   'ask.errorServer.typed':
     'उत्तर देने वाली सेवा में समस्या आई। थोड़ा रुकें, फिर से भेजें दबाएँ।',
+  'ask.errorForbidden': 'सुरक्षा जांच पूरी नहीं हो सकी। पुनः प्रयास करें, या चित्र के नीचे दिए गए बॉक्स में अपना प्रश्न टाइप करें।',
+  'ask.errorForbidden.typed':
+    'सुरक्षा जांच पूरी नहीं हो सकी। एक पल रुकें, फिर से भेजें दबाएँ।',
   'ask.errorBadResponse': 'मुझे उत्तर मिला, पर मैं उसे पढ़ नहीं सका। फिर से पूछकर देखें, या चित्र के नीचे दिए गए बॉक्स में अपना प्रश्न टाइप करें।',
   'ask.errorBadResponse.typed':
     'मुझे उत्तर मिला, पर मैं उसे पढ़ नहीं सका। फिर से पूछने के लिए भेजें दबाएँ।',
@@ -1050,6 +1057,7 @@ const hi: Record<string, string> = {
   'capture.errorGateway': 'चालू होने में थोड़ा समय लग रहा है। कुछ सेकंड में पुनः प्रयास करें।',
   'capture.errorTimeout': 'बहुत समय लग गया। पुनः प्रयास करें, या कोई नमूना चुनें।',
   'capture.errorServer': 'मैं रीडर तक नहीं पहुँच पा रहा। नमूने और सहेजे गए आरेख अभी भी काम करते हैं। पुनः प्रयास करें, या कोई नमूना चुनें।',
+  'capture.errorForbidden': 'सुरक्षा जांच पूरी नहीं हो सकी। पुनः प्रयास करें, या कोई नमूना चुनें।',
   'capture.errorSample': 'वह नमूना नहीं खोला जा सका। कृपया पुन: प्रयास करें।',
   'capture.errorType': 'वह फ़ाइल प्रकार समर्थित नहीं है। JPEG, PNG या WebP छवि चुनें।',
   'capture.errorSize': 'वह फ़ाइल बहुत बड़ी है। 10 मेगाबाइट तक की छोटी फ़ाइल चुनें।',
@@ -1948,6 +1956,9 @@ const gu: Record<string, string> = {
   'ask.errorServer': 'જવાબ આપતી સેવામાં સમસ્યા આવી. પછીથી ફરી પ્રયાસ કરો, અથવા આકૃતિ નીચેના બોક્સમાં તમારો પ્રશ્ન લખો.',
   'ask.errorServer.typed':
     'જવાબ આપતી સેવામાં સમસ્યા આવી. થોડીવાર રાહ જુઓ, પછી ફરીથી મોકલો દબાવો.',
+  'ask.errorForbidden': 'સુરક્ષા તપાસ પૂર્ણ થઈ શકી નહીં. ફરી પ્રયાસ કરો, અથવા આકૃતિ નીચેના બોક્સમાં તમારો પ્રશ્ન લખો.',
+  'ask.errorForbidden.typed':
+    'સુરક્ષા તપાસ પૂર્ણ થઈ શકી નહીં. થોડી ક્ષણ રાહ જુઓ, પછી ફરીથી મોકલો દબાવો.',
   'ask.errorBadResponse': 'મને જવાબ મળ્યો, પણ હું તે વાંચી શક્યો નહીં. ફરી પૂછો, અથવા આકૃતિ નીચેના બોક્સમાં તમારો પ્રશ્ન લખો.',
   'ask.errorBadResponse.typed':
     'મને જવાબ મળ્યો, પણ હું તે વાંચી શક્યો નહીં. ફરી પૂછવા માટે મોકલો દબાવો.',
@@ -1977,6 +1988,7 @@ const gu: Record<string, string> = {
   'capture.errorGateway': 'શરૂ થવામાં થોડો સમય લાગી રહ્યો છે. થોડી સેકંડમાં ફરી પ્રયાસ કરો.',
   'capture.errorTimeout': 'ઘણો સમય લાગી ગયો. ફરી પ્રયાસ કરો, અથવા કોઈ નમૂનો પસંદ કરો.',
   'capture.errorServer': 'હું રીડર સુધી પહોંચી શકતો નથી. નમૂનાઓ અને સેવ કરેલી આકૃતિઓ હજી કામ કરે છે. ફરી પ્રયાસ કરો, અથવા કોઈ નમૂનો પસંદ કરો.',
+  'capture.errorForbidden': 'સુરક્ષા તપાસ પૂર્ણ થઈ શકી નહીં. ફરી પ્રયાસ કરો, અથવા કોઈ નમૂનો પસંદ કરો.',
   'capture.errorSample': 'તે નમૂનો ખોલી શકાયો નથી. કૃપા કરીને ફરી પ્રયાસ કરો.',
   'capture.errorType': 'તે ફાઇલ પ્રકાર સપોર્ટેડ નથી. JPEG, PNG અથવા WebP ઇમેજ પસંદ કરો.',
   'capture.errorSize': 'તે ફાઇલ ખૂબ મોટી છે. 10 મેગાબાઇટ સુધીની નાની ફાઇલ પસંદ કરો.',
