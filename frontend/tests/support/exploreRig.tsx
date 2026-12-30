@@ -79,6 +79,7 @@ export interface Rig {
   earcons: () => string[];
   openAsk: () => void;
   resolveListen: (text: string) => Promise<void>;
+  rejectListen: (error: unknown) => Promise<void>;
   /** Let pending promises (the stubbed Ask fetch) settle. */
   flush: () => Promise<void>;
 }
@@ -185,10 +186,12 @@ export async function withExplore(
   const playClick = vi.fn();
   const onBack = vi.fn();
   let resolveListenRaw: (text: string) => void = () => {};
+  let rejectListenRaw: (error: unknown) => void = () => {};
   const listen = vi.fn(
     () =>
-      new Promise<string>((resolve) => {
+      new Promise<string>((resolve, reject) => {
         resolveListenRaw = resolve;
+        rejectListenRaw = reject;
       }),
   );
 
@@ -276,6 +279,11 @@ export async function withExplore(
     resolveListen: async (text) => {
       await act(async () => {
         resolveListenRaw(text);
+      });
+    },
+    rejectListen: async (error) => {
+      await act(async () => {
+        rejectListenRaw(error);
       });
     },
     flush: async () => {

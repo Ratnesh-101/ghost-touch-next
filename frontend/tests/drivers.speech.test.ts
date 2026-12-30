@@ -170,7 +170,7 @@ describe('WebSpeechDriver.listen', () => {
     const a = driver.listen();
     const b = driver.listen();
     await expect(a).rejects.toMatchObject({ message: 'failed' });
-    expect(first.stop).toHaveBeenCalledTimes(1);
+    expect(first.abort).toHaveBeenCalledTimes(1);
     second.onresult?.({ results: [[{ transcript: 'hello' }]] });
     await expect(b).resolves.toBe('hello');
   });

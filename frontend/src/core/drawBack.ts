@@ -181,8 +181,9 @@ function trimOvershoots(paths: Pt[][]): Pt[][] {
   // allows), so a tip only tests segments near it (2500 short strokes were 12.5M pair tests). The nearest
   // crossing (smallest t) wins, so test order cannot change the result.
   const G = Math.max(1, Math.min(64, Math.ceil(Math.sqrt(segs.length)))), sl = DRAW_BACK.trimSlack;
-  const box = segs.map((s) => {
-    const dx = s.b.x - s.a.x, dy = s.b.y - s.a.y, E = Math.hypot(dx, dy) || 1, ox = (sl * Math.abs(dx)) / E + 1e-9, oy = (sl * Math.abs(dy)) / E + 1e-9;
+  const len = new Float64Array(segs.length); // once per segment: a tip can test hundreds of them
+  const box = segs.map((s, n) => {
+    const dx = s.b.x - s.a.x, dy = s.b.y - s.a.y, E = (len[n] = Math.hypot(dx, dy)) || 1, ox = (sl * Math.abs(dx)) / E + 1e-9, oy = (sl * Math.abs(dy)) / E + 1e-9;
     return [Math.min(s.a.x, s.b.x) - ox, Math.min(s.a.y, s.b.y) - oy, Math.max(s.a.x, s.b.x) + ox, Math.max(s.a.y, s.b.y) + oy] as const;
   });
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -210,7 +211,7 @@ function trimOvershoots(paths: Pt[][]): Pt[][] {
           seen[n] = stamp;
           const s = segs[n]!;
           if (s.si === si && (s.k === k || s.k === adj)) continue;
-          const ex = s.b.x - s.a.x, ey = s.b.y - s.a.y, E = Math.hypot(ex, ey), den = d.x * ey - d.y * ex;
+          const ex = s.b.x - s.a.x, ey = s.b.y - s.a.y, E = len[n]!, den = d.x * ey - d.y * ex;
           if (!(E > 0) || Math.abs(den) < sinMin * L * E) continue;
           const wx = s.a.x - tip.x, wy = s.a.y - tip.y;
           const t = (wx * ey - wy * ex) / den, u = (wx * d.y - wy * d.x) / den, slack = sl / E;
@@ -349,11 +350,24 @@ function procrustes(t: Pt[], d: Pt[]): (p: Pt) => Pt {
   const max = (DRAW_BACK.maxRotationDeg * Math.PI) / 180;
   const th = Math.max(-max, Math.min(max, Math.atan2(B, A)));
   const s = S > 0 ? Math.max(0, A * Math.cos(th) + B * Math.sin(th)) / S : 1;
-  return (p) => { const r = rot({ x: p.x - cd.x, y: p.y - cd.y }, th); return { x: ct.x + s * r.x, y: ct.y + s * r.y }; };
+  const cos = Math.cos(th), sin = Math.sin(th);
+  return (p) => { const x = p.x - cd.x, y = p.y - cd.y; return { x: ct.x + s * (x * cos - y * sin), y: ct.y + s * (x * sin + y * cos) }; };
 }
 
 function directionOf(v: Pt): Direction {
   return Math.abs(v.x) >= Math.abs(v.y) ? (v.x > 0 ? 'right' : 'left') : v.y > 0 ? 'down' : 'up';
+}
+
+/** The first of the points nearest q. Squared distances skip most of them: Math.hypot on each one is slow. */
+function nearest(pts: readonly Pt[], q: Pt): Pt {
+  let a = pts[0]!, best = Math.hypot(a.x - q.x, a.y - q.y), lim = best * best * (1 + 1e-9); // margin for rounding
+  for (const p of pts) {
+    const dx = p.x - q.x, dy = p.y - q.y;
+    if (dx * dx + dy * dy > lim) continue;
+    const d = Math.hypot(dx, dy);
+    if (d < best) { a = p; best = d; lim = d * d * (1 + 1e-9); }
+  }
+  return a;
 }
 
 /**
@@ -374,7 +388,7 @@ function outlineGap(pts: Pt[], edges: [number, number][], strokes: readonly Stro
   let ink = clean.map((st) => st.map((p) => ({ x: tb.minX + tb.w / 2 + (p.x - ib.minX - ib.w / 2) * k, y: tb.minY + tb.h / 2 + (p.y - ib.minY - ib.h / 2) * k })));
   for (let pass = 0; pass < 6; pass++) {
     const all = ink.flat();
-    const near = samples.map((q) => all.reduce((a, p) => (Math.hypot(p.x - q.x, p.y - q.y) < Math.hypot(a.x - q.x, a.y - q.y) ? p : a)));
+    const near = samples.map((q) => nearest(all, q));
     const map = procrustes(samples, near);
     ink = ink.map((st) => st.map(map));
   }

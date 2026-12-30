@@ -626,7 +626,7 @@ async def process_scene(
                 detail="Invalid Content-Length header.",
             )
         try:
-            if int(cl_header) > MAX_UPLOAD_SIZE:
+            if int(cl_header) > MAX_UPLOAD_SIZE + MULTIPART_OVERHEAD:
                 raise HTTPException(
                     status_code=413,
                     detail="Image file exceeds 10 MB limit. Please upload a smaller image.",

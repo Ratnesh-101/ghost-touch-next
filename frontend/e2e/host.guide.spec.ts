@@ -91,21 +91,22 @@ test.describe('Ghost Host, Requirement 53', () => {
     await clearSpies(page);
     await input.fill('How long is AB?');
     await send.click();
-    await expectSpoken(page, 'type your question');
+    await expectSpoken(page, 'press Send again');
     await expect(input).toBeFocused();
-    const afterFirst = (await spoken(page)).filter((l) => /type your question/i.test(l));
+    const afterFirst = (await spoken(page)).filter((l) => /press Send again/i.test(l));
     expect(afterFirst.length).toBeGreaterThan(0);
 
     await clearSpies(page);
     await input.fill('How long is BC?');
     await send.click();
-    await expectSpoken(page, 'type your question');
+    await expectSpoken(page, 'press Send again');
     await expect(input).toBeFocused();
-    const afterSecond = (await spoken(page)).filter((l) => /type your question/i.test(l));
+    const afterSecond = (await spoken(page)).filter((l) => /press Send again/i.test(l));
     expect(afterSecond.length).toBeGreaterThan(0);
 
     for (const line of afterSecond) {
       // Joke clauses are about the creature ("my brain is slow today"); a plain line has none.
+      expect(line).not.toMatch(/type your question/i); // they just typed it
       expect(line).not.toMatch(/\bmy\b/i);
       expect(line).not.toMatch(/slow today|brain|creature|stitch/i);
       // Still a plain action, with no "sorry" repeated.
