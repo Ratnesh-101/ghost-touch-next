@@ -55,7 +55,7 @@ import { huntWalk } from '../core/hunt';
 import { cappedDpr, reconcileCanvasBox, type CanvasBox } from '../flow/canvasSize';
 import { GuideController } from '../flow/guide';
 import { resolveTarget, type ResolvedTarget } from '../guide';
-import { canDrawBack, DRAW_BACK, gradeDrawing, type Pt } from '../core/drawBack';
+import { canDrawBack, DRAW_BACK, gradeDrawing, type DrawBackVerdict, type Pt } from '../core/drawBack';
 import { pitchForY } from '../core/pitch';
 import { classifyBarValue, matchRangeInput, type NormalRange } from '../core/rangeCheck';
 import { buildReadTable } from '../core/readTable';
@@ -67,7 +67,7 @@ import {
   parseExploreCommand,
   whereAmI,
 } from '../flow/commands';
-import { drawBackSpeech } from '../flow/drawBack';
+import { drawBackMistake, drawBackResultLines, drawBackSpeech } from '../flow/drawBack';
 import { mistakeTarget } from '../flow/findMistake';
 import { buildSketch } from '../core/sketch';
 import { sketchSummaryText } from '../flow/sketch';
@@ -190,6 +190,12 @@ export {
   type HoldKeepAliveTimer,
 };
 
+/** A graded Draw It Back and the corner Guide me would lead to, if any. */
+interface DrawResult {
+  v: DrawBackVerdict;
+  target: GuideTarget | null;
+}
+
 export interface PointerPromotionResult {
   promotedPointerId: number | null;
   promotedCoords: ScreenPoint | null;
@@ -203,12 +209,36 @@ export interface TouchTapHandlers {
 }
 
 /**
+ * For a button that removes itself on pointerup: the browser still sends the tap's click, to whatever
+ * is now under the finger (Done → Guide me). Eat that one click; a new touch ends the wait.
+ */
+function swallowNextClick(ms: number): void {
+  const stop = (): void => {
+    clearTimeout(timer);
+    document.removeEventListener('click', swallow, true);
+    document.removeEventListener('pointerdown', stop, true);
+  };
+  const swallow = (e: Event): void => {
+    e.preventDefault();
+    e.stopPropagation();
+    stop();
+  };
+  const timer = setTimeout(stop, ms);
+  document.addEventListener('click', swallow, true);
+  document.addEventListener('pointerdown', stop, true);
+}
+
+/**
  * Guarded tap activator for secondary-touch buttons while another finger is held on canvas (Item 1).
  * Activates on pointerup when pointerType === 'touch' and started on that button.
  * Suppresses synthetic trailing click (500 ms guard per button).
  * Preserves onClick for keyboard (detail 0) and TalkBack (pointerType not touch).
  */
-export function useTouchTap(onActivate: () => void, guardMs = 500): TouchTapHandlers {
+export function useTouchTap(
+  onActivate: () => void,
+  guardMs = 500,
+  swallowGhostClick = false,
+): TouchTapHandlers {
   const onActivateRef = useRef(onActivate);
   onActivateRef.current = onActivate;
   const pointerIdRef = useRef<number | null>(null);
@@ -229,10 +259,11 @@ export function useTouchTap(onActivate: () => void, guardMs = 500): TouchTapHand
       ) {
         pointerIdRef.current = null;
         suppressClickUntilRef.current = performance.now() + guardMs;
+        if (swallowGhostClick) swallowNextClick(guardMs);
         onActivateRef.current();
       }
     },
-    [guardMs],
+    [guardMs, swallowGhostClick],
   );
 
   const onPointerCancel = useCallback((e: PointerEvent<HTMLButtonElement>) => {
@@ -709,6 +740,16 @@ export function Explore({
   const totalDrawPtsRef = useRef(0);
   const drawPointerIdRef = useRef<number | null>(null);
   const drawDoneRef = useRef<HTMLButtonElement | null>(null);
+  const hearAgainRef = useRef<HTMLButtonElement | null>(null);
+  const ignoredLiftRef = useRef<number | null>(null);
+  const focusResultRef = useRef(false);
+  // Draw It Back result panel: stays until closed, guiding or drawing again.
+  const [drawResult, setDrawResult] = useState<DrawResult | null>(null);
+  const drawResultRef = useRef(drawResult);
+  drawResultRef.current = drawResult;
+  useEffect(() => {
+    setDrawResult(null);
+  }, [scene]);
 
   const clearWalkInterval = useCallback((): void => {
     if (walkIntervalRef.current !== null) {
@@ -898,6 +939,10 @@ export function Explore({
   const [questionText, setQuestionText] = useState('');
   const [debugText, setDebugText] = useState(() => t('explore.debugWaiting'));
   const [offeredTarget, setOfferedTarget] = useState<GuideTarget | null>(null);
+  // A later answer that offers Guide me replaces the drawing result, so its button can be seen.
+  useEffect(() => {
+    if (offeredTarget) setDrawResult(null);
+  }, [offeredTarget]);
   const [isGuiding, setIsGuiding] = useState(false);
   const guideController = useRef<GuideController | null>(null);
   const initialAliveRef = useRef<boolean>(shouldPlayAlive(scene));
@@ -1131,6 +1176,7 @@ export function Explore({
     stickyHoldRef.current = resetStickyHoldOnLift();
     heartbeatState.current = initialHeartbeatState();
     clearHighlight();
+    setDrawResult(null); // Guiding needs the canvas, however it was started.
     guideController.current?.start(target);
     setIsGuiding(true);
     scheduleDraw(viewportRef.current, pendingCursor.current);
@@ -1258,6 +1304,7 @@ export function Explore({
   const handleStartHunt = (now = performance.now()): void => {
     if (hunt === null) return;
     stopSketch();
+    setDrawResult(null); // The hunt is done by touch.
     clearWalkInterval();
     walkRef.current = initialWalkState();
     walkSpeechRef.current = false;
@@ -1278,6 +1325,7 @@ export function Explore({
       speakWalkKey('walk.none', now);
       return;
     }
+    setDrawResult(null); // The walk is followed by touch.
     clearWalkInterval();
     const { state, effects } = startWalk(sceneRef.current, walk, now);
     walkRef.current = state;
@@ -1543,6 +1591,7 @@ export function Explore({
 
     guideController.current?.stop('user');
     setOfferedTarget(null);
+    setDrawResult(null);
     clearWalkInterval();
     walkRef.current = initialWalkState();
     walkSpeechRef.current = false;
@@ -1593,11 +1642,8 @@ export function Explore({
       return;
     }
 
-    const target = isGuideEnvOn() ? mistakeTarget(sceneRef.current, v) : null;
-    setOfferedTarget(target);
-    const lines = [drawBackSpeech(v), t('drawBack.restored')];
-    if (target) lines.push(t('ask.guideOffer'));
-    const msg = joinAnnouncements(lines);
+    const result = { v, target: isGuideEnvOn() ? mistakeTarget(sceneRef.current, v) : null };
+    const msg = joinAnnouncements(drawResultLines(result));
     if (v.status === 'graded' && v.errors.length === 0) {
       try {
         drivers.audio.playEarcon?.('success');
@@ -1613,17 +1659,14 @@ export function Explore({
     }
     strokesRef.current = [];
     totalDrawPtsRef.current = 0;
+    // Done can be tapped while the drawing finger is still down: its later lift must not stop the result.
+    ignoredLiftRef.current = drawPointerIdRef.current;
     drawPointerIdRef.current = null;
     drawActiveRef.current = false;
     setDrawActive(false);
-    setStatusMessage(msg);
-    try {
-      drivers.speech.speak(msg, lang);
-      markSpeechStart();
-    } catch {
-      // ignore
-    }
-    lastSpokenRef.current = msg;
+    focusResultRef.current = true;
+    setDrawResult(result);
+    speakDrawResult(msg);
   };
 
   const cancelDrawBack = (): void => {
@@ -1635,6 +1678,7 @@ export function Explore({
     }
     strokesRef.current = [];
     totalDrawPtsRef.current = 0;
+    ignoredLiftRef.current = drawPointerIdRef.current;
     drawPointerIdRef.current = null;
     drawActiveRef.current = false;
     setDrawActive(false);
@@ -1657,8 +1701,48 @@ export function Explore({
 
   const cancelDrawBackRef = useRef(cancelDrawBack);
   cancelDrawBackRef.current = cancelDrawBack;
-  const doneTap = useTouchTap(finishDrawBack);
-  const cancelTap = useTouchTap(cancelDrawBack);
+  const doneTap = useTouchTap(finishDrawBack, 500, true);
+  const cancelTap = useTouchTap(cancelDrawBack, 500, true);
+
+  /** The result panel's words, in the current language. The panel shows exactly what is spoken. */
+  const drawResultLines = (r: DrawResult): string[] => [
+    ...drawBackResultLines(r.v),
+    t('drawBack.restored'),
+    ...(r.target ? [t('ask.guideOffer')] : []),
+  ];
+
+  const speakDrawResult = (msg: string): void => {
+    clearLiftSpeechQuietTimer();
+    setStatusMessage(msg);
+    try {
+      drivers.speech.speak(msg, LANG_BCP47[getLang()] ?? 'en-IN');
+      markSpeechStart();
+    } catch {
+      // speech is best-effort
+    }
+    lastSpokenRef.current = msg;
+  };
+
+  const closeDrawResult = (): void => {
+    setDrawResult(null);
+    canvasRef.current?.focus();
+  };
+  const closeDrawResultRef = useRef(closeDrawResult);
+  closeDrawResultRef.current = closeDrawResult;
+
+  const handleGuideFromResult = (): void => {
+    if (!drawResult?.target) return;
+    const resolved = resolveTarget(sceneRef.current, drawResult.target);
+    if (!resolved || !guideController.current) return;
+    setDrawResult(null);
+    canvasRef.current?.focus();
+    drivers.audio.unlock();
+    startGuide(resolved);
+    // Say the mistake again first. This replaces the controller's own "Guiding to C."
+    speakDrawResult(
+      joinAnnouncements([drawBackMistake(drawResult.v), t('guide.start').replace('{label}', resolved.label)]),
+    );
+  };
 
   /** T123: run an Explore command (Guide, stop, walk, help, ...) from a voice or typed phrase. True when handled locally. */
   const runLocalCommand = (transcript: string, lang: string): boolean => {
@@ -1853,6 +1937,7 @@ export function Explore({
   };
 
   const handleVoiceAsk = async (): Promise<void> => {
+    focusResultRef.current = false;
     // GT-01: Re-entry guard for handleVoiceAsk
     if (busyRef.current || askManager.current.isBusy()) return;
     stopSketch();
@@ -2013,7 +2098,7 @@ export function Explore({
           // Prefer the typing box; fall back to the Ask button if it did not mount.
           setTimeout(() => (textInputRef.current ?? askButtonRef.current)?.focus(), 0);
         } else {
-          focusAfterRender(askButtonRef);
+          focusAfterRender(focusResultRef.current ? hearAgainRef : askButtonRef);
         }
       }
     }
@@ -2036,10 +2121,11 @@ export function Explore({
       return;
     }
     // T123: a typed command ("guide me to A", "stop", "help") runs locally, as the same phrase does by voice.
+    focusResultRef.current = false;
     if (runLocalCommand(questionText, LANG_BCP47[getLang()] ?? 'en-IN')) {
       setQuestionText('');
       setShowTextFallback(false);
-      focusAfterRender(askButtonRef);
+      focusAfterRender(focusResultRef.current ? hearAgainRef : askButtonRef);
       return;
     }
     setIsBusy(true);
@@ -2494,7 +2580,8 @@ export function Explore({
     renderStaticScene(viewportRef.current, canvasBoxRef.current?.dpr ?? 1);
     scheduleDraw(viewportRef.current, drawActive ? null : pendingCursor.current);
     // The button that started or ended draw mode is now hidden or gone: put focus somewhere a screen reader can use.
-    (drawActive ? drawDoneRef.current : canvasRef.current)?.focus();
+    // After Done that is the result panel; a short button name keeps TalkBack from talking over the result.
+    (drawActive ? drawDoneRef.current : (hearAgainRef.current ?? canvasRef.current))?.focus();
   }, [drawActive]);
 
   useEffect(() => {
@@ -2537,6 +2624,11 @@ export function Explore({
       }
       if (drawActiveRef.current) {
         cancelDrawBackRef.current();
+        pushExploreEntry();
+        return;
+      }
+      if (drawResultRef.current) {
+        closeDrawResultRef.current();
         pushExploreEntry();
         return;
       }
@@ -3154,6 +3246,7 @@ export function Explore({
 
   const handlePointerDown = (e: PointerEvent<HTMLCanvasElement>): void => {
     if (leaving.current) return;
+    if (e.pointerId === ignoredLiftRef.current) ignoredLiftRef.current = null;
     if (drawActiveRef.current) {
       if (drawPointerIdRef.current !== null) return;
       drawPointerIdRef.current = e.pointerId;
@@ -3534,6 +3627,7 @@ export function Explore({
 
   const handlePointerLift = (e: PointerEvent<HTMLCanvasElement>): void => {
     coverageSkipGestureRef.current = false;
+    if (e.pointerId === ignoredLiftRef.current) return;
     if (drawActiveRef.current) {
       if (e.pointerId !== drawPointerIdRef.current) return;
       drawPointerIdRef.current = null;
@@ -4216,7 +4310,63 @@ export function Explore({
           onPointerCancel={handlePointerLift}
           onLostPointerCapture={handlePointerLift}
         />
-        {!drawActive && renderA11yTree()}
+        {!drawActive && !drawResult && renderA11yTree()}
+        {drawResult && !drawActive && (
+          <section
+            className="gt-explore__result"
+            data-testid="explore-draw-result"
+            aria-labelledby="gt-draw-result-title"
+          >
+            <h2 id="gt-draw-result-title" className="gt-explore__result-title">
+              {drawResultLines(drawResult)[0]}
+            </h2>
+            <p className="gt-explore__result-text">
+              {joinAnnouncements(drawResultLines(drawResult).slice(1))}
+            </p>
+            <div className="gt-explore__result-actions">
+              <AccessibleButton
+                ref={hearAgainRef}
+                data-testid="explore-hear-again"
+                className="gt-control"
+                disabled={isBusy}
+                onClick={() => {
+                  drivers.audio.unlock();
+                  speakDrawResult(joinAnnouncements(drawResultLines(drawResult)));
+                }}
+              >
+                {t('drawBack.hearAgain')}
+              </AccessibleButton>
+              {drawResult.target && (
+                <AccessibleButton
+                  data-testid="explore-guide-me"
+                  className="gt-control gt-btn gt-btn--primary"
+                  onClick={handleGuideFromResult}
+                  disabled={isBusy}
+                >
+                  {t('ask.guideMe')}
+                </AccessibleButton>
+              )}
+              <AccessibleButton
+                data-testid="explore-draw-again"
+                className="gt-control"
+                onClick={() => {
+                  drivers.audio.unlock();
+                  startDrawBack();
+                }}
+                disabled={isBusy}
+              >
+                {t('drawBack.again')}
+              </AccessibleButton>
+              <AccessibleButton
+                data-testid="explore-result-close"
+                className="gt-control"
+                onClick={closeDrawResult}
+              >
+                {t('drawBack.close')}
+              </AccessibleButton>
+            </div>
+          </section>
+        )}
       </div>
 
       {showDebug && (
@@ -4228,7 +4378,7 @@ export function Explore({
       <footer className={`gt-explore__footer${showTextFallback || rangeOpen ? ' gt-explore__footer--typing' : ''}`}>
         <div className={`gt-explore__actions${drawActive ? ' gt-explore__actions--drawing' : ''}`}>
             <>
-              {offeredTarget && isGuideEnvOn() && (
+              {offeredTarget && !drawResult && isGuideEnvOn() && (
                 <AccessibleButton
                   data-testid="explore-guide-me"
                   className="gt-control gt-btn gt-btn--primary gt-explore__guide-me"
@@ -4284,6 +4434,22 @@ export function Explore({
                   style={{ minWidth: '48px', minHeight: '48px' }}
                 >
                   {t('sketch.button')}
+                </AccessibleButton>
+              )}
+              {canDrawBack(scene, { raw: isRawScene }) === null && (
+                // Stays mounted while drawing (CSS hides the row), so the canvas never resizes.
+                <AccessibleButton
+                  data-testid="explore-draw-back"
+                  className="gt-control gt-explore__draw-back"
+                  onClick={() => {
+                    drivers.audio.unlock();
+                    startDrawBack();
+                  }}
+                  disabled={isBusy}
+                  aria-label={t('drawBack.button')}
+                  style={{ minWidth: '48px', minHeight: '48px' }}
+                >
+                  {t('drawBack.button')}
                 </AccessibleButton>
               )}
               {initialCoverage.available && (

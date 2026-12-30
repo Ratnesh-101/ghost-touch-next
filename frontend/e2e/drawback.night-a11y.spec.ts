@@ -34,6 +34,8 @@ test('draw mode hides the corner list, focuses Done, and returns focus to the ca
 
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Done', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Hear again' })).toBeFocused();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(canvas).toBeFocused();
   await expect(tree.locator('button').first()).toBeAttached();
 });

@@ -731,6 +731,15 @@ const en: Record<string, string> = {
 
   // Draw It Back
   'drawBack.phrases': 'draw it back, draw back, draw from memory',
+  'drawBack.requestPhrases':
+    'let me draw it, let me draw, i want to draw it, i want to draw, can i draw it, can i draw, draw it, draw this, draw the shape, draw the triangle, draw the graph, draw it again, draw again, try drawing it, redraw it, draw it bag, draw it pack, drew it back',
+  'drawBack.button': 'Draw it back',
+  'drawBack.wellDone': 'Well done. No big errors.',
+  'drawBack.fixOne': 'Good try. One thing to fix.',
+  'drawBack.fixMany': 'Good try. A few things to fix.',
+  'drawBack.hearAgain': 'Hear again',
+  'drawBack.again': 'Draw again',
+  'drawBack.close': 'Close',
   'drawBack.donePhrases': 'done, finished, check it',
   'drawBack.cancelPhrases': 'cancel, stop',
   'drawBack.start':
@@ -743,7 +752,7 @@ const en: Record<string, string> = {
   'drawBack.unsure': 'Not sure. Your drawing is hard to match. Explore again and try once more.',
   'drawBack.unsupported': 'Draw it back works for shapes with corners and for graphs.',
   'drawBack.refuseInk': 'This curve may not match the page, so I will not check your drawing.',
-  'drawBack.cornersMatch': 'Corners: {n}, same as the diagram.',
+  'drawBack.cornersMatch': 'You drew {n} corners, same as the diagram.',
   'drawBack.peaksMatch': 'Peaks: {n}, same as the graph.',
   'drawBack.cornerCount': 'Corners you drew: {got}. Corners in the diagram: {expected}.',
   'drawBack.peakCount': 'Peaks you drew: {got}. Peaks in the graph: {expected}.',
@@ -1659,6 +1668,15 @@ const hi: Record<string, string> = {
 
   // Draw It Back
   'drawBack.phrases': 'वापस बनाओ, याद से बनाओ, ड्रॉ इट बैक',
+  'drawBack.requestPhrases':
+    'मुझे इसे बनाने दो, मुझे बनाने दो, मैं इसे बनाना चाहता हूँ, मैं इसे बनाना चाहती हूँ, मैं इसे बनाना चाहता हूं, मैं इसे बनाना चाहती हूं, क्या मैं इसे बना सकता हूँ, क्या मैं इसे बना सकती हूँ, क्या मैं इसे बना सकता हूं, क्या मैं इसे बना सकती हूं, इसे बनाओ, आकृति बनाओ, त्रिभुज बनाओ, ग्राफ़ बनाओ, फिर से बनाओ, दोबारा बनाओ, इसे बनाकर देखूँ, ड्रॉ इट, ड्रा इट बैक, फिर से बनाएँ, फिर से बनाएं, दुबारा बनाओ, ग्राफ बनाओ, मैं बनाना चाहता हूँ, मैं बनाना चाहती हूँ, मैं बनाना चाहता हूं, मैं बनाना चाहती हूं, क्या मैं बना सकता हूँ, क्या मैं बना सकती हूँ, क्या मैं बना सकता हूं, क्या मैं बना सकती हूं, मुझे त्रिभुज बनाने दो, मुझे बनाना है, मुझे त्रिभुज बनाना है, चित्र बनाओ',
+  'drawBack.button': 'याद से बनाओ',
+  'drawBack.wellDone': 'बहुत बढ़िया। कोई बड़ी गलती नहीं।',
+  'drawBack.fixOne': 'अच्छी कोशिश। एक चीज़ सुधारनी है।',
+  'drawBack.fixMany': 'अच्छी कोशिश। कुछ चीज़ें सुधारनी हैं।',
+  'drawBack.hearAgain': 'फिर सुनें',
+  'drawBack.again': 'फिर से बनाएँ',
+  'drawBack.close': 'बंद करें',
   'drawBack.donePhrases': 'हो गया, बस, जाँचो',
   'drawBack.cancelPhrases': 'रद्द करो, रुको',
   'drawBack.start':
@@ -1672,7 +1690,7 @@ const hi: Record<string, string> = {
     'पक्का नहीं। आपकी ड्रॉइंग मिलाना मुश्किल है। फिर से छूकर देखिए और दोबारा कोशिश कीजिए।',
   'drawBack.unsupported': 'याद से बनाना कोनों वाली आकृतियों और ग्राफ़ के लिए है।',
   'drawBack.refuseInk': 'यह वक्र शायद पेज से मेल न खाए, इसलिए मैं आपकी ड्रॉइंग नहीं जाँचूँगा।',
-  'drawBack.cornersMatch': 'कोने: {n}, चित्र जितने ही।',
+  'drawBack.cornersMatch': 'आपने {n} कोने बनाए, चित्र जितने ही।',
   'drawBack.peaksMatch': 'शिखर: {n}, ग्राफ़ जितने ही।',
   'drawBack.cornerCount': 'आपके बनाए कोने: {got}। चित्र में कोने: {expected}।',
   'drawBack.peakCount': 'आपके बनाए शिखर: {got}। ग्राफ़ में शिखर: {expected}।',
@@ -2575,6 +2593,15 @@ const gu: Record<string, string> = {
 
   // Draw It Back
   'drawBack.phrases': 'પાછું દોરો, યાદથી દોરો, ડ્રો ઇટ બેક',
+  'drawBack.requestPhrases':
+    'મને આ દોરવા દો, મને દોરવા દો, મારે આ દોરવું છે, મારે દોરવું છે, શું હું આ દોરી શકું, હું આ દોરી શકું, આ દોરો, આકૃતિ દોરો, ત્રિકોણ દોરો, ગ્રાફ દોરો, ફરી દોરો, ફરીથી દોરો, આ દોરી જોઉં, ડ્રો ઇટ, દોરવા દો, મને દોરવા દે, શું હું દોરી શકું, આને દોરો, મારે ત્રિકોણ દોરવો છે, ચિત્ર દોરો, મને ત્રિકોણ દોરવા દો',
+  'drawBack.button': 'યાદથી દોરો',
+  'drawBack.wellDone': 'શાબાશ. કોઈ મોટી ભૂલ નથી.',
+  'drawBack.fixOne': 'સારો પ્રયાસ. એક વાત સુધારવાની છે.',
+  'drawBack.fixMany': 'સારો પ્રયાસ. થોડી વાતો સુધારવાની છે.',
+  'drawBack.hearAgain': 'ફરી સાંભળો',
+  'drawBack.again': 'ફરી દોરો',
+  'drawBack.close': 'બંધ કરો',
   'drawBack.donePhrases': 'થઈ ગયું, બસ, તપાસો',
   'drawBack.cancelPhrases': 'રદ કરો, રોકો',
   'drawBack.start':
@@ -2588,7 +2615,7 @@ const gu: Record<string, string> = {
     'ખાતરી નથી. તમારું દોરેલું મેળવવું મુશ્કેલ છે. ફરી સ્પર્શ કરીને જુઓ અને ફરી પ્રયત્ન કરો.',
   'drawBack.unsupported': 'યાદથી દોરવું ખૂણાવાળા આકારો અને ગ્રાફ માટે છે.',
   'drawBack.refuseInk': 'આ વક્ર કદાચ પાના સાથે મેળ ન ખાય, તેથી હું તમારું દોરેલું નહીં તપાસું.',
-  'drawBack.cornersMatch': 'ખૂણા: {n}, આકૃતિ જેટલા જ.',
+  'drawBack.cornersMatch': 'તમે {n} ખૂણા દોર્યા, આકૃતિ જેટલા જ.',
   'drawBack.peaksMatch': 'શિખર: {n}, ગ્રાફ જેટલા જ.',
   'drawBack.cornerCount': 'તમે દોરેલા ખૂણા: {got}. આકૃતિમાં ખૂણા: {expected}.',
   'drawBack.peakCount': 'તમે દોરેલા શિખર: {got}. ગ્રાફમાં શિખર: {expected}.',

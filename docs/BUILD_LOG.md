@@ -5367,3 +5367,11 @@ No model, Android version or pass/fail was filled in, so no step is recorded as 
 - Open: bar charts still cut off "Arrived at Q2".
 - Open, two fingers, seen by reading the code and not tested: after a second finger touches the screen during "Arrived at C.", lifting the resting finger can cut the sentence short.
 - Not phone-tested.
+
+## 2026-12-30 — Claude Code — Draw It Back: starting it and hearing the result (branch fix/draw-back-feedback)
+- Asked for by the owner after a phone test on Android Chrome. Claude Code wrote the change and tests.
+- Cause of the lost result, reproduced in Chromium with touch events: Done acts on pointerup and removes itself, so the tap's trailing click pressed whatever was underneath (Guide me). Done and Cancel now eat that click. A drawing finger lifted after Done no longer stops the speech.
+- Added: a "Draw it back" button; natural requests in English, Hindi and Gujarati (whole utterance only); a result panel with Hear again, Guide me, Draw again and Close; Guide me repeats the mistake first. core/ and haptic values unchanged.
+- Changed on purpose: after Done, focus goes to Hear again, not the canvas (one unit and one e2e assertion updated). "Corners: {n}" is now "You drew {n} corners" (translation CSV updated). With 10 or more footer buttons in portrait, Back shares the last row so the canvas stays at least 230 px.
+- Reviews: forked Claude reviewers and two agy agents. Fixed from them: panel left open when guiding by voice, two Guide me buttons, corner list reachable behind the panel, Hear again active while busy, missing Hindi and Gujarati phrases. An Opus review before the merge found, and this change fixes: Walk and Hunt starting behind the panel, an Ask offer with its Guide me hidden, natural requests still going to Ask, and focus after a spoken or typed "done".
+- Not phone-tested, not TalkBack-tested. Hindi and Gujarati need native review.
