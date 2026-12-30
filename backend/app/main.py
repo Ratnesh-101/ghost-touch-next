@@ -60,7 +60,7 @@ from app.vision import (
     VisionProvider,
     build_chain_from_env,
 )
-from app.vision._openai_compat import close_shared_client
+from app.vision._openai_compat import close_shared_client, redact_secrets
 from app.vision.prompts import build_prompt
 
 logger = logging.getLogger(__name__)
@@ -364,7 +364,7 @@ async def _run_improve_pass_locked(
                 len(val_result.errors),
             )
     except Exception as exc:
-        logger.warning("Background improve pass failed: %s", exc)
+        logger.warning("Background improve pass failed: %s", redact_secrets(exc))
 
 
 def _raw_trace_is_rich(raw_text: str) -> bool:
@@ -931,7 +931,7 @@ async def process_scene(
                 except TimeoutError:
                     fallback_reason = "timeout"
                 except VisionError as exc:
-                    logger.warning("All vision providers failed: %s", exc)
+                    logger.warning("All vision providers failed: %s", redact_secrets(exc))
                     reason_lower = exc.reason.lower()
                     if time.monotonic() >= ai_deadline or "deadline reached" in reason_lower:
                         fallback_reason = "timeout"
@@ -945,7 +945,7 @@ async def process_scene(
                     handler_cancelled = True
                     raise
                 except Exception as exc:
-                    logger.error("Unexpected error in scene pipeline: %s", exc)
+                    logger.error("Unexpected error in scene pipeline: %s", redact_secrets(exc))
                     fallback_reason = "error"
             finally:
                 if not work.done():
@@ -1083,7 +1083,7 @@ async def validate_scene_route(
 ) -> ValidateResponse:
     """Validate and normalize a diagram scene for Teacher Correct mode (Req 9.3)."""
     try:
-        val_result = validator(request.scene)
+        val_result = await asyncio.to_thread(validator, request.scene)
     except Exception:
         return ValidateResponse(ok=False, scene=None, errors=["Validation failed"])
     if val_result.scene is not None:

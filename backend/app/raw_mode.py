@@ -109,7 +109,11 @@ def build_raw_scene(
 
     # Header check before full decode
     dims = sniff_image_dimensions(image)
-    if dims is not None and dims[0] * dims[1] > MAX_IMAGE_PIXELS:
+    if dims is None:
+        raise RawModeError("Could not determine image dimensions before decode")
+    if dims[0] <= 0 or dims[1] <= 0:
+        raise RawModeError("Invalid image dimensions")
+    if dims[0] * dims[1] > MAX_IMAGE_PIXELS:
         raise RawModeError(
             f"Image resolution ({dims[0]}x{dims[1]}) exceeds "
             f"{MAX_IMAGE_PIXELS // 1_000_000} MP limit",

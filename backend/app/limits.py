@@ -270,23 +270,14 @@ class RequestGuardMiddleware:
             # R3-5: Safe parsing for Content-Length (superscripts / >4300 digits
             # must give 400/413, never 500)
             if not (declared.isascii() and declared.isdigit()) or len(declared) > 18:
-                if rate_deducted:
-                    give_back_rate_slot(client_k, path)
-                    rate_deducted = False
                 await self._reject(send, 400, "Invalid Content-Length header.")
                 return
             try:
                 parsed_len = int(declared)
             except ValueError:
-                if rate_deducted:
-                    give_back_rate_slot(client_k, path)
-                    rate_deducted = False
                 await self._reject(send, 400, "Invalid Content-Length header.")
                 return
             if parsed_len > limit:
-                if rate_deducted:
-                    give_back_rate_slot(client_k, path)
-                    rate_deducted = False
                 await self._reject(send, 413, "Request body is too large.")
                 return
 
@@ -317,9 +308,6 @@ class RequestGuardMiddleware:
         try:
             await self.app(scope, target_receive, tracking_send)
         except _BodyTooLarge:
-            if rate_deducted:
-                give_back_rate_slot(client_k, path)
-                rate_deducted = False
             if not started:
                 await self._reject(send, 413, "Request body is too large.")
 

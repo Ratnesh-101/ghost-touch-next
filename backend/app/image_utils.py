@@ -77,6 +77,8 @@ def get_exif_orientation(data: bytes) -> int | None:
                 if offset + 2 > len(data):
                     return orientation
                 seg_len = struct.unpack(">H", data[offset : offset + 2])[0]
+                if seg_len < 2 or offset + seg_len > len(data):
+                    return None
                 parsed_ori = _parse_exif_orientation(data, offset, seg_len)
                 if parsed_ori is not None:
                     orientation = parsed_ori
@@ -104,6 +106,8 @@ def get_exif_orientation(data: bytes) -> int | None:
                 if offset + 2 > len(data):
                     return orientation
                 length = struct.unpack(">H", data[offset : offset + 2])[0]
+                if length < 2 or offset + length > len(data):
+                    return None
                 offset += length
     except Exception:
         return orientation
@@ -187,6 +191,8 @@ def sniff_image_dimensions(data: bytes) -> tuple[int, int] | None:
                     if offset + 2 > len(data):
                         return None
                     seg_len = struct.unpack(">H", data[offset : offset + 2])[0]
+                    if seg_len < 2 or offset + seg_len > len(data):
+                        return None
                     parsed_ori = _parse_exif_orientation(data, offset, seg_len)
                     if parsed_ori is not None:
                         orientation = parsed_ori
@@ -210,6 +216,9 @@ def sniff_image_dimensions(data: bytes) -> tuple[int, int] | None:
                 ):
                     if offset + 7 > len(data):
                         return None
+                    seg_len = struct.unpack(">H", data[offset : offset + 2])[0]
+                    if seg_len < 7 or offset + seg_len > len(data):
+                        return None
                     height, width = struct.unpack(">HH", data[offset + 3 : offset + 7])
                     if orientation in (5, 6, 7, 8):
                         width, height = height, width
@@ -220,6 +229,8 @@ def sniff_image_dimensions(data: bytes) -> tuple[int, int] | None:
                     if offset + 2 > len(data):
                         return None
                     length = struct.unpack(">H", data[offset : offset + 2])[0]
+                    if length < 2 or offset + length > len(data):
+                        return None
                     offset += length
         except Exception:
             return None

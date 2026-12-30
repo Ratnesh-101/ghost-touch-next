@@ -6,7 +6,9 @@ stripping and secret redaction, so the providers cannot drift apart (review find
 
 from __future__ import annotations
 
+import os
 import re
+import urllib.parse
 from typing import Any
 
 import cv2
@@ -17,16 +19,68 @@ from app.image_utils import MAX_IMAGE_PIXELS, sniff_image_dimensions
 from app.vision.base import VisionError
 
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
-_BEARER = re.compile(r"Bearer\s+[A-Za-z0-9_\-\.]+")
-_SK_KEY = re.compile(r"(?:sk|nvapi|csk)-[A-Za-z0-9_\-]{8,}")
+_BEARER = re.compile(r"Bearer\s+[A-Za-z0-9_\-\.]+", re.IGNORECASE)
+_SK_KEY = re.compile(r"(?:sk|nvapi|csk)-[A-Za-z0-9_\-]{8,}", re.IGNORECASE)
+_AIZA_KEY = re.compile(r"AIza[0-9A-Za-z_\-]{20,}", re.IGNORECASE)
+_PARAM_KEY = re.compile(
+    r"(?i)\b(key|api[_-]?key|x-goog-api-key)['\"]?\s*(=|:|\s*:\s*)\s*['\"]?([^&\s,\'\")\[\]]+)['\"]?"
+)
 
 
-def redact_secrets(text: str, secret: str | None) -> str:
-    """Remove the API key and any Bearer token from text that may reach logs or errors."""
-    result = _BEARER.sub("Bearer [REDACTED]", text)
+def _expand_secret_variants(secret: str) -> set[str]:
+    clean_sec = secret.strip()
+    if not clean_sec:
+        return set()
+    variants: set[str] = {clean_sec}
+    try:
+        for encoded in (
+            urllib.parse.quote(clean_sec, safe=""),
+            urllib.parse.quote_plus(clean_sec, safe=""),
+        ):
+            variants.add(encoded)
+            variants.add(re.sub(r"%([0-9a-fA-F]{2})", lambda m: f"%{m.group(1).lower()}", encoded))
+            variants.add(re.sub(r"%([0-9a-fA-F]{2})", lambda m: f"%{m.group(1).upper()}", encoded))
+    except Exception:
+        pass
+    return variants
+
+
+def redact_secrets(text: Any, secret: str | None = None) -> str:
+    """Remove API keys, URL-encoded variants, and Bearer tokens from text."""
+    raw = str(text) if text is not None else ""
+    if not raw:
+        return ""
+
+    result = _BEARER.sub("Bearer [REDACTED]", raw)
     result = _SK_KEY.sub("[REDACTED]", result)
-    if secret:
-        result = result.replace(secret, "[REDACTED]")
+    result = _AIZA_KEY.sub("[REDACTED]", result)
+
+    def _param_repl(m: re.Match[str]) -> str:
+        param = m.group(1)
+        sep = m.group(2)
+        if ":" in sep:
+            return f"{param}: [REDACTED]"
+        return f"{param}=[REDACTED]"
+
+    result = _PARAM_KEY.sub(_param_repl, result)
+
+    secrets_to_scrub: list[str] = []
+    if secret and secret.strip():
+        secrets_to_scrub.append(secret)
+    else:
+        for env_name in ("GEMINI_API_KEY", "OPENAI_API_KEY", "NEBIUS_API_KEY"):
+            env_val = os.environ.get(env_name, "")
+            if env_val and env_val.strip():
+                secrets_to_scrub.append(env_val)
+
+    variants: set[str] = set()
+    for sec in secrets_to_scrub:
+        variants.update(_expand_secret_variants(sec))
+
+    for var in sorted(variants, key=len, reverse=True):
+        if var and len(var) >= 4:
+            result = re.sub(re.escape(var), "[REDACTED]", result, flags=re.IGNORECASE)
+
     return result
 
 
