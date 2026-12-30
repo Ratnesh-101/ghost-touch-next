@@ -5392,3 +5392,4 @@ No model, Android version or pass/fail was filled in, so no step is recorded as 
 - Opus review found a stale second-finger flag and bars with repeated or empty labels; Claude Code fixed both, with tests.
 - Not phone-tested.
 - 2026-12-30 — Draw it back named mirrored and turned drawings instead of blaming one corner (10 new tests failed first). Written by agy, tests by Claude Code. Not phone-tested; hi/gu need a native speaker.
+- 2026-12-30 — Opus review found and fixed five more Draw it back grading errors (turned/diagonal/triangle-for-quadrilateral cases). Full frontend 4590 passed, 1 todo. Not phone-tested.

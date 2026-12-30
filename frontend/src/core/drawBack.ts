@@ -42,7 +42,8 @@ export const DRAW_BACK = {
   farOutline: 0.07,       // ink this far from it is never praised: 'unsure'
   orientRatio: 0.6,       // transformed outlineGap must be below this fraction of the untransformed gap to explain it better
   orientMaxGap: 0.12,     // transformed outlineGap at or below this is named as mirrored/turned; larger is 'unsure'
-  orientTie: 0.01,        // gaps within this of the best prefer leftRight, then upDown, then turned
+  oddMaxGap: 0.07,        // a fit this close to an in-between turn (about 45 degrees, or mirrored and turned) is 'unsure'
+  orientTie: 0.02,        // gaps within this of the best prefer leftRight, then upDown, then turned
   tapFrac: 0.05,         // a stroke smaller than this fraction of the largest stroke is a tap (TalkBack double-tap)
   trimMax: 0.45,          // a stroke end past a crossing by <= this fraction of its end segment is trimmed back to it
   trimAbs: 0.25,          // ... and by at most this, in bbox-diagonal units
@@ -502,7 +503,7 @@ function orientationVerdict(
 ): { verdict: DrawBackVerdict | null; baseGap: number } {
   const prep = prepareOutlineInk(strokes);
   const baseGap = outlineGapClean(target.pts, target.edges, prep);
-  if (!(baseGap > DRAW_BACK.farOutline)) return { verdict: null, baseGap };
+  if (!(baseGap > DRAW_BACK.nearOutline)) return { verdict: null, baseGap };
   const gapOf = (fn: (p: Pt) => Pt): number => outlineGapClean(target.pts.map(fn), target.edges, prep);
   const lr = gapOf((p) => ({ x: -p.x, y: p.y }));
   const ud = gapOf((p) => ({ x: p.x, y: -p.y }));
@@ -512,7 +513,23 @@ function orientationVerdict(
     gapOf((p) => ({ x: p.y, y: -p.x })),
   );
   const best = Math.min(lr, ud, turned);
+  const sameCount = got === target.pts.length;
+  // Close enough to praise, but a flipped or turned outline fits much better: no praise, and no claim either.
+  if (baseGap <= DRAW_BACK.farOutline) return { verdict: sameCount && best < DRAW_BACK.orientRatio * baseGap ? { status: 'unsure' } : null, baseGap };
+  // In between (turned by about 45 degrees, or mirrored and turned as well) none of the three lines is true.
+  // Only looked for when none of the three fits closely; then the answer is 'unsure', never one blamed corner.
+  if (sameCount && best > DRAW_BACK.nearOutline) {
+    let odd = Infinity;
+    for (let k = 1; k < 8; k++) {
+      const th = (k * Math.PI) / 4;
+      if (k % 2) odd = Math.min(odd, gapOf((p) => rot(p, th)));
+      if (k !== 4) odd = Math.min(odd, gapOf((p) => rot({ x: -p.x, y: p.y }, th)));
+    }
+    if (odd <= DRAW_BACK.oddMaxGap && odd < DRAW_BACK.orientRatio * Math.min(best, baseGap)) return { verdict: { status: 'unsure' }, baseGap };
+  }
   if (!(best < DRAW_BACK.orientRatio * baseGap)) return { verdict: null, baseGap };
+  // A different number of corners is the bigger mistake unless the flipped or turned outline really fits.
+  if (!sameCount && best > DRAW_BACK.farOutline) return { verdict: null, baseGap };
   if (best > DRAW_BACK.orientMaxGap) return { verdict: { status: 'unsure' }, baseGap };
   const candidates: [number, DrawBackError][] = [
     [lr, { type: 'mirrored', axis: 'leftRight' }],

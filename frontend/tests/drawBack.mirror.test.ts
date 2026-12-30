@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import triangleJson from '../public/samples/triangle.json';
 import { drawBackLines, gradeDrawing, type DrawBackVerdict, type Pt } from '../src/core/drawBack';
 import type { DiagramScene } from '../src/core/scene';
+import { drawBackMistake, drawBackResultLines } from '../src/flow/drawBack';
+import { mistakeTarget } from '../src/flow/findMistake';
 import { tables } from '../src/i18n';
 
 const triangle = triangleJson as unknown as DiagramScene;
@@ -99,6 +101,55 @@ describe('draw it back: mirrored and turned drawings', () => {
     expect(k).toHaveLength(1);
     expect(['drawBack.mirrorLeftRight', 'drawBack.mirrorUpDown']).toContain(k[0]);
     expect(praised(gradeDrawing(scene, [wave(sine)]))).toBe(true);
+  });
+
+  const rotate = (p: Pt[], deg: number) => {
+    const c = Math.cos((deg * Math.PI) / 180), n = Math.sin((deg * Math.PI) / 180);
+    return p.map((q) => ({ x: 0.5 + c * (q.x - 0.5) - n * (q.y - 0.5), y: 0.5 + n * (q.x - 0.5) + c * (q.y - 0.5) }));
+  };
+
+  it.each([
+    ['sample triangle, mirrored and turned -45', TRI, rotate(flipX(TRI), -45)],
+    ['sample triangle, mirrored and turned -60', TRI, rotate(flipX(TRI), -60)],
+    ['sample triangle, turned 45', TRI, rotate(TRI, 45)],
+    ['sample triangle, turned -45', TRI, rotate(TRI, -45)],
+    ['sample triangle, flipped along the diagonal', TRI, TRI.map((q) => ({ x: q.y, y: q.x }))],
+    ['quadrilateral, flipped along the other diagonal', QUAD, QUAD.map((q) => ({ x: 1 - q.y, y: 1 - q.x }))],
+  ])('%s: none of the lines is true, so it is unsure', (_n, shape, drawn) => {
+    for (let seed = 0; seed < 20; seed++) {
+      expect(keys(gradeDrawing(poly(shape), draw(drawn, seed, seed ? 0.008 : 0)))).toEqual(['drawBack.unsure']);
+    }
+  });
+
+  it('a triangle drawn for a quadrilateral is a missing corner, not a turned drawing', () => {
+    for (let k = 0; k < 4; k++) {
+      expect(keys(gradeDrawing(poly(QUAD), draw(QUAD.filter((_, i) => i !== k))))).toEqual(['drawBack.cornerCount']);
+    }
+  });
+
+  it('a wide right triangle drawn top to bottom is not praised for being nearly a small turn', () => {
+    const wide = [{ x: 0.1, y: 0.4 }, { x: 0.9, y: 0.8 }, { x: 0.1, y: 0.8 }];
+    const rough = [{ x: 0.12, y: 0.63 }, { x: 0.94, y: 0.24 }, { x: 0.06, y: 0.19 }];
+    expect(praised(gradeDrawing(poly(wide), draw(flipY(wide))))).toBe(false);
+    expect(praised(gradeDrawing(poly(wide), draw(rough)))).toBe(false);
+  });
+
+  it('a mirrored sample triangle that is also stretched is called mirrored, not turned', () => {
+    for (const drawn of [
+      flipX(TRI).map((q) => ({ x: q.x * 1.25, y: q.y })),
+      [{ x: 0.95, y: 0.26 }, { x: 0.34, y: 0.86 }, { x: 0.97, y: 0.87 }],
+      [{ x: 0.97, y: 0.24 }, { x: 0.36, y: 0.89 }, { x: 0.97, y: 0.83 }],
+    ]) expect(keys(gradeDrawing(triangle, draw(drawn)))).toEqual(['drawBack.mirrorLeftRight']);
+  });
+
+  it('the result panel gives one thing to fix and offers no corner to guide to', () => {
+    for (const f of [flipX, flipY, turn180]) {
+      const v = gradeDrawing(triangle, draw(f(TRI)));
+      expect(drawBackResultLines(v)).toHaveLength(2);
+      expect(drawBackResultLines(v)[0]).toBe(tables.en!['drawBack.fixOne']);
+      expect(mistakeTarget(triangle, v)).toBeNull();
+      expect(drawBackMistake(v)).toBe('');
+    }
   });
 
   it('the new lines exist in all three languages', () => {
