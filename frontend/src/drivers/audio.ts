@@ -476,15 +476,13 @@ export class WebAudioDriver implements AudioDriver {
     // Duck the continuous theremin and guide tones while an earcon plays so they never clash
     if (this.gain !== undefined) {
       this.gain.gain.cancelScheduledValues?.(now);
-      if (this.activeToneHz !== null) {
-        this.gain.gain.setTargetAtTime(0, now, GAIN_OFF_TIME_CONSTANT);
-      }
+      // Always: the cancel above also drops a switch-off made a moment ago, which would leave the tone on.
+      this.gain.gain.setTargetAtTime(0, now, GAIN_OFF_TIME_CONSTANT);
     }
     if (this.guideGain !== undefined) {
       this.guideGain.gain.cancelScheduledValues?.(now);
-      if (this.activeGuideHz !== null) {
-        this.guideGain.gain.setTargetAtTime(0, now, GAIN_OFF_TIME_CONSTANT);
-      }
+      // Always: the cancel above also drops a switch-off made a moment ago, which would leave the tone on.
+      this.guideGain.gain.setTargetAtTime(0, now, GAIN_OFF_TIME_CONSTANT);
     }
     if (this.osc !== undefined) {
       this.osc.frequency.cancelScheduledValues?.(now);
