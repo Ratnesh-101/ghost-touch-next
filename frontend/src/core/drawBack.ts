@@ -16,7 +16,9 @@ export type DrawBackError =
   | { type: 'misplacedCorner'; label: string | null; direction: Direction }
   | { type: 'peakCount'; expected: number; got: number }
   | { type: 'troughCount'; expected: number; got: number }
-  | { type: 'direction'; direction: 'up' | 'down' }; // the way the target goes, left to right
+  | { type: 'direction'; direction: 'up' | 'down' } // the way the target goes, left to right
+  | { type: 'mirrored'; axis: 'leftRight' | 'upDown' }
+  | { type: 'turned' };
 export type DrawBackVerdict =
   | { status: 'refused'; reason: 'unsupported' | 'inkMismatch' }
   | { status: 'empty' }
@@ -38,6 +40,9 @@ export const DRAW_BACK = {
   unsureRms: 0.3,
   nearOutline: 0.045,     // ink this close to the whole outline (target diagonal = 1) is never criticised: 'unsure'
   farOutline: 0.07,       // ink this far from it is never praised: 'unsure'
+  orientRatio: 0.6,       // transformed outlineGap must be below this fraction of the untransformed gap to explain it better
+  orientMaxGap: 0.12,     // transformed outlineGap at or below this is named as mirrored/turned; larger is 'unsure'
+  orientTie: 0.01,        // gaps within this of the best prefer leftRight, then upDown, then turned
   tapFrac: 0.05,         // a stroke smaller than this fraction of the largest stroke is a tap (TalkBack double-tap)
   trimMax: 0.45,          // a stroke end past a crossing by <= this fraction of its end segment is trimmed back to it
   trimAbs: 0.25,          // ... and by at most this, in bbox-diagonal units
@@ -358,16 +363,118 @@ function directionOf(v: Pt): Direction {
   return Math.abs(v.x) >= Math.abs(v.y) ? (v.x > 0 ? 'right' : 'left') : v.y > 0 ? 'down' : 'up';
 }
 
-/** The first of the points nearest q. Squared distances skip most of them: Math.hypot on each one is slow. */
-function nearest(pts: readonly Pt[], q: Pt): Pt {
-  let a = pts[0]!, best = Math.hypot(a.x - q.x, a.y - q.y), lim = best * best * (1 + 1e-9); // margin for rounding
-  for (const p of pts) {
-    const dx = p.x - q.x, dy = p.y - q.y;
-    if (dx * dx + dy * dy > lim) continue;
-    const d = Math.hypot(dx, dy);
-    if (d < best) { a = p; best = d; lim = d * d * (1 + 1e-9); }
+function prepareOutlineInk(strokes: readonly Stroke[]): { xs: Float64Array; ys: Float64Array; starts: number[]; ib: ReturnType<typeof bbox> } {
+  const full = cleanStrokes(strokes), ib = bbox(full.flat());
+  // About 300 points are enough to measure a gap, and keep a very long drawing quick.
+  const step = Math.ceil(full.reduce((n, st) => n + st.length, 0) / 300);
+  const clean = full.map((st) => st.filter((_, i) => i % step === 0 || i === st.length - 1));
+  let total = 0;
+  for (const st of clean) total += st.length;
+  const xs = new Float64Array(total), ys = new Float64Array(total);
+  const starts: number[] = [];
+  let idx = 0;
+  for (const st of clean) {
+    starts.push(idx);
+    for (const p of st) { xs[idx] = p.x; ys[idx] = p.y; idx++; }
   }
-  return a;
+  starts.push(idx);
+  return { xs, ys, starts, ib };
+}
+
+function distSqToSeg(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+  const t = L === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L));
+  const ex = px - (ax + t * dx), ey = py - (ay + t * dy);
+  return ex * ex + ey * ey;
+}
+
+function outlineGapClean(
+  pts: Pt[],
+  edges: [number, number][],
+  prep: { xs: Float64Array; ys: Float64Array; starts: number[]; ib: ReturnType<typeof bbox> },
+): number {
+  const tb = bbox(pts), { xs, ys, starts, ib } = prep, m = xs.length;
+  if (!(tb.diag > 0) || !(ib.diag > 0) || m === 0) return Infinity;
+  const es = edges.length, M = es * 16;
+  const sx = new Float64Array(M), sy = new Float64Array(M);
+  const lax = new Float64Array(es), lay = new Float64Array(es), lbx = new Float64Array(es), lby = new Float64Array(es);
+  let ctx = 0, cty = 0;
+  for (let e = 0; e < es; e++) {
+    const [i, j] = edges[e]!, a = pts[i]!, b = pts[j]!;
+    const dx = b.x - a.x, dy = b.y - a.y;
+    lax[e] = a.x - 0.3 * dx; lay[e] = a.y - 0.3 * dy;
+    lbx[e] = a.x + 1.3 * dx; lby[e] = a.y + 1.3 * dy;
+    for (let q = 0; q < 16; q++) {
+      const t = q / 16, x = a.x + t * dx, y = a.y + t * dy;
+      sx[e * 16 + q] = x; sy[e * 16 + q] = y;
+      ctx += x; cty += y;
+    }
+  }
+  ctx /= M; cty /= M;
+
+  const k = tb.diag / ib.diag;
+  const tcx = tb.minX + tb.w / 2, tcy = tb.minY + tb.h / 2;
+  const icx = ib.minX + ib.w / 2, icy = ib.minY + ib.h / 2;
+  const ix = new Float64Array(m), iy = new Float64Array(m);
+  for (let i = 0; i < m; i++) {
+    ix[i] = tcx + (xs[i]! - icx) * k;
+    iy[i] = tcy + (ys[i]! - icy) * k;
+  }
+
+  const nearX = new Float64Array(M), nearY = new Float64Array(M);
+  const maxRot = (DRAW_BACK.maxRotationDeg * Math.PI) / 180;
+  for (let pass = 0; pass < 6; pass++) {
+    let cdx = 0, cdy = 0;
+    for (let q = 0; q < M; q++) {
+      const qx = sx[q]!, qy = sy[q]!;
+      let ax = ix[0]!, ay = iy[0]!, best = Math.hypot(ax - qx, ay - qy), lim = best * best * (1 + 1e-9);
+      for (let i = 1; i < m; i++) {
+        const px = ix[i]!, py = iy[i]!, dx = px - qx, dy = py - qy;
+        if (dx * dx + dy * dy > lim) continue;
+        const d = Math.hypot(dx, dy);
+        if (d < best) { ax = px; ay = py; best = d; lim = d * d * (1 + 1e-9); }
+      }
+      nearX[q] = ax; nearY[q] = ay;
+      cdx += ax; cdy += ay;
+    }
+    cdx /= M; cdy /= M;
+    let A = 0, B = 0, S = 0;
+    for (let q = 0; q < M; q++) {
+      const tx = sx[q]! - ctx, ty = sy[q]! - cty, dx = nearX[q]! - cdx, dy = nearY[q]! - cdy;
+      A += tx * dx + ty * dy; B += dx * ty - dy * tx; S += dx * dx + dy * dy;
+    }
+    const th = Math.max(-maxRot, Math.min(maxRot, Math.atan2(B, A)));
+    const cos = Math.cos(th), sin = Math.sin(th);
+    const s = S > 0 ? Math.max(0, A * cos + B * sin) / S : 1;
+    for (let i = 0; i < m; i++) {
+      const x = ix[i]! - cdx, y = iy[i]! - cdy;
+      ix[i] = ctx + s * (x * cos - y * sin);
+      iy[i] = cty + s * (x * sin + y * cos);
+    }
+  }
+
+  let gapSq = 0;
+  for (let q = 0; q < M; q++) {
+    const qx = sx[q]!, qy = sy[q]!;
+    let dSq = Infinity;
+    for (let s = 0; s < starts.length - 1; s++) {
+      for (let i = starts[s]! + 1; i < starts[s + 1]!; i++) {
+        const d = distSqToSeg(qx, qy, ix[i - 1]!, iy[i - 1]!, ix[i]!, iy[i]!);
+        if (d < dSq) dSq = d;
+      }
+    }
+    if (dSq > gapSq) gapSq = dSq;
+  }
+  for (let i = 0; i < m; i++) {
+    const px = ix[i]!, py = iy[i]!;
+    let dSq = Infinity;
+    for (let e = 0; e < es; e++) {
+      const d = distSqToSeg(px, py, lax[e]!, lay[e]!, lbx[e]!, lby[e]!);
+      if (d < dSq) dSq = d;
+    }
+    if (dSq > gapSq) gapSq = dSq;
+  }
+  return Math.sqrt(gapSq) / tb.diag;
 }
 
 /**
@@ -376,38 +483,44 @@ function nearest(pts: readonly Pt[], q: Pt): Pt {
  * (sides extended, so running past a corner costs nothing).
  */
 function outlineGap(pts: Pt[], edges: [number, number][], strokes: readonly Stroke[]): number {
-  const tb = bbox(pts), full = cleanStrokes(strokes), ib = bbox(full.flat());
-  // About 300 points are enough to measure a gap, and keep a very long drawing quick.
-  const step = Math.ceil(full.reduce((n, st) => n + st.length, 0) / 300);
-  const clean = full.map((st) => st.filter((_, i) => i % step === 0 || i === st.length - 1));
-  if (!(tb.diag > 0) || !(ib.diag > 0)) return Infinity;
-  const lerp = (a: Pt, b: Pt, t: number): Pt => ({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) });
-  const sides = edges.map(([i, j]) => [pts[i]!, pts[j]!] as const);
-  const samples = sides.flatMap(([a, b]) => Array.from({ length: 16 }, (_, k) => lerp(a, b, k / 16)));
-  const k = tb.diag / ib.diag;
-  let ink = clean.map((st) => st.map((p) => ({ x: tb.minX + tb.w / 2 + (p.x - ib.minX - ib.w / 2) * k, y: tb.minY + tb.h / 2 + (p.y - ib.minY - ib.h / 2) * k })));
-  for (let pass = 0; pass < 6; pass++) {
-    const all = ink.flat();
-    const near = samples.map((q) => nearest(all, q));
-    const map = procrustes(samples, near);
-    ink = ink.map((st) => st.map(map));
-  }
-  let gap = 0;
-  for (const q of samples) {
-    let d = Infinity;
-    for (const st of ink) for (let i = 1; i < st.length; i++) d = Math.min(d, distToSeg(q, st[i - 1]!, st[i]!));
-    gap = Math.max(gap, d);
-  }
-  const long = sides.map(([a, b]) => [lerp(a, b, -0.3), lerp(a, b, 1.3)] as const);
-  for (const st of ink) for (const p of st) gap = Math.max(gap, Math.min(...long.map(([a, b]) => distToSeg(p, a, b))));
-  return gap / tb.diag;
+  return outlineGapClean(pts, edges, prepareOutlineInk(strokes));
 }
 
 /** A verdict close to the line is not given: no error for a near-perfect outline, no praise for a far one. */
-function doubt(v: DrawBackVerdict, target: { pts: Pt[]; edges: [number, number][] }, strokes: readonly Stroke[]): DrawBackVerdict {
+function doubt(v: DrawBackVerdict, target: { pts: Pt[]; edges: [number, number][] }, strokes: readonly Stroke[], knownGap?: number): DrawBackVerdict {
   if (v.status !== 'graded') return v;
-  const gap = outlineGap(target.pts, target.edges, strokes);
+  if (v.errors.some((e) => e.type === 'mirrored' || e.type === 'turned')) return v;
+  const gap = knownGap ?? outlineGap(target.pts, target.edges, strokes);
   return (v.errors.length ? gap <= DRAW_BACK.nearOutline : gap > DRAW_BACK.farOutline) ? { status: 'unsure' } : v;
+}
+
+/** Check if the drawing matches a flipped or turned version of the target much better than the untransformed one. */
+function orientationVerdict(
+  target: { pts: Pt[]; edges: [number, number][] },
+  strokes: readonly Stroke[],
+  got: number,
+): { verdict: DrawBackVerdict | null; baseGap: number } {
+  const prep = prepareOutlineInk(strokes);
+  const baseGap = outlineGapClean(target.pts, target.edges, prep);
+  if (!(baseGap > DRAW_BACK.farOutline)) return { verdict: null, baseGap };
+  const gapOf = (fn: (p: Pt) => Pt): number => outlineGapClean(target.pts.map(fn), target.edges, prep);
+  const lr = gapOf((p) => ({ x: -p.x, y: p.y }));
+  const ud = gapOf((p) => ({ x: p.x, y: -p.y }));
+  const turned = Math.min(
+    gapOf((p) => ({ x: -p.x, y: -p.y })),
+    gapOf((p) => ({ x: -p.y, y: p.x })),
+    gapOf((p) => ({ x: p.y, y: -p.x })),
+  );
+  const best = Math.min(lr, ud, turned);
+  if (!(best < DRAW_BACK.orientRatio * baseGap)) return { verdict: null, baseGap };
+  if (best > DRAW_BACK.orientMaxGap) return { verdict: { status: 'unsure' }, baseGap };
+  const candidates: [number, DrawBackError][] = [
+    [lr, { type: 'mirrored', axis: 'leftRight' }],
+    [ud, { type: 'mirrored', axis: 'upDown' }],
+    [turned, { type: 'turned' }],
+  ];
+  const [, error] = candidates.find(([g]) => g <= best + DRAW_BACK.orientTie) ?? candidates[0]!;
+  return { verdict: { status: 'graded', kind: 'polygon', expected: target.pts.length, got, errors: [error] }, baseGap };
 }
 
 function gradePolygon(target: { pts: Pt[]; labels: (string | null)[]; edges: [number, number][] }, strokes: readonly Stroke[]): DrawBackVerdict {
@@ -415,7 +528,10 @@ function gradePolygon(target: { pts: Pt[]; labels: (string | null)[]; edges: [nu
   if (drawn.length === 0) return { status: 'empty' };
   const expected = target.pts.length, got = drawn.length;
   if (got < 3 || got > 2 * expected + 2) return { status: 'unsure' };
-  if (got !== expected) return { status: 'graded', kind: 'polygon', expected, got, errors: [{ type: 'cornerCount', expected, got }] };
+  const { verdict: orient, baseGap } = orientationVerdict(target, strokes, got);
+  if (orient) return orient;
+  const finish = (v: DrawBackVerdict): DrawBackVerdict => doubt(v, target, strokes, baseGap);
+  if (got !== expected) return finish({ status: 'graded', kind: 'polygon', expected, got, errors: [{ type: 'cornerCount', expected, got }] });
   const t = normSet(target.pts), d0 = normSet(drawn);
   if (!t || !d0) return { status: 'unsure' };
   // Rotation search: 0, +s, -s, +2s, ... ; first strictly better cost wins (deterministic).
@@ -439,11 +555,11 @@ function gradePolygon(target: { pts: Pt[]; labels: (string | null)[]; edges: [nu
     const qk = map2(d[k]!), v = { x: t[k]!.x - qk.x, y: t[k]!.y - qk.y };
     if (rms > DRAW_BACK.unsureRms) return { status: 'unsure' };
     if (Math.hypot(v.x, v.y) >= DRAW_BACK.misplacedMin)
-      return { status: 'graded', kind: 'polygon', expected, got, errors: [{ type: 'misplacedCorner', label: target.labels[k] ?? null, direction: directionOf(v) }] };
+      return finish({ status: 'graded', kind: 'polygon', expected, got, errors: [{ type: 'misplacedCorner', label: target.labels[k] ?? null, direction: directionOf(v) }] });
   }
   const rmsAll = Math.sqrt(res.reduce((a, r) => a + r * r, 0) / res.length);
   if (rmsAll > DRAW_BACK.unsureRms) return { status: 'unsure' };
-  return { status: 'graded', kind: 'polygon', expected, got, errors: [] };
+  return finish({ status: 'graded', kind: 'polygon', expected, got, errors: [] });
 }
 
 const FIT_GRID = 1e9; // fitted coords are snapped to 1e-9, so float noise from translate/scale cannot cross a threshold
@@ -522,17 +638,10 @@ function profileOf(lists: Pt[][]): { z: number[]; rise: number } {
   return { z: ys.map((y) => (y - mean) / height), rise: (ys[0]! - ys[n - 1]!) / height };
 }
 
-function gradeGraph(scene: DiagramScene, strokes: readonly Stroke[]): DrawBackVerdict | null {
-  const tl = (scene.polylines ?? []).map((pl) => (pl.points ?? []).map(([x, y]) => ({ x, y })).filter(finite)).filter((l) => l.length >= 2);
-  if (tl.length === 0) return null;
-  const tb = bbox(tl.flat());
-  if (!(Math.max(tb.w, tb.h) > 0)) return null;
+function gradeGraphTarget(tl: Pt[][], su: Pt[][]): DrawBackVerdict | null {
   const tu = fitUnit(tl), target = extremaOf(tu);
   if (target === null) return null;
-  const ss = cleanStrokes(strokes), all = ss.flat(), b = bbox(all);
-  if (all.length < DRAW_BACK.minInkPoints || !(b.diag > 0)) return { status: 'empty' };
-  if (b.w < DRAW_BACK.graphMinWidth * Math.max(b.w, b.h)) return { status: 'unsure' };
-  const su = fitUnit(ss), drawn = extremaOf(tu.length === 1 && su.length > 1 && isFunctionOfX(su) ? joinStrokes(su) : su);
+  const drawn = extremaOf(tu.length === 1 && su.length > 1 && isFunctionOfX(su) ? joinStrokes(su) : su);
   if (drawn === null || drawn.peaks > 2 * target.peaks + 3 || drawn.troughs > 2 * target.troughs + 3) return { status: 'unsure' };
   // Several curves or a loop cannot be compared height by height, so they are never cleared.
   if (!isFunctionOfX(tu) || !isFunctionOfX(su)) return { status: 'unsure' };
@@ -550,13 +659,49 @@ function gradeGraph(scene: DiagramScene, strokes: readonly Stroke[]): DrawBackVe
   return { status: 'graded', kind: 'graph', expected, got, errors };
 }
 
+function gradeGraph(scene: DiagramScene, strokes: readonly Stroke[]): DrawBackVerdict | null {
+  const tl = (scene.polylines ?? []).map((pl) => (pl.points ?? []).map(([x, y]) => ({ x, y })).filter(finite)).filter((l) => l.length >= 2);
+  if (tl.length === 0) return null;
+  const tb = bbox(tl.flat());
+  if (!(Math.max(tb.w, tb.h) > 0)) return null;
+  const tu = fitUnit(tl);
+  if (extremaOf(tu) === null) return null;
+  const ss = cleanStrokes(strokes), all = ss.flat(), b = bbox(all);
+  if (all.length < DRAW_BACK.minInkPoints || !(b.diag > 0)) return { status: 'empty' };
+  if (b.w < DRAW_BACK.graphMinWidth * Math.max(b.w, b.h)) return { status: 'unsure' };
+  const su = fitUnit(ss);
+  const v = gradeGraphTarget(tl, su);
+  if (v === null) return null;
+  const isPraise = v.status === 'graded' && v.errors.length === 0;
+  const hasDir = v.status === 'graded' && v.errors.some((e) => e.type === 'direction');
+  if (!isPraise && !hasDir) {
+    const mirrorChecks: readonly ['leftRight' | 'upDown', (p: Pt) => Pt][] = [
+      ['leftRight', (p) => ({ x: -p.x, y: p.y })],
+      ['upDown', (p) => ({ x: p.x, y: -p.y })],
+    ];
+    for (const [axis, fn] of mirrorChecks) {
+      const mv = gradeGraphTarget(tl.map((l) => l.map(fn)), su);
+      if (mv?.status === 'graded' && mv.errors.length === 0) {
+        return {
+          status: 'graded',
+          kind: 'graph',
+          expected: v.status === 'graded' ? v.expected : mv.expected,
+          got: v.status === 'graded' ? v.got : mv.got,
+          errors: [{ type: 'mirrored', axis }],
+        };
+      }
+    }
+  }
+  return v;
+}
+
 export function gradeDrawing(scene: DiagramScene, strokes: readonly Stroke[], opts: { raw?: boolean } = {}): DrawBackVerdict {
   try {
     if (!scene || typeof scene !== 'object' || opts.raw) return { status: 'refused', reason: 'unsupported' };
     if (inkRefused(scene)) return { status: 'refused', reason: 'inkMismatch' };
     if (scene.kind === 'geometry') {
       const t = polygonTarget(scene);
-      return t ? doubt(gradePolygon(t, strokes), t, strokes) : { status: 'refused', reason: 'unsupported' };
+      return t ? gradePolygon(t, strokes) : { status: 'refused', reason: 'unsupported' };
     }
     if (scene.kind === 'function_graph') return gradeGraph(scene, strokes) ?? { status: 'refused', reason: 'unsupported' };
     return { status: 'refused', reason: 'unsupported' };
@@ -581,6 +726,8 @@ export function drawBackLines(v: DrawBackVerdict): DrawBackLine[] {
       const noun = v.kind === 'polygon' ? 'corners' : 'peaks';
       const out: DrawBackLine[] = [];
       for (const e of v.errors) {
+        if (e.type === 'mirrored') return [{ key: e.axis === 'leftRight' ? 'drawBack.mirrorLeftRight' : 'drawBack.mirrorUpDown', params: {} }];
+        if (e.type === 'turned') return [{ key: 'drawBack.turned', params: {} }];
         if (e.type === 'misplacedCorner') out.push(e.label ? { key: 'drawBack.misplaced', params: { name: e.label, dir: e.direction } } : { key: 'drawBack.misplacedUnnamed', params: { dir: e.direction } });
         else if (e.type === 'direction') out.push({ key: 'drawBack.direction', params: { dir: e.direction } });
         else out.push({ key: `drawBack.${e.type}`, params: { got: String(e.got), expected: String(e.expected) } });

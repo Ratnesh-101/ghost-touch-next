@@ -5391,3 +5391,4 @@ No model, Android version or pass/fail was filled in, so no step is recorded as 
 - Haiku: "Arrived at Q2" on bar charts is no longer cut off; a second finger no longer lets the lift cut "Arrived at C.". agy read-only analysis agreed on both causes.
 - Opus review found a stale second-finger flag and bars with repeated or empty labels; Claude Code fixed both, with tests.
 - Not phone-tested.
+- 2026-12-30 — Draw it back named mirrored and turned drawings instead of blaming one corner (10 new tests failed first). Written by agy, tests by Claude Code. Not phone-tested; hi/gu need a native speaker.
