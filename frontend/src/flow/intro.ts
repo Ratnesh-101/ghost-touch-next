@@ -23,6 +23,8 @@ import type {
 export const INTRO_TOTAL_MS = 8000;
 /** Beat 1 when the greeting was already heard on Start: wake the creature and move on. */
 export const WAKE_HEARD_MS = 1200;
+/** Longest a caption waits for its voice. Slow phone engines take a second or two. */
+export const CAPTION_WAIT_MS = 3000;
 /** Longest wait for a line whose `end` is never reported (some Android voices drop it). */
 export const speechCapMs = (text: string): number => Math.min(10000, 2500 + text.length * 100);
 const NERVE_DRAW_MS = 900;
@@ -276,8 +278,31 @@ export function createIntroController<TTimer = ReturnType<typeof setTimeout>>(
     timers.push(id);
   };
 
+  /** A captioned beat is shown when its voice starts, so the words are not seen seconds before they are heard. */
   const runBeat = (beat: IntroBeat, index: number): void => {
     if (ended) return;
+    const text = spokenText(beat);
+    const waits =
+      beat.captionTitleKey !== null &&
+      text !== null &&
+      deps.drivers.speech.canSpeak === true &&
+      deps.drivers.speech.reportsStart === true;
+
+    let shown = false;
+    let minimum = (): void => {};
+    const show = (): void => {
+      if (ended || shown) return;
+      shown = true;
+      showBeat(beat, index);
+      minimum();
+    };
+    if (!waits) show();
+    minimum = paceBeat(beat, index, text, show);
+    if (waits) addTimer(show, CAPTION_WAIT_MS);
+    if (!waits || shown) minimum(); // `shown`: the voice started before speak() returned
+  };
+
+  const showBeat = (beat: IntroBeat, index: number): void => {
     deps.onBeat(index);
 
     for (const anim of beat.animations) {
@@ -299,8 +324,6 @@ export function createIntroController<TTimer = ReturnType<typeof setTimeout>>(
         }, h.atMs);
       }
     }
-
-    paceBeat(beat, index);
   };
 
   /** What this beat says: the greeting (unless just heard), else the caption on screen. */
@@ -321,8 +344,8 @@ export function createIntroController<TTimer = ReturnType<typeof setTimeout>>(
   };
 
   /** Move on once the beat's minimum time has passed AND its line has been heard. */
-  const paceBeat = (beat: IntroBeat, index: number): void => {
-    const text = spokenText(beat);
+  /** Speaks the beat and returns the function that starts its minimum time on screen. */
+  const paceBeat = (beat: IntroBeat, index: number, text: string | null, show: () => void): (() => void) => {
     const minMs =
       beat.id === 'wake' && deps.greetingHeard ? WAKE_HEARD_MS : beat.endMs - beat.startMs;
     const speaking = text !== null && deps.drivers.speech.canSpeak === true;
@@ -338,19 +361,28 @@ export function createIntroController<TTimer = ReturnType<typeof setTimeout>>(
       else runBeat(next, index + 1);
     };
 
-    addTimer(() => {
-      minDone = true;
-      advance(false);
-    }, minMs);
+    let timing = false;
+    const minimum = (): void => {
+      if (timing || ended) return;
+      timing = true;
+      addTimer(() => {
+        minDone = true;
+        advance(false);
+      }, minMs);
+    };
 
-    if (text === null) return;
+    if (text === null) return minimum;
     if (speaking) addTimer(() => advance(true), Math.max(minMs, speechCapMs(text)));
     deps.drivers.speech.speak(text, LANG_BCP47[deps.lang], {
+      onStart: () => {
+        if (!moved) show();
+      },
       onEnd: () => {
         lineDone = true;
         advance(false);
       },
     });
+    return minimum;
   };
 
   return {

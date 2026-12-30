@@ -78,6 +78,8 @@ export interface SpeechVoiceLike {
 
 export interface SpeakOptions {
   queue?: boolean;
+  /** Called as the voice begins. Not called for an utterance that was cancelled or replaced. */
+  onStart?: () => void;
   /**
    * Called when this utterance has been spoken to its end (GH-05). It is NOT called when the
    * utterance was cancelled or replaced by a newer, non-queued `speak` or by `stopSpeaking`.
@@ -96,6 +98,8 @@ export interface SpeechDriver {
   cancelListen?(): void;
   readonly canSpeak: boolean;
   readonly canListen: boolean;
+  /** True when `speak` calls `onStart` as the voice begins, so text can be shown with it. */
+  readonly reportsStart?: boolean;
 
   /** Set speech rate setting: 'slow' | 'normal' | 'fast' */
   setRate?(rate: SpeechRateSetting): void;
@@ -129,6 +133,7 @@ export interface UtteranceLike {
   text?: string;
   /** `never` keeps the real `SpeechSynthesisUtterance` (handler takes an event) assignable. */
   onend?: ((ev: never) => void) | null;
+  onstart?: ((ev: never) => void) | null;
 }
 export interface SynthesisLike {
   cancel(): void;
@@ -309,6 +314,7 @@ function failureFor(error: string): ListenFailure {
 }
 
 export class WebSpeechDriver implements SpeechDriver {
+  readonly reportsStart = true;
   /** Ends the listen session in progress, if any (only one at a time). */
   private cancelActive: ((reason?: ListenFailure, aborted?: boolean) => void) | undefined;
   private rateSetting: SpeechRateSetting = getStoredSpeechRate();
@@ -528,6 +534,12 @@ export class WebSpeechDriver implements SpeechDriver {
     utterance.lang = match.voice?.lang ?? lang;
     if (match.voice) {
       utterance.voice = match.voice;
+    }
+    const onStart = options?.onStart;
+    if (onStart !== undefined) {
+      utterance.onstart = () => {
+        if (epoch === this.speakEpoch) onStart();
+      };
     }
     const onEnd = options?.onEnd;
     if (onEnd !== undefined) {
