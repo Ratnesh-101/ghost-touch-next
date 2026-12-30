@@ -50,7 +50,7 @@ Third-party libraries, fonts, services and AI tools are listed in [ACKNOWLEDGMEN
 > This repository is the continuation of [ghost-touch](https://github.com/Ratnesh-101/ghost-touch). The live address below runs this repository's build, which includes Draw It Back and Range Check. The older deployment at `ghost-touch-iota.vercel.app` runs the earlier repository and does not include them (see [docs/stem/DEPLOY_AND_PHONE_TEST.md](docs/stem/DEPLOY_AND_PHONE_TEST.md)).
 
 ### Try it in 60 seconds
-1. Open the live URL ([https://ghost-touch-next-rasd.vercel.app](https://ghost-touch-next-rasd.vercel.app)) and tap **"Wake the creature"** (Chrome on Android recommended).
+1. Open the live URL ([https://ghost-touch.xyz](https://ghost-touch.xyz)) and tap **"Wake the creature"** (Chrome on Android recommended).
 2. Pick the **Right triangle** sample diagram (loads instantly offline, no server needed).
 3. On an **Android phone in Chrome**, drag a finger along a line to feel continuous vibration, and feel a double pulse at corners.
 4. On a **laptop or iPhone** (no Vibration API), you will hear an audible buzz, see a pulse ring at the cursor, and hear: *"No vibration on this device. You will hear a buzz instead. Use Chrome on Android to feel it."*
@@ -58,7 +58,7 @@ Third-party libraries, fonts, services and AI tools are listed in [ACKNOWLEDGMEN
 6. Tap **Ask** and type *"How long is AC?"* (typed Ask is the reliable fallback if microphone is unavailable). This question uses the online backend, so it is slow after idle (see step 7). "angle at C" is answered offline.
 7. If uploading your own textbook photo, note the Render backend free tier cold start: the first photo after idle can take about 30 s.
 
-- **Live frontend (PWA):** [https://ghost-touch-next-rasd.vercel.app](https://ghost-touch-next-rasd.vercel.app)
+- **Live frontend (PWA):** [https://ghost-touch.xyz](https://ghost-touch.xyz)
 - **Live backend API:** [https://ghost-touch-next.onrender.com](https://ghost-touch-next.onrender.com)
 - **Target environment:** Android Chrome (iOS does not support web vibration, so iOS is out of scope).
 - **Cold-start notice:** The backend runs on the Render free tier; if idle, the first request takes 30 to 60 seconds (up to 70 seconds under heavy load) to wake up.
