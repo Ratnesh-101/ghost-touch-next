@@ -5398,3 +5398,12 @@ No model, Android version or pass/fail was filled in, so no step is recorded as 
 - 2026-12-30 — Turnstile enabled live (site key in Vercel, secret in Render), with the daily per-client limit set to 200. Live checks: no token and fake token give 403; a token from desktop Chrome on ghost-touch.xyz gave 200 on Ask with no interaction. Photo upload and phones not tested.
 - 2026-12-30 — Claude Code: intro captions now appear when their voice starts (3 s fallback). 3 of 4 new tests failed first. Frontend 4600 passed, 1 todo; build OK; browser tests 398 passed, 2 skipped. Not committed, not deployed, not phone-tested.
 - 2026-12-30 — Claude Code: a tone switched off just before an earcon stayed on (heard after Guide me reached a corner). 2 tests failed first. Frontend 4603 passed, 1 todo; browser tests 398 passed, 2 skipped. Not heard on a device yet.
+
+
+## 2026-12-31 — Claude Code with agy, Claude Haiku and Claude Opus — speed and bug sweep (branch feat/faster-and-fixes)
+- agy (read-only) found the bugs; Claude Haiku subagents fixed the confirmed ones; Claude Opus measured performance and reviewed.
+- Speed: loading screen before the app code, server wake-up again after 10 minutes, cheaper Start glow. Measured by Opus on a throttled desktop Chromium, not on a phone.
+- Fixed: Guide/Walk/Ask running over each other, "next peak" after lift, Android Back closing the in-app camera, update reload over the camera, update announced with no reload, repeated share error, PDF timeout wording, .pdf detection, Build/Correct/Teach bugs, language tags.
+- Opus review: fixed a stale "where am I" position during Guide, a glow in high contrast and a dead Back press after a reload; removed a Teach Home change that did nothing in a real browser.
+- Open: shared-link Back returns to the share screen; Teach Home leaves one dead Back press; TalkBack voice for language names; duplicate voice ids.
+- Not phone-tested.

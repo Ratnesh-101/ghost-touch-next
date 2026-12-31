@@ -5,6 +5,7 @@ import {
   MAX_UPLOAD_BYTES,
   computeTargetSize,
   isHeicFile,
+  isPdfFile,
   validateImageFile,
 } from '../src/drivers/camera';
 
@@ -76,6 +77,13 @@ describe('validateImageFile', () => {
     expect(validateImageFile({ type: '', name: 'diagram.pdf', size: 1000 })).toBeNull();
     expect(validateImageFile({ type: '', name: 'DIAGRAM.PDF', size: 1000 })).toBeNull();
     expect(validateImageFile({ type: '', name: 'diagram.txt', size: 1000 })).toBe('type');
+  });
+
+  it('accepts a .pdf sent as application/octet-stream (common from Android file managers)', () => {
+    expect(validateImageFile({ type: 'application/octet-stream', name: 'diagram.pdf', size: 1000 })).toBeNull();
+    expect(isPdfFile({ type: 'application/octet-stream', name: 'DIAGRAM.PDF', size: 1000 })).toBe(true);
+    expect(validateImageFile({ type: 'application/octet-stream', name: 'diagram.bin', size: 1000 })).toBe('type');
+    expect(isPdfFile({ type: 'application/octet-stream', size: 1000 })).toBe(false);
   });
 
   it('rejects an empty file', () => {

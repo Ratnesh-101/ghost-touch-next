@@ -289,4 +289,20 @@ describe('screens/Build.tsx component', () => {
       Object.defineProperty(window, 'innerHeight', { writable: true, configurable: true, value: origInnerHeight });
     }
   });
+
+  it('speaks the work summary when entering Feel with pins (wide screen)', async () => {
+    await withTestBuild((rig) => {
+      const [sx, sy] = rig.sliders();
+      if (!sx || !sy) throw new Error('sliders missing');
+      setSlider(sx, 3);
+      setSlider(sy, 4);
+      act(() => rig.button(t('build.pin')).click());
+
+      rig.speak.mockClear();
+      act(() => rig.button(t('build.feel')).click());
+      expect(rig.root().getAttribute('data-mode')).toBe('feel');
+      const spoken = rig.speak.mock.calls.map((c: unknown[]) => c[0]);
+      expect(spoken.some((s) => typeof s === 'string' && s.length > 0 && s !== t('build.feelSmall'))).toBe(true);
+    });
+  });
 });

@@ -298,6 +298,10 @@ export function onCorrectBack(handler: () => void): () => void {
 /** Pushes `{ screen: 'capture' }` so system Back on Capture returns to Start (T113). StrictMode-safe. */
 export function pushCaptureEntry(): void {
   if (typeof window !== 'undefined' && window.history) {
+    // A reload with the camera open leaves its entry behind: make it Capture's, or it swallows a Back.
+    if (window.history.state?.screen === 'camera') {
+      window.history.replaceState({ screen: 'capture' }, '', window.location.href);
+    }
     if (capturePushed || window.history.state?.screen === 'capture') {
       capturePushed = true;
       return;
@@ -318,6 +322,27 @@ export function leaveCaptureEntry(): void {
   }
 }
 
+/** Back handler for the in-app camera entry, or null when the camera is closed. */
+let cameraBackHandler: (() => void) | null = null;
+
+/**
+ * Pushes a history entry for the in-app camera. System Back then closes the camera
+ * (via `onBack`) instead of leaving Capture.
+ */
+export function pushCameraEntry(onBack: () => void): void {
+  if (typeof window === 'undefined' || !window.history || cameraBackHandler !== null) return;
+  window.history.pushState({ screen: 'camera' }, '', window.location.href);
+  cameraBackHandler = onBack;
+}
+
+/** Pops the camera entry after the camera closes by an on-screen action. No-op if Back already did. */
+export function leaveCameraEntry(): void {
+  if (typeof window === 'undefined' || !window.history || cameraBackHandler === null) return;
+  cameraBackHandler = null;
+  armSuppression();
+  window.history.back();
+}
+
 /**
  * System / TalkBack Back while on Capture. Ignores: our own suppressed pops, hash navigations
  * (`#/teach`, `#s=`, `#/debug` fire popstate in Chrome; App's hash effect owns them), and
@@ -328,6 +353,12 @@ export function onCaptureBack(handler: () => void): () => void {
   const listener = (event: PopStateEvent): void => {
     if (suppressNextPop) {
       clearSuppression();
+      return;
+    }
+    if (cameraBackHandler !== null) {
+      const onCameraBack = cameraBackHandler;
+      cameraBackHandler = null;
+      onCameraBack();
       return;
     }
     const hash = window.location?.hash ?? '';
@@ -384,6 +415,7 @@ export function _resetNavigationState(): void {
   revisePushed = false;
   correctPushed = false;
   capturePushed = false;
+  cameraBackHandler = null;
   clearSuppression();
 }
 

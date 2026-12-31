@@ -490,7 +490,9 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
     if (isSafeScreen(view.screen)) {
       if (pendingUpdateRef.current && !reloadTimerRef.current) {
         pendingUpdateRef.current = false;
-        drivers.speech.speak(t('app.updatedReloading'), LANG_BCP47[getLang()]);
+        if (activeWatcher.canReload?.() !== false) {
+          drivers.speech.speak(t('app.updatedReloading'), LANG_BCP47[getLang()]);
+        }
         reloadTimerRef.current = setTimeout(reloadWhenIdle, 2500);
       }
     } else {
@@ -505,7 +507,9 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
       const currentScreen = viewRef.current.screen;
       if (isSafeScreen(currentScreen)) {
         if (!reloadTimerRef.current) {
-          drivers.speech.speak(t('app.updatedReloading'), LANG_BCP47[getLang()]);
+          if (activeWatcher.canReload?.() !== false) {
+            drivers.speech.speak(t('app.updatedReloading'), LANG_BCP47[getLang()]);
+          }
           reloadTimerRef.current = setTimeout(reloadWhenIdle, 2500);
         }
       } else {
@@ -545,6 +549,8 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
       if (drivers.speech.canSpeak) {
         speakShareAnnouncements(drivers.speech, resolution, LANG_BCP47[currentLang]);
       }
+      // The error was just spoken here, so Go to start must not repeat it.
+      coldLoadSpeechRef.current = true;
       setView({
         screen: 'shareError',
         code: resolution.code,

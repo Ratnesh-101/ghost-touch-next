@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  WARM_INTERVAL_MS,
+  WARM_SESSION_KEY,
   WARM_TIMEOUT_MS,
   isBackendWarmed,
   resetWarmGuardForTesting,
   warmBackend,
+  warmBackendOncePerSession,
 } from '../src/api/health';
 import { SCENE_TIMEOUT_MS } from '../src/api/scene';
 
@@ -139,5 +142,113 @@ describe('warmBackend', () => {
 
   it('verifies SCENE_TIMEOUT_MS is 65 seconds', () => {
     expect(SCENE_TIMEOUT_MS).toBe(65_000);
+  });
+});
+
+/** In-memory sessionStorage stand-in (the test environment is node, which has none). */
+function fakeSessionStorage(): Storage {
+  const data = new Map<string, string>();
+  return {
+    getItem: (k: string) => (data.has(k) ? (data.get(k) as string) : null),
+    setItem: (k: string, v: string) => {
+      data.set(k, String(v));
+    },
+    removeItem: (k: string) => {
+      data.delete(k);
+    },
+    clear: () => data.clear(),
+    key: (i: number) => Array.from(data.keys())[i] ?? null,
+    get length() {
+      return data.size;
+    },
+  } as Storage;
+}
+
+/**
+ * Simulates a page reload: a fresh module instance has no in-memory guard,
+ * while sessionStorage (the same stub) keeps its value.
+ */
+async function reloadPage(): Promise<typeof import('../src/api/health')> {
+  vi.resetModules();
+  return import('../src/api/health');
+}
+
+describe('warmBackendOncePerSession (sessionStorage expiry, reloads, offline)', () => {
+  const T0 = 1_000_000_000_000;
+
+  beforeEach(() => {
+    vi.stubGlobal('sessionStorage', fakeSessionStorage());
+    resetWarmGuardForTesting();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('records the warm-up time in sessionStorage and fires the request', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ ok: true }));
+    await warmBackendOncePerSession({ fetchImpl, now: () => T0, isOnline: () => true });
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem(WARM_SESSION_KEY)).toBe(String(T0));
+  });
+
+  it('reload within 10 minutes does not warm again', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ ok: true }));
+    await warmBackendOncePerSession({ fetchImpl, now: () => T0, isOnline: () => true });
+
+    const fresh = await reloadPage();
+    await fresh.warmBackendOncePerSession({
+      fetchImpl,
+      now: () => T0 + WARM_INTERVAL_MS - 1,
+      isOnline: () => true,
+    });
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem(WARM_SESSION_KEY)).toBe(String(T0));
+  });
+
+  it('warms again once the stored timestamp is 10 minutes old (expiry)', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ ok: true }));
+    await warmBackendOncePerSession({ fetchImpl, now: () => T0, isOnline: () => true });
+
+    const fresh = await reloadPage();
+    const later = T0 + WARM_INTERVAL_MS;
+    await fresh.warmBackendOncePerSession({ fetchImpl, now: () => later, isOnline: () => true });
+
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(sessionStorage.getItem(WARM_SESSION_KEY)).toBe(String(later));
+  });
+
+  it('ignores a legacy "1" value from the old flag and warms', async () => {
+    sessionStorage.setItem(WARM_SESSION_KEY, '1');
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ ok: true }));
+    await warmBackendOncePerSession({ fetchImpl, now: () => T0, isOnline: () => true });
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('offline: does not record the timestamp and does not fetch', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ ok: true }));
+    await warmBackendOncePerSession({ fetchImpl, now: () => T0, isOnline: () => false });
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(WARM_SESSION_KEY)).toBeNull();
+    expect(isBackendWarmed(() => T0)).toBe(false);
+  });
+
+  it('offline then online: the next load still warms and records', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ ok: true }));
+    await warmBackendOncePerSession({ fetchImpl, now: () => T0, isOnline: () => false });
+
+    const fresh = await reloadPage();
+    await fresh.warmBackendOncePerSession({
+      fetchImpl,
+      now: () => T0 + 1_000,
+      isOnline: () => true,
+    });
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem(WARM_SESSION_KEY)).toBe(String(T0 + 1_000));
   });
 });

@@ -250,6 +250,66 @@ describe('renderFirstPage', () => {
     }
   });
 
+  it('rejects with PdfError("timeout") when the timeout cancel makes pdf.js reject with its own error', async () => {
+    // pdf.js rejects a cancelled render with RenderingCancelledException, which is not a PdfError.
+    let rejectRender!: (err: unknown) => void;
+    const fakePage = {
+      getViewport: vi.fn().mockReturnValue({ width: 800, height: 600 }),
+      render: vi.fn().mockReturnValue({
+        promise: new Promise((_resolve, reject) => {
+          rejectRender = reject;
+        }),
+        cancel: vi.fn(() => {
+          rejectRender(Object.assign(new Error('Rendering cancelled'), { name: 'RenderingCancelledException' }));
+        }),
+      }),
+      cleanup: vi.fn(),
+    };
+    const fakeDoc = {
+      numPages: 1,
+      getPage: vi.fn().mockResolvedValue(fakePage),
+      cleanup: vi.fn().mockResolvedValue(undefined),
+      destroy: vi.fn().mockResolvedValue(undefined),
+    };
+    const fakePdfLib = {
+      PasswordException: class PasswordException extends Error {},
+      InvalidPDFException: class InvalidPDFException extends Error {},
+      getDocument: () => ({
+        promise: Promise.resolve(fakeDoc),
+        destroy: vi.fn().mockResolvedValue(undefined),
+      }),
+    } as unknown as PdfLib;
+
+    const fakeCanvas = {
+      width: 0,
+      height: 0,
+      getContext: vi.fn().mockReturnValue({ fillStyle: '', fillRect: vi.fn() }),
+      toBlob: vi.fn(),
+    };
+
+    const prevDocument = (globalThis as unknown as Record<string, unknown>).document;
+    (globalThis as unknown as Record<string, unknown>).document = {
+      createElement: () => fakeCanvas,
+    };
+
+    try {
+      const fakeBlob = new Blob(['%PDF-timeout-cancel'], { type: 'application/pdf' });
+      await expect(
+        renderFirstPage(
+          fakeBlob,
+          1600,
+          () => Promise.resolve(fakePdfLib),
+          undefined,
+          10, // 10ms timeout
+        ),
+      ).rejects.toSatisfy((err: unknown) => {
+        return err instanceof PdfError && err.reason === 'timeout';
+      });
+    } finally {
+      (globalThis as unknown as Record<string, unknown>).document = prevDocument;
+    }
+  });
+
   it('rejects with PdfError("timeout") when rendering exceeds timeoutMs', async () => {
     const cancelMock = vi.fn();
     const fakePage = {

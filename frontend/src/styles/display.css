@@ -187,6 +187,11 @@ html.gt-high-contrast .gt-start__action-badge {
   animation: none;
 }
 
+html.gt-high-contrast .gt-start__action-badge::after {
+  box-shadow: none;
+  animation: none;
+}
+
 html.gt-high-contrast .gt-start-surface:hover .gt-start__action-badge {
   background-color: #ffffff;
   border-color: #ffffff;

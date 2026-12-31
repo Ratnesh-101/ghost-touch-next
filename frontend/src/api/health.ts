@@ -33,6 +33,12 @@ export interface WarmBackendOptions {
 let lastWarmAttemptAt: number | null = null;
 let activeClock: () => number = () => Date.now();
 
+/** Online check: the injected `isOnline`, else `navigator.onLine` (true when unknown). */
+function isOnline(options: WarmBackendOptions): boolean {
+  if (options.isOnline) return options.isOnline();
+  return typeof navigator !== 'undefined' ? navigator.onLine !== false : true;
+}
+
 /** Returns whether the warm-up has already fired during this page load and is still within 10 minutes. */
 export function isBackendWarmed(now: () => number = activeClock): boolean {
   if (lastWarmAttemptAt === null) {
@@ -62,11 +68,16 @@ export function resetWarmGuardForTesting(): void {
  * (the in-memory 10-minute guard in `warmBackend` applies).
  */
 export async function warmBackendOncePerSession(options: WarmBackendOptions = {}): Promise<void> {
+  // Offline: record nothing, so the next online load still warms.
+  if (!isOnline(options)) return;
   try {
     const store = globalThis.sessionStorage;
     if (store) {
-      if (store.getItem(WARM_SESSION_KEY) === '1') return;
-      store.setItem(WARM_SESSION_KEY, '1');
+      const now = (options.now ?? options.clock ?? activeClock)();
+      // Stored value is the epoch ms of the last warm-up; a reload within 10 minutes skips.
+      const last = Number(store.getItem(WARM_SESSION_KEY));
+      if (last > 0 && now >= last && now - last < WARM_INTERVAL_MS) return;
+      store.setItem(WARM_SESSION_KEY, String(now));
     }
   } catch {
     // storage blocked: fall through and warm
@@ -93,11 +104,7 @@ export async function warmBackend(options: WarmBackendOptions = {}): Promise<voi
     return;
   }
 
-  const isOnlineFn =
-    options.isOnline ??
-    (() => (typeof navigator !== 'undefined' ? navigator.onLine !== false : true));
-
-  if (!isOnlineFn()) {
+  if (!isOnline(options)) {
     return;
   }
 

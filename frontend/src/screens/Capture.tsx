@@ -274,6 +274,7 @@ export function Capture({
     }
     if (!useFileCameraRef.current && isLiveCameraAvailable()) {
       void warmBackend();
+      setCaptureActive(true);
       setCameraOpen(true);
       return;
     }
@@ -281,6 +282,7 @@ export function Capture({
   };
 
   const closeCamera = (): void => {
+    setCaptureActive(false);
     setCameraOpen(false);
     // focus back to Take photo after the overlay unmounts
     setTimeout(() => takeButton.current?.focus(), 0);

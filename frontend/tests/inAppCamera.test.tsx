@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InAppCamera } from '../src/components/InAppCamera';
 import { MemoryDiagramStore, type Drivers, type SpeechRateSetting } from '../src/drivers';
+import { isCaptureActive } from '../src/drivers/captureSession';
 import { classifyCameraError, isLiveCameraAvailable } from '../src/drivers/liveCamera';
 import { getLang, setLang, t, type Lang } from '../src/i18n';
 import { Capture } from '../src/screens/Capture';
@@ -250,6 +251,37 @@ describe('InAppCamera (T131)', () => {
     expect(file).toBeInstanceOf(File);
     expect(file.type).toBe('image/jpeg');
     expect(track.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('Take photo marks a capture as active while the live camera is open, and clears it on cancel', async () => {
+    const drivers = createMockDrivers();
+    // Never settles, so the dialog stays open for the whole test.
+    mockMediaDevices(vi.fn(() => new Promise(() => undefined)));
+
+    act(() => {
+      testRoot.render(
+        createElement(Capture, {
+          drivers,
+          initialStatus: t('capture.prompt'),
+          onScene: vi.fn(),
+        }),
+      );
+    });
+
+    const takePhotoBtn = container.querySelector('.gt-capture__button--primary') as HTMLButtonElement;
+    act(() => {
+      takePhotoBtn.click();
+    });
+    expect(container.querySelector('[role="dialog"]')).not.toBeNull();
+    // An app update must not reload over the open camera (App.tsx reloadWhenIdle).
+    expect(isCaptureActive()).toBe(true);
+
+    const cancelBtn = container.querySelector('.gt-camera__cancel') as HTMLButtonElement;
+    act(() => {
+      cancelBtn.click();
+    });
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    expect(isCaptureActive()).toBe(false);
   });
 
   it('Capture opens dialog when mediaDevices exists, falls back to input when absent or after error', async () => {

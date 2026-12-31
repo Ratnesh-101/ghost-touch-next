@@ -65,8 +65,12 @@ export function LanguageSelector({ drivers, className = '' }: LanguageSelectorPr
             }
             onClick={() => handleSelect(lang)}
           >
-            <span className="gt-lang-selector__native">{info.native}</span>
-            <span className="gt-lang-selector__english">{info.english}</span>
+            <span className="gt-lang-selector__native" lang={LANG_BCP47[lang]}>
+              {info.native}
+            </span>
+            <span className="gt-lang-selector__english" lang="en-IN">
+              {info.english}
+            </span>
           </AccessibleButton>
         );
       })}

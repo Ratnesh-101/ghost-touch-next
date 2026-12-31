@@ -1308,6 +1308,7 @@ export function Explore({
   const handleStartHunt = (now = performance.now()): void => {
     if (hunt === null) return;
     stopSketch();
+    guideController.current?.stop('user');
     setDrawResult(null); // The hunt is done by touch.
     clearWalkInterval();
     walkRef.current = initialWalkState();
@@ -1324,6 +1325,7 @@ export function Explore({
 
   const handleStartWalk = (now = performance.now()): void => {
     stopSketch();
+    guideController.current?.stop('user');
     huntRunningRef.current = false;
     if (!walk) {
       speakWalkKey('walk.none', now);
@@ -1557,15 +1559,21 @@ export function Explore({
       clearWalkInterval();
     }
     const lines: string[] = [];
+    let guided = false;
     for (const eff of touchRes.effects) {
       if (eff.kind === 'speak') {
         const text = walkLineText(eff.line);
         if (text) lines.push(text);
       } else if (eff.kind === 'guideTo' && isGuideActive()) {
         const resolved = resolveWalkAnchor(sceneRef.current, eff.anchor);
-        if (resolved) startGuide(resolved);
+        if (resolved) {
+          startGuide(resolved);
+          guided = true;
+        }
       }
     }
+    // Guide has just said its own start line; the walk lines would cut it off (applyMoveResult speaks non-queued).
+    if (guided) lines.length = 0;
     walkTouchSpokenRef.current = lines.length > 0;
     return lines;
   };
@@ -1864,9 +1872,8 @@ export function Explore({
       return true;
     }
     if (cmd.type !== 'unknown') {
-      const currentNorm = pendingCursor.current
-        ? toNorm(pendingCursor.current, viewportRef.current)
-        : null;
+      // A lift clears pendingCursor, so the last finger position is the one to start from.
+      const currentNorm = lastFingerNormRef.current;
       const currentRate = drivers.speech.getRate ? drivers.speech.getRate() : 'normal';
       const result = executeExploreCommand(cmd, {
         scene,
@@ -1911,6 +1918,7 @@ export function Explore({
       }
       if (result.nextCursor) {
         pendingCursor.current = result.nextCursor;
+        lastFingerNormRef.current = toNorm(result.nextCursor, viewportRef.current);
         scheduleDraw(viewportRef.current, result.nextCursor);
       }
       if (result.nextRate) {
@@ -1959,6 +1967,7 @@ export function Explore({
     stickyHoldRef.current = resetStickyHoldOnLift();
     try {
       drivers.audio.setTone(null);
+      drivers.audio.setGuideTone?.(null);
       playingScanToneRef.current = false;
       engineState.current = initialState();
       heartbeatState.current = initialHeartbeatState();
@@ -3329,13 +3338,14 @@ export function Explore({
       clearLongPressTimer();
     }
 
-    if (guideController.current?.isGuiding()) {
+    if (!askActive.current && guideController.current?.isGuiding()) {
       clearHighlight();
       keepAliveTimer.current?.stop();
       primaryPointerId.current = e.pointerId;
       const norm = toNorm(coords, view);
       axisState.current = seedAxisState(norm, scene.axes);
       pageEdgeState.current = initialPageEdgeState();
+      lastFingerNormRef.current = norm; // "where am I" and "next peak" read it
       guideController.current.move(norm, now);
       scheduleDraw(view, coords);
       if (guideController.current.isGuiding() || arrivalRef.current === null) return;
@@ -3549,9 +3559,10 @@ export function Explore({
       return;
     }
 
-    if (guideController.current?.isGuiding()) {
+    if (!askActive.current && guideController.current?.isGuiding()) {
       clearHighlight();
       const norm = toNorm(coords, view);
+      lastFingerNormRef.current = norm; // "where am I" and "next peak" read it
       guideController.current.move(norm, now);
       scheduleDraw(view, coords);
       if (guideController.current.isGuiding()) {
@@ -3672,7 +3683,7 @@ export function Explore({
       armTwoFingerLongPressTimer(now);
     }
 
-    if (guideController.current?.isGuiding()) {
+    if (!askActive.current && guideController.current?.isGuiding()) {
       clearHighlight();
       if (isPrimaryLift) {
         keepAliveTimer.current?.stop();
@@ -3682,6 +3693,7 @@ export function Explore({
           scheduleDraw(viewportRef.current, null);
         } else {
           const norm = toNorm(promotedCoords, viewportRef.current);
+          lastFingerNormRef.current = norm; // "where am I" and "next peak" read it
           guideController.current.move(norm, performance.now());
           scheduleDraw(viewportRef.current, promotedCoords);
         }
@@ -4085,6 +4097,7 @@ export function Explore({
     stickyHoldRef.current = resetStickyHoldOnLift();
     try {
       drivers.audio.setTone(null);
+      drivers.audio.setGuideTone?.(null);
       playingScanToneRef.current = false;
       engineState.current = initialState();
       heartbeatState.current = initialHeartbeatState();
