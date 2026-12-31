@@ -229,7 +229,11 @@ def test_main_unexpected_exception_log_redacts_secrets(
     resp = asyncio.run(_run())
     assert resp.status_code == 200  # falls back to raw mode
 
-    err_logs = [r.getMessage() for r in caplog.records if "Unexpected error in scene pipeline" in r.getMessage()]
+    err_logs = [
+        r.getMessage()
+        for r in caplog.records
+        if "Unexpected error in scene pipeline" in r.getMessage()
+    ]
     assert err_logs
     combined = "\n".join(err_logs)
     assert secret not in combined
@@ -300,12 +304,18 @@ def test_invalid_content_length_does_not_refund_rate_slot() -> None:
     client_ip = "192.0.2.11"
     guard = RequestGuardMiddleware(ok_app, body_limits={path: 100}, rate_limits={path: 2})
 
-    assert _run_guard_request(
-        guard, client_ip=client_ip, path=path, headers=[(b"content-length", b"abc")]
-    ) == 400
-    assert _run_guard_request(
-        guard, client_ip=client_ip, path=path, headers=[(b"content-length", b"9" * 20)]
-    ) == 400
+    assert (
+        _run_guard_request(
+            guard, client_ip=client_ip, path=path, headers=[(b"content-length", b"abc")]
+        )
+        == 400
+    )
+    assert (
+        _run_guard_request(
+            guard, client_ip=client_ip, path=path, headers=[(b"content-length", b"9" * 20)]
+        )
+        == 400
+    )
     assert len(_HITS[(client_ip, path)]) == 2
 
     # Third request must now be rate-limited (429)
@@ -339,14 +349,20 @@ def test_oversized_body_does_not_refund_rate_slot() -> None:
     guard = RequestGuardMiddleware(reading_app, body_limits={path: 100}, rate_limits={path: 2})
 
     # 1. Declared Content-Length > 100 -> 413
-    assert _run_guard_request(
-        guard, client_ip=client_ip, path=path, headers=[(b"content-length", b"500")]
-    ) == 413
+    assert (
+        _run_guard_request(
+            guard, client_ip=client_ip, path=path, headers=[(b"content-length", b"500")]
+        )
+        == 413
+    )
 
     # 2. Streamed body > 100 without Content-Length -> 413
-    assert _run_guard_request(
-        guard, client_ip=client_ip, path=path, body_chunks=[b"x" * 60, b"y" * 60]
-    ) == 413
+    assert (
+        _run_guard_request(
+            guard, client_ip=client_ip, path=path, body_chunks=[b"x" * 60, b"y" * 60]
+        )
+        == 413
+    )
 
     assert len(_HITS[(client_ip, path)]) == 2
 
