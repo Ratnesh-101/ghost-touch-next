@@ -5391,3 +5391,11 @@ No model, Android version or pass/fail was filled in, so no step is recorded as 
 - Haiku: "Arrived at Q2" on bar charts is no longer cut off; a second finger no longer lets the lift cut "Arrived at C.". agy read-only analysis agreed on both causes.
 - Opus review found a stale second-finger flag and bars with repeated or empty labels; Claude Code fixed both, with tests.
 - Not phone-tested.
+
+## 2026-12-31 — Claude Code with agy, Claude Haiku and Claude Opus — speed and bug sweep (branch feat/faster-and-fixes)
+- agy (read-only) found the bugs; Claude Haiku subagents fixed the confirmed ones; Claude Opus measured performance and reviewed.
+- Speed: loading screen before the app code, server wake-up again after 10 minutes, cheaper Start glow. Measured by Opus on a throttled desktop Chromium, not on a phone.
+- Fixed: Guide/Walk/Ask running over each other, "next peak" after lift, Android Back closing the in-app camera, update reload over the camera, update announced with no reload, repeated share error, PDF timeout wording, .pdf detection, Build/Correct/Teach bugs, language tags.
+- Opus review: fixed a stale "where am I" position during Guide, a glow in high contrast and a dead Back press after a reload; removed a Teach Home change that did nothing in a real browser.
+- Open: shared-link Back returns to the share screen; Teach Home leaves one dead Back press; TalkBack voice for language names; duplicate voice ids.
+- Not phone-tested.

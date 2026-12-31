@@ -27,6 +27,8 @@ export interface UpdateWatcherOptions {
 
 export interface UpdateWatcher {
   onUpdate: (listener: () => void) => () => void;
+  /** True when reloadOnce would reload: this session has not reloaded yet. Absent on stubs (treat as true). */
+  canReload?: () => boolean;
   reloadOnce: (reason?: string) => boolean;
   dispose?: () => void;
 }
@@ -105,20 +107,23 @@ export function createUpdateWatcher(options: UpdateWatcherOptions = {}): UpdateW
 
   let inMemoryReloaded = false;
 
+  const canReload = (): boolean => {
+    if (inMemoryReloaded) return false;
+    if (storage) {
+      try {
+        if (storage.getItem(RELOADED_STORAGE_KEY)) {
+          return false;
+        }
+      } catch {
+        // ignore storage read error
+      }
+    }
+    return true;
+  };
+
   const reloadOnce = (reason?: string): boolean => {
     try {
-      let alreadyReloaded = inMemoryReloaded;
-      if (storage) {
-        try {
-          if (storage.getItem(RELOADED_STORAGE_KEY)) {
-            alreadyReloaded = true;
-          }
-        } catch {
-          // ignore storage read error
-        }
-      }
-
-      if (alreadyReloaded) {
+      if (!canReload()) {
         return false;
       }
 
@@ -167,6 +172,7 @@ export function createUpdateWatcher(options: UpdateWatcherOptions = {}): UpdateW
 
   return {
     onUpdate,
+    canReload,
     reloadOnce,
     dispose,
   };

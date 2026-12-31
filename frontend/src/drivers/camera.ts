@@ -31,11 +31,12 @@ export interface FileInfo {
   name?: string;
 }
 
-/** Check if a file is a PDF (by MIME type or .pdf extension with empty MIME). */
+/** Check if a file is a PDF (by MIME type, or .pdf name when the MIME is empty or generic). */
 export function isPdfFile(file: FileInfo): boolean {
   const type = file.type.toLowerCase();
   if (type === 'application/pdf') return true;
-  if (type === '' && typeof file.name === 'string' && file.name.toLowerCase().endsWith('.pdf')) {
+  if (type !== '' && type !== 'application/octet-stream') return false;
+  if (typeof file.name === 'string' && file.name.toLowerCase().endsWith('.pdf')) {
     return true;
   }
   return false;

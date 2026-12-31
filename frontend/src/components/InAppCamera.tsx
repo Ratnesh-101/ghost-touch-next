@@ -9,6 +9,7 @@ import {
   stopStream,
   type LiveCameraFailure,
 } from '../drivers/liveCamera';
+import { leaveCameraEntry, pushCameraEntry } from '../drivers/navigation';
 
 export interface InAppCameraProps {
   onCapture: (file: File) => void;
@@ -22,6 +23,7 @@ export function InAppCamera({ onCapture, onCancel, onError, speak }: InAppCamera
   const streamRef = useRef<MediaStream | null>(null);
   const takeRef = useRef<HTMLButtonElement>(null);
   const doneRef = useRef(false);
+  const pushedRef = useRef(false);
 
   const stop = (): void => {
     stopStream(streamRef.current);
@@ -40,6 +42,14 @@ export function InAppCamera({ onCapture, onCancel, onError, speak }: InAppCamera
           return;
         }
         streamRef.current = stream;
+        // System Back while the camera is open closes it, rather than leaving Capture.
+        pushedRef.current = true;
+        pushCameraEntry(() => {
+          if (doneRef.current) return;
+          doneRef.current = true;
+          stop();
+          onCancel();
+        });
         const v = videoRef.current;
         if (v) {
           v.srcObject = stream;
@@ -56,6 +66,7 @@ export function InAppCamera({ onCapture, onCancel, onError, speak }: InAppCamera
       if (document.visibilityState === 'hidden' && !doneRef.current) {
         doneRef.current = true;
         stop();
+        leaveCameraEntry();
         onCancel();
       }
     };
@@ -64,6 +75,10 @@ export function InAppCamera({ onCapture, onCancel, onError, speak }: InAppCamera
       cancelled = true;
       document.removeEventListener('visibilitychange', onVis);
       stop();
+      if (pushedRef.current) {
+        pushedRef.current = false;
+        leaveCameraEntry();
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -72,6 +87,7 @@ export function InAppCamera({ onCapture, onCancel, onError, speak }: InAppCamera
     if (doneRef.current) return;
     doneRef.current = true;
     stop();
+    leaveCameraEntry();
     onCancel();
   };
 
@@ -85,9 +101,11 @@ export function InAppCamera({ onCapture, onCancel, onError, speak }: InAppCamera
     try {
       const file = await captureFrame(v);
       stop();
+      leaveCameraEntry();
       onCapture(file);
     } catch {
       stop();
+      leaveCameraEntry();
       onError('failed');
     }
   };

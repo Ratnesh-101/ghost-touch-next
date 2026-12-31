@@ -245,6 +245,7 @@ export function Build({
       return;
     }
     setMode('feel');
+    drivers.speech.speak(buildAnnounced(history.present), LANG_BCP47[getLang()]);
   }, [history.present, drivers.speech]);
 
   const handleHandIn = useCallback(() => {

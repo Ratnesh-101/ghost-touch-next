@@ -691,7 +691,7 @@ export function Correct({
       sayAndStatus(t('correct.noSelection'));
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       if (selection) handleDelete();
-    } else if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       if (e.shiftKey) handleRedo();
       else handleUndo();
     } else if ((e.ctrlKey || e.metaKey) && e.key === 'y') {
@@ -763,7 +763,7 @@ export function Correct({
         (history.present.polylines?.length ?? 0) > 0 ||
         (history.present.bars?.length ?? 0) > 0) && (
         <section className="gt-correct__elements" aria-label={t('correct.photoOverlay')}>
-          <div className="gt-correct__element-list" role="list">
+          <div className="gt-correct__element-list">
             {(history.present.points ?? []).map((pt) => {
               const label = pt.label ? `${pt.label} (${pt.id})` : pt.id;
               const isSel = selection?.kind === 'point' && selection.id === pt.id;

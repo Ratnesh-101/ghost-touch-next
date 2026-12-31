@@ -71,10 +71,9 @@ html.gt-spooky .gt-start-surface::after {
 }
 
 /* Badge stitch glow: copper pulse on the "Wake the creature" CTA badge (~600 ms, once).
-   The badge's existing cta-idle-glow runs alongside this via the multi-animation shorthand. */
+   The idle glow now lives on the badge's ::after (global.css), so it does not repaint the badge. */
 html.gt-spooky .gt-start-surface .gt-start__action-badge {
   animation:
-    cta-idle-glow 3s ease-in-out infinite,
     gt-spooky-badge-pulse var(--gt-spooky-badge-ms) ease-out 1 forwards;
 }
 

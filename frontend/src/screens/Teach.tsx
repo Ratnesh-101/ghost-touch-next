@@ -62,8 +62,10 @@ import {
 } from '../flow/ghostwriter';
 import {
   getSelectedLabel,
+  getSelectionAnnouncement,
   type CorrectSelection,
 } from '../flow/correct';
+import { deleteBar, deletePolyline } from '../core/correct';
 import {
   encodeShare,
   qrDataUrl,
@@ -465,6 +467,8 @@ export function Teach({
         const seg = (history.present.segments ?? []).find((s) => s.id === sel.id);
         const label = seg?.label ?? seg?.id ?? sel.id;
         sayAndStatus(t('teach.selectedSegment').replace('{label}', label));
+      } else {
+        sayAndStatus(getSelectionAnnouncement(history.present, sel));
       }
     } else {
       sayAndStatus(t('teach.noSelection'));
@@ -499,6 +503,14 @@ export function Teach({
     } else if (selection.kind === 'segment') {
       const id = selection.id;
       const updated = deleteSegment(history.present, id);
+      applySceneEdit(updated);
+      setSelection(null);
+      sayAndStatus(`${t('teach.delete')}: ${id}`);
+    } else if (selection.kind === 'polyline' || selection.kind === 'bar') {
+      const id = selection.id;
+      const updated = selection.kind === 'polyline'
+        ? deletePolyline(history.present, id)
+        : deleteBar(history.present, id);
       applySceneEdit(updated);
       setSelection(null);
       sayAndStatus(`${t('teach.delete')}: ${id}`);

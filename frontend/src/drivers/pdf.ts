@@ -162,7 +162,10 @@ export async function renderFirstPage(
     if (signal?.aborted) {
       throw new DOMException('Aborted', 'AbortError');
     }
-    if (timedOut || err instanceof PdfError) {
+    if (timedOut) {
+      throw new PdfError('timeout', 'PDF render timed out');
+    }
+    if (err instanceof PdfError) {
       throw err;
     }
     const errObj = typeof err === 'object' && err !== null ? (err as { name?: string }) : null;
