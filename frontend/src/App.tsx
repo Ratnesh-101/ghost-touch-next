@@ -254,7 +254,17 @@ export function openSharedDiagram(
 ): SharedExploreViewState {
   drivers.audio.unlock();
   drivers.audio.playEarcon?.('start');
-  speakShareAnnouncements(drivers.speech, resolution, langBcp47);
+  const hasNote = sanitizeShareTitle(resolution.verified.note).length > 0;
+  const baseUtterance =
+    resolution.spokenAnnouncement ??
+    joinShareAnnouncements(resolution.sceneAnnouncement, resolution.verifiedAnnouncement);
+  const spokenWithNote = hasNote
+    ? {
+        ...resolution,
+        spokenAnnouncement: joinShareAnnouncements(baseUtterance, t('share.noteAttached')),
+      }
+    : resolution;
+  speakShareAnnouncements(drivers.speech, spokenWithNote, langBcp47);
   return {
     screen: 'explore',
     scene: resolution.scene,
@@ -1097,12 +1107,23 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
   switch (view.screen) {
     case 'start':
       return (
-        <Start
-          drivers={drivers}
-          onBegin={openCapture}
-          onIntroDone={handleIntroDone}
-          startInIntro={view.startInIntro}
-        />
+        <>
+          <Start
+            drivers={drivers}
+            onBegin={openCapture}
+            onIntroDone={handleIntroDone}
+            startInIntro={view.startInIntro}
+          />
+          <div className="gt-start__demo-bar">
+            <a
+              href="#r=demo"
+              className="gt-control gt-start__demo-link"
+              data-testid="start-demo-link"
+            >
+              {t('result.seeDemo')}
+            </a>
+          </div>
+        </>
       );
     case 'capture':
       return (
@@ -1206,6 +1227,7 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
               : undefined
           }
           sharedBy={view.resolution.verified.by}
+          hasNote={sanitizeShareTitle(view.resolution.verified.note).length > 0}
         />
       );
   }

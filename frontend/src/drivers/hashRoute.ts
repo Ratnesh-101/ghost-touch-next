@@ -8,6 +8,7 @@
 
 export const DEBUG_HASH = '#/debug';
 export const SHARE_HASH_PREFIX = '#s=';
+export const RESULT_HASH_PREFIX = '#r=';
 export const TEACH_HASH = '#/teach';
 
 /** Checks whether a hash string represents the teacher editor route (`#/teach`). */
@@ -46,6 +47,23 @@ export function parseShareHash(hash: string): string | null {
     const prefix = hash.slice(0, idx);
     if (idx === 0 || prefix.trim() === '' || prefix.endsWith('/')) {
       return hash.slice(idx + SHARE_HASH_PREFIX.length);
+    }
+  }
+  return null;
+}
+
+/**
+ * Parse a result hash string, extracting the payload component after `#r=`.
+ * Accepts `#r=<payload>`, `/#r=<payload>`, or full URLs ending with `#r=<payload>`.
+ * Returns the payload string (or '' if empty payload), or null if the hash is not a result route.
+ */
+export function parseResultHash(hash: string): string | null {
+  if (typeof hash !== 'string') return null;
+  const idx = hash.indexOf(RESULT_HASH_PREFIX);
+  if (idx !== -1 && (idx === 0 || hash.charAt(idx - 1) === '/')) {
+    const prefix = hash.slice(0, idx);
+    if (idx === 0 || prefix.trim() === '' || prefix.endsWith('/')) {
+      return hash.slice(idx + RESULT_HASH_PREFIX.length);
     }
   }
   return null;

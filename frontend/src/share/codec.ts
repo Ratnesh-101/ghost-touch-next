@@ -9,26 +9,16 @@
 
 import LZString from 'lz-string';
 import type { DiagramScene } from '../core/scene';
+import {
+  cleanShareOrigin,
+  decodeGuardedPayload,
+  ShareError,
+  type ShareErrorCode,
+} from './guard';
 import { LIMITS, SHARE_VERSION } from './limits';
 import { sanitizeString, validateShareScene } from './validate';
 
-export type ShareErrorCode =
-  | 'too-large'
-  | 'bad-format'
-  | 'bad-version'
-  | 'bad-scene'
-  | 'empty';
-
-export class ShareError extends Error {
-  readonly code: ShareErrorCode;
-
-  constructor(code: ShareErrorCode, message?: string) {
-    super(message ?? code);
-    this.name = 'ShareError';
-    this.code = code;
-    Object.setPrototypeOf(this, ShareError.prototype);
-  }
-}
+export { ShareError, type ShareErrorCode };
 
 export interface SharePayload {
   v: 1;
@@ -86,51 +76,13 @@ export function encodeShare(p: SharePayload): string {
 }
 
 /**
- * Fast pre-parse bracket depth counter to reject deeply nested hostile JSON
- * before JSON.parse and revivers exhaust the JS call stack.
- */
-function checkNestingDepth(jsonStr: string, maxDepth = 32): boolean {
-  let depth = 0;
-  let inString = false;
-  let escaped = false;
-  for (let i = 0; i < jsonStr.length; i++) {
-    const ch = jsonStr.charCodeAt(i);
-    if (escaped) {
-      escaped = false;
-      continue;
-    }
-    if (ch === 92) {
-      escaped = true;
-      continue;
-    }
-    if (ch === 34) {
-      inString = !inString;
-      continue;
-    }
-    if (!inString) {
-      if (ch === 123 || ch === 91) {
-        depth++;
-        if (depth > maxDepth) return false;
-      } else if (ch === 125 || ch === 93) {
-        depth--;
-      }
-    }
-  }
-  return true;
-}
-
-/**
  * Build full share URL from origin and encoded payload.
  * Validates origin protocol and falls back safely to 'https://ghosttouch.app'
  * if origin is empty, 'null', or does not start with http:// or https:// (SEC-08).
  * Format: `${origin}/#s=${encoded}`
  */
 export function shareUrl(origin: string, encoded: string): string {
-  let cleanOrigin = (origin || '').trim().replace(/\/+$/, '');
-  if (!cleanOrigin || cleanOrigin === 'null' || !/^https?:\/\//i.test(cleanOrigin)) {
-    cleanOrigin = 'https://ghosttouch.app';
-  }
-  return `${cleanOrigin}/#s=${encoded}`;
+  return `${cleanShareOrigin(origin)}/#s=${encoded}`;
 }
 
 /**
@@ -147,96 +99,7 @@ export function shareUrl(origin: string, encoded: string): string {
  */
 export function decodeShare(hash: string): SharePayload {
   try {
-    if (typeof hash !== 'string') {
-      throw new ShareError('empty', 'Input must be a string');
-    }
-
-    let raw = hash.trim();
-
-    // Check for #s= prefix or hash inside URL
-    const hashIdx = raw.indexOf('#s=');
-    if (hashIdx !== -1) {
-      raw = raw.slice(hashIdx + 3);
-    } else if (raw.startsWith('s=')) {
-      raw = raw.slice(2);
-    }
-
-    // Check empty
-    if (raw.length === 0) {
-      throw new ShareError('empty', 'Empty share hash');
-    }
-
-    // Check length BEFORE any decompression call (zip bomb guard).
-    // Note: Measure only the fragment (raw), not the full URL with origin (SEC-01 contract).
-    if (raw.length > LIMITS.maxHashChars) {
-      throw new ShareError(
-        'too-large',
-        `Share payload exceeds maximum length of ${LIMITS.maxHashChars} characters`,
-      );
-    }
-
-    // Decompress
-    let decompressed: string | null = null;
-    try {
-      decompressed = LZString.decompressFromEncodedURIComponent(raw);
-    } catch {
-      throw new ShareError('bad-format', 'Decompression failed');
-    }
-
-    if (!decompressed) {
-      throw new ShareError('bad-format', 'Decompression produced null or empty result');
-    }
-
-    // Zip bomb check: decompressed length cap
-    if (decompressed.length > LIMITS.maxDecompressedChars) {
-      throw new ShareError(
-        'too-large',
-        `Decompressed payload exceeds maximum size of ${LIMITS.maxDecompressedChars} characters`,
-      );
-    }
-
-    // Deep nesting guard: reject before recursive parse can exceed call stack
-    if (!checkNestingDepth(decompressed, 32)) {
-      throw new ShareError('bad-format', 'Payload exceeds maximum nesting depth');
-    }
-
-    // Safe JSON parse with prototype pollution prevention
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(decompressed, (key, value) => {
-        if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
-          return undefined;
-        }
-        return value;
-      });
-    } catch {
-      throw new ShareError('bad-format', 'Invalid JSON payload');
-    }
-
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw new ShareError('bad-format', 'Expected JSON object in payload');
-    }
-
-    const payloadObj = parsed as Record<string, unknown>;
-
-    // Version check
-    if (payloadObj.v !== SHARE_VERSION) {
-      throw new ShareError(
-        'bad-version',
-        `Unsupported share version: ${String(payloadObj.v)}`,
-      );
-    }
-
-    // Missing scene check
-    if (!payloadObj.scene || typeof payloadObj.scene !== 'object') {
-      throw new ShareError('bad-scene', 'Missing scene in share payload');
-    }
-
-    // Validate scene
-    const valResult = validateShareScene(payloadObj.scene);
-    if (!valResult.ok) {
-      throw new ShareError('bad-scene', valResult.errors.join('; '));
-    }
+    const { payload: payloadObj, scene } = decodeGuardedPayload(hash, 's');
 
     // Sanitize metadata strings
     const verifiedBy = sanitizeString(payloadObj.verifiedBy ?? '', LIMITS.maxName);
@@ -252,7 +115,7 @@ export function decodeShare(hash: string): SharePayload {
 
     return {
       v: SHARE_VERSION,
-      scene: valResult.scene,
+      scene,
       verifiedBy,
       note,
       verifiedAt,

@@ -10,7 +10,7 @@
  * - Touch target >= 48x48 CSS px.
  */
 
-import { useEffect, useRef, type JSX } from 'react';
+import { useEffect, useId, useRef, type JSX } from 'react';
 import { AccessibleButton } from './AccessibleButton';
 import { t } from '../i18n';
 import { honestSharedByLabel } from '../flow/share';
@@ -19,10 +19,12 @@ export interface ShareGateProps {
   onOpen: () => void;
   title?: string;
   sharedBy?: string;
+  hasNote?: boolean;
 }
 
-export function ShareGate({ onOpen, title, sharedBy }: ShareGateProps): JSX.Element {
+export function ShareGate({ onOpen, title, sharedBy, hasNote }: ShareGateProps): JSX.Element {
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const noteCueId = useId();
 
   useEffect(() => {
     buttonRef.current?.focus();
@@ -37,7 +39,7 @@ export function ShareGate({ onOpen, title, sharedBy }: ShareGateProps): JSX.Elem
         <h1 className="gt-share-gate__title">{headingText}</h1>
       </header>
 
-      {(title || sharedBy) && (
+      {(title || sharedBy || hasNote) && (
         <section className="gt-share-gate__card">
           {title && (
             <p className="gt-share-gate__diagram-title">
@@ -49,6 +51,15 @@ export function ShareGate({ onOpen, title, sharedBy }: ShareGateProps): JSX.Elem
               <bdi>{honestSharedByLabel(sharedBy)}</bdi>
             </p>
           )}
+          {hasNote && (
+            <p
+              id={noteCueId}
+              className="gt-share-gate__note-cue"
+              data-testid="share-gate-note-cue"
+            >
+              {t('share.noteAttached')}
+            </p>
+          )}
         </section>
       )}
 
@@ -58,6 +69,7 @@ export function ShareGate({ onOpen, title, sharedBy }: ShareGateProps): JSX.Elem
           className="gt-control gt-btn gt-btn--primary gt-share-gate__open-btn"
           onClick={onOpen}
           aria-label={openLabel}
+          aria-describedby={hasNote ? noteCueId : undefined}
         >
           {openLabel}
         </AccessibleButton>

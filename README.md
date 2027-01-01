@@ -20,6 +20,12 @@ Ghost Touch is a Frankenstein creature stitched from spare phone components: an 
 
 This was the owner's own use, not a formal test or a user study.
 
+## New for VentureForge (since 28 Dec 2026)
+
+- **Reteach (teacher review & send-back loop):** after a student finishes **Draw it back** on Explore (with `VITE_FEATURE_SHARE=1` on and the drawing graded or unsure), **Send to teacher** creates a self-contained `#r=...` link with the diagram and the student's strokes in the URL hash (`frontend/src/share/result.ts`, `frontend/src/screens/Explore.tsx`). Opening that link on the teacher's device lazy-loads the **Result** screen (`frontend/src/screens/Result.tsx`, `frontend/src/main.tsx`), recomputes the shape verdict on-device with `gradeDrawing`, shows the original diagram and the student's uniformly scaled drawing side by side (stacked on phones) with any named misplaced corner ringed, and lets the teacher either **Send back with a note** (`#s=...` link) or **Move on**. Nothing in this flow is sent to a server. Hindi and Gujarati strings are machine-translated.
+- **Built-in example (`#r=demo`):** a standalone example quadrilateral with corner C drawn out of place (`frontend/src/share/demoResult.ts`), linked from the Start screen (**See an example result**) on screens `700px` wide and above so a visitor on a laptop can try the teacher review screen with no phone, login, backend, or photo; phones can open `#r=demo` directly.
+- **Untested with users:** no students or teachers have tried Reteach yet — including no blind users. See [docs/RETEACH_EVAL.md](docs/RETEACH_EVAL.md).
+
 ## Built during STEM for Tomorrow (30 Nov - 18 Dec 2026)
 
 _Status at the time. See [Phone testing](#phone-testing) for the current status._

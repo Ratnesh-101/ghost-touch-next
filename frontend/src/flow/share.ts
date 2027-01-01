@@ -192,6 +192,7 @@ export interface HonestShareAnnouncementOptions {
   sceneAnnouncement: string;
   verifiedBy?: string;
   cleanTitle?: string;
+  hasNote?: boolean;
 }
 
 /**
@@ -199,6 +200,7 @@ export interface HonestShareAnnouncementOptions {
  * 1. Scene announcement with "Title:" prefix
  * 2. Honest "Shared by <name>, not checked" label
  * 3. Mandatory honesty disclaimer
+ * 4. Optional cue when a teacher note is attached
  *
  * All joined into ONE single spoken utterance (R1/R3).
  */
@@ -206,16 +208,17 @@ export function buildHonestShareAnnouncement({
   sceneAnnouncement,
   verifiedBy,
   cleanTitle,
+  hasNote,
 }: HonestShareAnnouncementOptions): string {
   const titleFormattedAnnouncement = cleanTitle
     ? formatShareTitleAnnouncement(sceneAnnouncement, cleanTitle)
     : sceneAnnouncement;
   const sharedLabel = honestSharedByLabel(verifiedBy);
   const honestyDisclaimer = t('share.honesty');
+  const parts = [titleFormattedAnnouncement, sharedLabel, honestyDisclaimer];
+  if (hasNote) {
+    parts.push(t('share.noteAttached'));
+  }
 
-  return joinAnnouncements([
-    titleFormattedAnnouncement,
-    sharedLabel,
-    honestyDisclaimer,
-  ]);
+  return joinAnnouncements(parts);
 }

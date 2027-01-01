@@ -46,16 +46,18 @@ import {
 import { speakableName } from '../core/speakable';
 import { highlightFor, type Highlight } from '../core/highlight';
 import { FallbackHapticDriver, getStoredHighContrastSetting, ListenError, runEffects, runProximityEffects, type Drivers } from '../drivers';
+import { canWebShare, copyToClipboard, getShareOrigin, shareViaWebShare } from '../drivers/clipboard';
+import { encodeResult, resultUrl } from '../share/result';
 import type { PulseKind } from '../drivers/haptics';
 import { leaveExploreEntry, onBack as subscribeBack, pushExploreEntry } from '../drivers/navigation';
 import { askErrorMessage, AskManager, LISTENING_BEEP_HZ, LISTENING_BEEP_MS, type AskOutcome } from '../flow/ask';
 import type { GuideTarget } from '../api/ask';
-import { isGuideActive, isGuideEnvOn, isHuntEnvOn } from '../config/features';
+import { isGuideActive, isGuideEnvOn, isHuntEnvOn, isShareEnvOn } from '../config/features';
 import { huntWalk } from '../core/hunt';
 import { cappedDpr, reconcileCanvasBox, type CanvasBox } from '../flow/canvasSize';
 import { GuideController } from '../flow/guide';
 import { resolveTarget, type ResolvedTarget } from '../guide';
-import { canDrawBack, DRAW_BACK, gradeDrawing, type DrawBackVerdict, type Pt } from '../core/drawBack';
+import { canDrawBack, DRAW_BACK, gradeDrawing, type DrawBackVerdict, type Pt, type Stroke } from '../core/drawBack';
 import { pitchForY } from '../core/pitch';
 import { classifyBarValue, matchRangeInput, type NormalRange } from '../core/rangeCheck';
 import { buildReadTable } from '../core/readTable';
@@ -194,6 +196,7 @@ export {
 interface DrawResult {
   v: DrawBackVerdict;
   target: GuideTarget | null;
+  strokes: Stroke[];
 }
 
 export interface PointerPromotionResult {
@@ -749,6 +752,8 @@ export function Explore({
   const focusResultRef = useRef(false);
   // Draw It Back result panel: stays until closed, guiding or drawing again.
   const [drawResult, setDrawResult] = useState<DrawResult | null>(null);
+  const [isSendingTeacher, setIsSendingTeacher] = useState(false);
+  const isSendingTeacherRef = useRef(false);
   const drawResultRef = useRef(drawResult);
   drawResultRef.current = drawResult;
   useEffect(() => {
@@ -1654,7 +1659,14 @@ export function Explore({
       return;
     }
 
-    const result = { v, target: isGuideEnvOn() ? mistakeTarget(sceneRef.current, v) : null };
+    const copiedStrokes: Stroke[] = strokesRef.current.map((s) =>
+      s.map((p) => ({ x: p.x, y: p.y })),
+    );
+    const result: DrawResult = {
+      v,
+      target: isGuideEnvOn() ? mistakeTarget(sceneRef.current, v) : null,
+      strokes: copiedStrokes,
+    };
     const msg = joinAnnouncements(drawResultLines(result));
     if (v.status === 'graded' && v.errors.length === 0) {
       try {
@@ -1733,6 +1745,40 @@ export function Explore({
       // speech is best-effort
     }
     lastSpokenRef.current = msg;
+  };
+
+  const handleSendToTeacher = async (): Promise<void> => {
+    if (!drawResult || isSendingTeacherRef.current) return;
+    isSendingTeacherRef.current = true;
+    setIsSendingTeacher(true);
+    drivers.audio.unlock();
+    try {
+      const encoded = encodeResult(sceneRef.current, drawResult.strokes);
+      const url = resultUrl(getShareOrigin(), encoded);
+      if (canWebShare()) {
+        const shared = await shareViaWebShare({
+          title: sceneName(sceneRef.current),
+          url,
+        });
+        if (shared) {
+          speakDrawResult(t('drawBack.sentToTeacher'));
+        } else {
+          setStatusMessage('');
+        }
+      } else {
+        const copied = await copyToClipboard(url);
+        if (copied) {
+          speakDrawResult(t('drawBack.linkCopied'));
+        } else {
+          speakDrawResult(t('drawBack.sendFailed'));
+        }
+      }
+    } catch {
+      speakDrawResult(t('drawBack.sendFailed'));
+    } finally {
+      isSendingTeacherRef.current = false;
+      setIsSendingTeacher(false);
+    }
   };
 
   const closeDrawResult = (): void => {
@@ -4235,6 +4281,7 @@ export function Explore({
           note={verified.note}
           at={verified.at}
           onSpeak={(text) => drivers.speech.speak(text, LANG_BCP47[getLang()])}
+          onStopSpeak={() => drivers.speech.stopSpeaking?.()}
         />
       )}
 
@@ -4414,6 +4461,17 @@ export function Explore({
               >
                 {t('drawBack.again')}
               </AccessibleButton>
+              {isShareEnvOn() &&
+                (drawResult.v.status === 'graded' || drawResult.v.status === 'unsure') && (
+                  <AccessibleButton
+                    data-testid="explore-send-to-teacher"
+                    className="gt-control"
+                    onClick={handleSendToTeacher}
+                    disabled={isBusy || isSendingTeacher}
+                  >
+                    {t('drawBack.sendToTeacher')}
+                  </AccessibleButton>
+                )}
               <AccessibleButton
                 data-testid="explore-result-close"
                 className="gt-control"

@@ -26,12 +26,14 @@ export interface VerifiedBannerProps {
   note?: string;
   at?: string;
   onSpeak?: (text: string) => void;
+  onStopSpeak?: () => void;
 }
 
 export function VerifiedBanner({
   by,
   note,
   onSpeak,
+  onStopSpeak,
 }: VerifiedBannerProps): JSX.Element {
   const [showNote, setShowNote] = useState(false);
   const cleanNote = sanitizeShareTitle(note);
@@ -40,8 +42,12 @@ export function VerifiedBanner({
   const handleToggleNote = (): void => {
     const next = !showNote;
     setShowNote(next);
-    if (next && hasNote && onSpeak) {
-      onSpeak(cleanNote);
+    if (next) {
+      if (hasNote && onSpeak) {
+        onSpeak(cleanNote);
+      }
+    } else {
+      onStopSpeak?.();
     }
   };
 
