@@ -96,6 +96,8 @@ const en: Record<string, string> = {
     "I couldn't reach the answer service. Wait a few seconds, then press Send again.",
   'ask.errorFailed': 'I missed that. Try again, or type your question in the box below the diagram.',
   'ask.errorUnsupported': "This browser can't listen for questions. Type your question in the box below the diagram, then press Send.",
+  'ask.errorVoiceServerUnavailable':
+    "Voice transcription needs the voice service, which isn't available right now. Use Chrome for browser voice, or type your question in the box below.",
   'ask.errorEmpty': 'The box is empty. Type a question in the box below the diagram, then press Send.',
   'raw.announce': "I couldn't fully read this diagram. You can still feel its outlines.",
   'raw.reason.timeout': 'The reader was slow. Try once more.',
@@ -1037,6 +1039,8 @@ const hi: Record<string, string> = {
     'मैं उत्तर देने वाली सेवा तक नहीं पहुँच सका। कुछ सेकंड रुकें, फिर से भेजें दबाएँ।',
   'ask.errorFailed': 'मुझसे वह छूट गया। पुनः प्रयास करें, या चित्र के नीचे दिए गए बॉक्स में अपना प्रश्न टाइप करें।',
   'ask.errorUnsupported': 'यह ब्राउज़र प्रश्न नहीं सुन सकता। चित्र के नीचे दिए गए बॉक्स में अपना प्रश्न टाइप करें, फिर भेजें दबाएँ।',
+  'ask.errorVoiceServerUnavailable':
+    'वॉइस ट्रांसक्रिप्शन के लिए सर्वर की ज़रूरत है, जो अभी उपलब्ध नहीं है। ब्राउज़र वॉइस के लिए Chrome इस्तेमाल करें, या नीचे दिए बॉक्स में अपना सवाल टाइप करें।',
   'ask.errorEmpty': 'बॉक्स खाली है। चित्र के नीचे दिए गए बॉक्स में प्रश्न टाइप करें, फिर भेजें दबाएँ।',
   'raw.announce': 'मैं इस चित्र को पूरी तरह नहीं पढ़ सका। आप अभी भी इसकी रूपरेखा महसूस कर सकते हैं।',
   'raw.reason.timeout': 'रीडर धीमा था। एक बार फिर प्रयास करें।',
@@ -1968,6 +1972,8 @@ const gu: Record<string, string> = {
     'હું જવાબ આપતી સેવા સુધી પહોંચી શક્યો નહીં. થોડી સેકંડ રાહ જુઓ, પછી ફરીથી મોકલો દબાવો.',
   'ask.errorFailed': 'હું તે સાંભળી શક્યો નહીં. ફરી પ્રયાસ કરો, અથવા આકૃતિ નીચેના બોક્સમાં તમારો પ્રશ્ન લખો.',
   'ask.errorUnsupported': 'આ બ્રાઉઝર પ્રશ્ન સાંભળી શકતું નથી. આકૃતિ નીચેના બોક્સમાં તમારો પ્રશ્ન લખો, પછી મોકલો દબાવો.',
+  'ask.errorVoiceServerUnavailable':
+    'વૉઇસ ટ્રાન્સક્રિપ્શન માટે સર્વર જરૂરી છે, જે હાલમાં ઉપલબ્ધ નથી. બ્રાઉઝર વૉઇસ માટે Chrome વાપરો, અથવા નીચેના બોક્સમાં તમારો પ્રશ્ન ટાઇપ કરો.',
   'ask.errorEmpty': 'બોક્સ ખાલી છે. આકૃતિ નીચેના બોક્સમાં પ્રશ્ન લખો, પછી મોકલો દબાવો.',
   'raw.announce': 'હું આ આકૃતિ સંપૂર્ણ રીતે વાંચી શક્યો નથી. તમે હજી પણ તેની રૂપરેખા અનુભવી શકો છો.',
   'raw.reason.timeout': 'રીડર ધીમું હતું. ફરી એકવાર પ્રયાસ કરો.',
