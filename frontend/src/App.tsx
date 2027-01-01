@@ -130,6 +130,39 @@ export function joinShareAnnouncements(
   return `${scene}. ${verified}`;
 }
 
+const SHARE_SESSION_KEY = 'gt.activeShareHash';
+
+function savePendingShareHash(rawHash: string): void {
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(SHARE_SESSION_KEY, rawHash);
+    }
+  } catch {
+    // Ignore restricted storage
+  }
+}
+
+function readPendingShareHash(): string {
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      return sessionStorage.getItem(SHARE_SESSION_KEY) ?? '';
+    }
+  } catch {
+    // Ignore restricted storage
+  }
+  return '';
+}
+
+function clearPendingShareHash(): void {
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(SHARE_SESSION_KEY);
+    }
+  } catch {
+    // Ignore restricted storage
+  }
+}
+
 export interface ResolveShareOptions {
   honest?: boolean;
 }
@@ -345,6 +378,7 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
     }
     const resolution = resolveShareRoute(currentHash, isShareEnvOn(), { honest: true });
     if (resolution.kind === 'explore') {
+      savePendingShareHash(currentHash);
       return {
         screen: 'shareGate',
         resolution,
@@ -356,6 +390,21 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
         code: resolution.code,
         announced: resolution.errorMessage,
       };
+    }
+    if (currentHash === '' || currentHash === '#') {
+      const storedShareHash = readPendingShareHash();
+      if (storedShareHash) {
+        const storedResolution = resolveShareRoute(storedShareHash, isShareEnvOn(), {
+          honest: true,
+        });
+        if (storedResolution.kind === 'explore') {
+          return {
+            screen: 'shareGate',
+            resolution: storedResolution,
+          };
+        }
+        clearPendingShareHash();
+      }
     }
     if (takeInterruptedCapture()) {
       markIntroPlayedThisLaunch();
@@ -564,6 +613,7 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
 
     const resolution = resolveShareRoute(hash, isShareEnvOn(), { honest: true });
     if (resolution.kind === 'explore') {
+      savePendingShareHash(hash);
       setView({
         screen: 'shareGate',
         resolution,
@@ -595,6 +645,9 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
             ? 'explore'
             : null;
       if (leaving !== null) {
+        if (fromShare) {
+          clearPendingShareHash();
+        }
         const hasScene = Boolean(lastExploreScene.current);
         const step = leaveByBack(leaving, {
           dirty: teachDirty.current,
@@ -763,6 +816,7 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
 
   // After Start, the vibration warning (if any) was already spoken by the tap.
   const openCapture = (): void => {
+    clearPendingShareHash();
     setView({ screen: 'capture', announced: capturePrompt(drivers.haptics.supported) });
   };
 
@@ -881,6 +935,7 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
     source?: 'camera' | 'file' | 'sample',
     rawReason?: RawReason,
   ): void => {
+    clearPendingShareHash();
     updatePhotoUrl(photo ?? null);
     lastExploreScene.current = scene;
     lastSavedDiagramId.current = null;
@@ -907,6 +962,7 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
     if ((view.screen === 'explore' && view.fromShare) || view.screen === 'shareGate') {
       lastProcessedHash.current = '';
       clearHash();
+      clearPendingShareHash();
       const announced = t('host.start.next');
       drivers.speech.speak(announced, LANG_BCP47[currentLang]);
       setView({ screen: 'start' });
@@ -923,6 +979,7 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
     if (view.screen === 'explore' && view.fromShare) {
       lastProcessedHash.current = '';
       clearHash();
+      clearPendingShareHash();
     }
     const announced = t('host.capture.next');
     drivers.speech.speak(announced, LANG_BCP47[currentLang]);
@@ -931,6 +988,7 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
 
   const handleGoToStart = (): void => {
     clearHash();
+    clearPendingShareHash();
     // Task 98 / G2: if the app cold-loaded on shareError, speak the error on the first gesture
     // (Chrome blocks speech synthesis before a user gesture; the mount-time speak may have been
     // silent). We use coldLoadSpeechRef to fire only once and avoid a double-speak loop.
@@ -1067,6 +1125,7 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
   };
 
   const handleSavedOpen = (scene: DiagramScene, title: string, id?: string): void => {
+    clearPendingShareHash();
     replaceSavedEntryWithExplore();
     updatePhotoUrl(null);
     lastExploreScene.current = scene;

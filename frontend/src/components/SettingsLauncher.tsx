@@ -17,6 +17,7 @@ import {
 import { AccessibleButton } from './AccessibleButton';
 import { LabSettings, describeSettings } from './LabSettings';
 import type { Drivers, SpeechRateSetting } from '../drivers';
+import { leaveSheetEntry, pushSheetEntry } from '../drivers/navigation';
 import { getLang, subscribeLang } from '../i18n';
 
 export { describeSettings };
@@ -62,6 +63,18 @@ export function SettingsLauncher({
       setCurrentRate(drivers.speech.getRate());
     }
   };
+  const handleSettingsCloseRef = useRef(handleSettingsClose);
+  handleSettingsCloseRef.current = handleSettingsClose;
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    pushSheetEntry(() => {
+      handleSettingsCloseRef.current();
+    });
+    return () => {
+      leaveSheetEntry();
+    };
+  }, [settingsOpen]);
 
   const buttonClass = [
     'gt-control',

@@ -305,6 +305,8 @@ function ensureContainer(): HTMLElement {
   div.style.bottom = '16px';
   div.style.left = '50%';
   div.style.transform = 'translateX(-50%)';
+  div.style.width = '300px';
+  div.style.maxWidth = 'calc(100vw - 16px)';
   div.style.zIndex = '1000';
   document.body.appendChild(div);
   containerEl = div;

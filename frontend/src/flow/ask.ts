@@ -19,6 +19,11 @@ import { warmBackend } from '../api/health';
 import { withLandmarkFacts } from '../core/landmarks';
 import type { DiagramScene } from '../core/scene';
 import { ListenError, type AudioDriver, type SpeechDriver } from '../drivers';
+import {
+  isTurnstileInteractive,
+  subscribeTurnstileInteractive,
+  TURNSTILE_INTERACTIVE_MS,
+} from '../drivers/turnstile';
 import { getLang, LANG_BCP47, tables, t, type Lang } from '../i18n';
 import { joinAnnouncements } from './explore';
 import { hostFlows, type HostFlow } from './host';
@@ -35,6 +40,95 @@ export const LISTENING_BEEP_MS = 150;
 
 /** Total budget for an Ask attempt including retries (Lane hx5): 45 seconds. */
 export const ASK_TOTAL_BUDGET_MS = 45_000;
+
+/** Hard cap while paused on a Turnstile interactive check so Ask never hangs. */
+const ASK_INTERACTIVE_SAFETY_MS = TURNSTILE_INTERACTIVE_MS + 5_000;
+
+interface AskBudgetHandle {
+  isExceeded: () => boolean;
+  dispose: () => void;
+}
+
+/**
+ * Enforces the Ask time budget while pausing the clock whenever Turnstile is
+ * showing an interactive challenge, with a bounded safety timer so Ask never hangs.
+ */
+function createAskBudget(
+  controller: AbortController,
+  totalBudgetMs: number = ASK_TOTAL_BUDGET_MS,
+): AskBudgetHandle {
+  let exceeded = false;
+  let paused = false;
+  let disposed = false;
+  let remainingMs = totalBudgetMs;
+  let deadline = Date.now() + totalBudgetMs;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let safetyTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const triggerTimeout = (): void => {
+    if (disposed || exceeded) return;
+    exceeded = true;
+    controller.abort();
+  };
+
+  const startTimer = (ms: number): void => {
+    if (disposed) return;
+    if (timer !== null) clearTimeout(timer);
+    deadline = Date.now() + ms;
+    timer = setTimeout(triggerTimeout, Math.max(1, ms));
+  };
+
+  const pause = (): void => {
+    if (disposed || paused) return;
+    paused = true;
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+      remainingMs = Math.max(1, deadline - Date.now());
+    }
+    if (safetyTimer !== null) clearTimeout(safetyTimer);
+    safetyTimer = setTimeout(triggerTimeout, ASK_INTERACTIVE_SAFETY_MS);
+  };
+
+  const resume = (): void => {
+    if (disposed || !paused) return;
+    paused = false;
+    if (safetyTimer !== null) {
+      clearTimeout(safetyTimer);
+      safetyTimer = null;
+    }
+    startTimer(remainingMs);
+  };
+
+  startTimer(totalBudgetMs);
+  if (isTurnstileInteractive()) {
+    pause();
+  }
+  const unsubscribe = subscribeTurnstileInteractive((active) => {
+    if (active) {
+      pause();
+    } else {
+      resume();
+    }
+  });
+
+  return {
+    isExceeded: () => exceeded,
+    dispose: () => {
+      if (disposed) return;
+      disposed = true;
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      if (safetyTimer !== null) {
+        clearTimeout(safetyTimer);
+        safetyTimer = null;
+      }
+      unsubscribe();
+    },
+  };
+}
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -334,11 +428,7 @@ export class AskManager {
     const controller = new AbortController();
     this.activeController = controller;
     this.activeSpeech = deps.speech;
-    let budgetExceeded = false;
-    const budgetTimer = setTimeout(() => {
-      budgetExceeded = true;
-      controller.abort();
-    }, ASK_TOTAL_BUDGET_MS);
+    const budget = createAskBudget(controller);
 
     try {
       // Stop any TTS first so the microphone does not transcribe it as the question.
@@ -413,6 +503,7 @@ export class AskManager {
         target: response.target,
       };
     } catch (err: unknown) {
+      const budgetExceeded = budget.isExceeded();
       if (
         (!budgetExceeded && controller.signal.aborted) ||
         (!budgetExceeded && err instanceof AskRequestError && err.failure === 'aborted')
@@ -442,7 +533,7 @@ export class AskManager {
       }
       return { kind: 'failed', message, error: finalErr };
     } finally {
-      clearTimeout(budgetTimer);
+      budget.dispose();
       // Only the active call may clear state; an aborted call must not clobber a newer ask.
       if (this.activeController === controller) {
         this.busy = false;
@@ -480,11 +571,7 @@ export class AskManager {
     void warmBackend(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : undefined);
     const controller = new AbortController();
     this.activeController = controller;
-    let budgetExceeded = false;
-    const budgetTimer = setTimeout(() => {
-      budgetExceeded = true;
-      controller.abort();
-    }, ASK_TOTAL_BUDGET_MS);
+    const budget = createAskBudget(controller);
 
     try {
       try {
@@ -534,6 +621,7 @@ export class AskManager {
         target: response.target,
       };
     } catch (err: unknown) {
+      const budgetExceeded = budget.isExceeded();
       if (
         (!budgetExceeded && controller.signal.aborted) ||
         (!budgetExceeded && err instanceof AskRequestError && err.failure === 'aborted')
@@ -559,7 +647,7 @@ export class AskManager {
       }
       return { kind: 'failed', message, error: finalErr };
     } finally {
-      clearTimeout(budgetTimer);
+      budget.dispose();
       // Only the active call may clear state; an aborted call must not clobber a newer ask.
       if (this.activeController === controller) {
         this.busy = false;

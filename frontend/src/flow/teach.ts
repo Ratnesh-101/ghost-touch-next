@@ -328,11 +328,10 @@ export function loadSceneFromShareInput(input: string): {
       scene: payload.scene,
       payload,
     };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Failed to decode share link';
+  } catch {
     return {
       ok: false,
-      error: message,
+      error: t('teach.loadError'),
     };
   }
 }

@@ -35,6 +35,7 @@ let savedPushed = false;
 let revisePushed = false;
 let correctPushed = false;
 let capturePushed = false;
+let sheetBackHandler: (() => void) | null = null;
 
 let suppressNextPop = false;
 let suppressTimer: ReturnType<typeof setTimeout> | null = null;
@@ -99,6 +100,12 @@ export function onBack(handler: () => void): () => void {
   const listener = (event: PopStateEvent): void => {
     if (suppressNextPop) {
       clearSuppression();
+      return;
+    }
+    if (sheetBackHandler !== null) {
+      const onSheetBack = sheetBackHandler;
+      sheetBackHandler = null;
+      onSheetBack();
       return;
     }
     // Ignore forward navigation into Explore or internal state where screen is still explore
@@ -299,8 +306,10 @@ export function onCorrectBack(handler: () => void): () => void {
 /** Pushes `{ screen: 'capture' }` so system Back on Capture returns to Start (T113). StrictMode-safe. */
 export function pushCaptureEntry(): void {
   if (typeof window !== 'undefined' && window.history) {
-    // A reload with the camera open leaves its entry behind: make it Capture's, or it swallows a Back.
-    if (window.history.state?.screen === 'camera') {
+    // A reload with the camera, explore, or another screen open leaves its entry behind:
+    // make it Capture's, or it swallows a Back.
+    const leftover = window.history.state?.screen;
+    if (!capturePushed && typeof leftover === 'string' && leftover !== 'capture') {
       window.history.replaceState({ screen: 'capture' }, '', window.location.href);
     }
     if (capturePushed || window.history.state?.screen === 'capture') {
@@ -374,6 +383,27 @@ export function onCaptureBack(handler: () => void): () => void {
       onCameraBack();
       return;
     }
+    if (sheetBackHandler !== null) {
+      const onSheetBack = sheetBackHandler;
+      sheetBackHandler = null;
+      onSheetBack();
+      return;
+    }
+    if (typeof document !== 'undefined') {
+      const openLabDialog = document.querySelector<HTMLElement>('.gt-lab-settings [role="dialog"]');
+      if (openLabDialog) {
+        // Capture renders LabSettings directly; restore the popped capture entry and close the sheet.
+        capturePushed = false;
+        pushCaptureEntry();
+        const closeBtn = document.querySelector<HTMLButtonElement>('.gt-lab-settings__close');
+        if (closeBtn) {
+          closeBtn.click();
+        } else {
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        }
+        return;
+      }
+    }
     const screen = event.state?.screen;
     if (typeof screen === 'string' && screen !== 'capture') return;
     capturePushed = false;
@@ -441,6 +471,33 @@ export function leaveTeachAndExploreEntries(): void {
 }
 
 /**
+ * Pushes a history entry for a modal sheet (Settings or Read-all).
+ * System Back then closes the sheet via `onBack` without leaving the screen.
+ */
+export function pushSheetEntry(onBack: () => void): void {
+  if (typeof window === 'undefined' || !window.history || sheetBackHandler !== null) return;
+  window.history.pushState({ screen: 'sheet' }, '', window.location.href);
+  sheetBackHandler = onBack;
+}
+
+/**
+ * Pops the sheet history entry after the sheet closes by an on-screen action.
+ * No-op if system Back already closed it.
+ */
+export function leaveSheetEntry(): void {
+  if (typeof window === 'undefined' || !window.history || sheetBackHandler === null) return;
+  sheetBackHandler = null;
+  if (typeof document !== 'undefined' && (document.visibilityState === 'hidden' || document.hidden)) {
+    if (window.history.state?.screen === 'sheet') {
+      window.history.replaceState(null, '', window.location.href);
+    }
+    return;
+  }
+  armSuppression();
+  window.history.back();
+}
+
+/**
  * Reset module-internal state (useful for tests).
  */
 export function _resetNavigationState(): void {
@@ -450,6 +507,7 @@ export function _resetNavigationState(): void {
   correctPushed = false;
   capturePushed = false;
   cameraBackHandler = null;
+  sheetBackHandler = null;
   clearSuppression();
 }
 

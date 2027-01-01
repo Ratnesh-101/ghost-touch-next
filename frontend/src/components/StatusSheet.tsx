@@ -1,5 +1,6 @@
 import { useEffect, useRef, type JSX, type KeyboardEvent } from 'react';
 import { AccessibleButton } from './AccessibleButton';
+import { leaveSheetEntry, pushSheetEntry } from '../drivers/navigation';
 
 export interface StatusSheetProps {
   text: string;
@@ -17,6 +18,12 @@ export function StatusSheet({ text, title, closeLabel, onClose }: StatusSheetPro
 
   useEffect(() => {
     textRef.current?.focus();
+    pushSheetEntry(() => {
+      onCloseRef.current();
+    });
+    return () => {
+      leaveSheetEntry();
+    };
   }, []);
 
   useEffect(() => {
