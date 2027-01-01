@@ -35,10 +35,19 @@ export const DRAW_BACK = {
   maxCorners: 8,
   maxRotationDeg: 20,
   rotationStepDeg: 2.5,
-  misplacedMin: 0.35,     // in units where the target's RMS radius is 1
-  misplacedRatio: 1.1,
+  misplacedMin: 0.44,     // in units where the target's RMS radius is 1
   unsureRms: 0.3,
+  leaveOneOutRms: 0.22,   // max RMS residual of the other n-1 corners (n >= 4) to accept a one-corner mistake
+  leaveOneOutRatio: 1.42, // second-best corner's RMS must exceed best by this factor (n >= 4)
+  leaveOneOutMinFloor: 0.035, // floor on best RMS when applying leaveOneOutRatio
+  triAngleScaleDeg: 8,    // rotation scale (deg) for triangle leave-one-out scoring
+  triResizeScale: 0.3,    // log-scale tolerance for triangle leave-one-out scoring
+  triClearRatio: 1.75,    // second-best triangle option cost must exceed best by this factor
+  triMaxCost: 3.3,        // max cost of the best triangle option to name a corner
+  triMisplacedMin: 0.41,  // min displacement for a triangle corner (two-point fit amplifies hand slip)
+  strongOrientGap: 0.075, // outlineGap below this is a clear mirrored/turned drawing before trying leave-one-out
   nearOutline: 0.045,     // ink this close to the whole outline (target diagonal = 1) is never criticised: 'unsure'
+  errOutline: 0.048,      // misplaced-corner verdicts with outlineGap at or below this are 'unsure'
   farOutline: 0.07,       // ink this far from it is never praised: 'unsure'
   orientRatio: 0.6,       // transformed outlineGap must be below this fraction of the untransformed gap to explain it better
   orientMaxGap: 0.12,     // transformed outlineGap at or below this is named as mirrored/turned; larger is 'unsure'
@@ -343,8 +352,8 @@ function greedyMatch(t: Pt[], d: Pt[]): { match: number[]; cost: number } {
   return { match, cost };
 }
 
-/** Similarity fit of d onto t (rotation clamped), returns mapped d. */
-function procrustes(t: Pt[], d: Pt[]): (p: Pt) => Pt {
+/** Similarity fit of d onto t (rotation clamped), returning mapped d, rotation, scale, and clamp flag. */
+function procrustesFit(t: Pt[], d: Pt[]): { map: (p: Pt) => Pt; th: number; s: number; clamped: boolean } {
   const n = t.length;
   const ct = { x: t.reduce((a, p) => a + p.x, 0) / n, y: t.reduce((a, p) => a + p.y, 0) / n };
   const cd = { x: d.reduce((a, p) => a + p.x, 0) / n, y: d.reduce((a, p) => a + p.y, 0) / n };
@@ -354,10 +363,45 @@ function procrustes(t: Pt[], d: Pt[]): (p: Pt) => Pt {
     A += tx * dx + ty * dy; B += dx * ty - dy * tx; S += dx * dx + dy * dy;
   }
   const max = (DRAW_BACK.maxRotationDeg * Math.PI) / 180;
-  const th = Math.max(-max, Math.min(max, Math.atan2(B, A)));
+  const rawTh = Math.atan2(B, A);
+  const th = Math.max(-max, Math.min(max, rawTh));
+  const clamped = Math.abs(rawTh) > max + 1e-9;
   const s = S > 0 ? Math.max(0, A * Math.cos(th) + B * Math.sin(th)) / S : 1;
   const cos = Math.cos(th), sin = Math.sin(th);
-  return (p) => { const x = p.x - cd.x, y = p.y - cd.y; return { x: ct.x + s * (x * cos - y * sin), y: ct.y + s * (x * sin + y * cos) }; };
+  return {
+    map: (p) => { const x = p.x - cd.x, y = p.y - cd.y; return { x: ct.x + s * (x * cos - y * sin), y: ct.y + s * (x * sin + y * cos) }; },
+    th,
+    s,
+    clamped,
+  };
+}
+
+/** Cyclic order of polygon vertices from edges when a single cycle, else by angle around centroid. */
+function polygonCycle(pts: readonly Pt[], edges: [number, number][]): number[] | null {
+  const n = pts.length;
+  const adj: number[][] = Array.from({ length: n }, () => []);
+  for (const [a, b] of edges) { adj[a]!.push(b); adj[b]!.push(a); }
+  if (adj.every((a) => a.length === 2)) {
+    const order = [0];
+    let prev = -1, cur = 0;
+    while (order.length < n) {
+      const nxt = adj[cur]!.find((x) => x !== prev);
+      if (nxt === undefined || nxt === 0) break;
+      order.push(nxt);
+      prev = cur; cur = nxt;
+    }
+    if (order.length === n) return order;
+  }
+  return null;
+}
+
+function angleOrder(pts: readonly Pt[]): number[] {
+  const n = pts.length;
+  const cx = pts.reduce((s, p) => s + p.x, 0) / n;
+  const cy = pts.reduce((s, p) => s + p.y, 0) / n;
+  return pts.map((p, i) => [Math.atan2(p.y - cy, p.x - cx), i] as const)
+    .sort((a, b) => a[0] - b[0])
+    .map((x) => x[1]);
 }
 
 function directionOf(v: Pt): Direction {
@@ -492,7 +536,8 @@ function doubt(v: DrawBackVerdict, target: { pts: Pt[]; edges: [number, number][
   if (v.status !== 'graded') return v;
   if (v.errors.some((e) => e.type === 'mirrored' || e.type === 'turned')) return v;
   const gap = knownGap ?? outlineGap(target.pts, target.edges, strokes);
-  return (v.errors.length ? gap <= DRAW_BACK.nearOutline : gap > DRAW_BACK.farOutline) ? { status: 'unsure' } : v;
+  const errLim = v.errors.some((e) => e.type === 'cornerCount') ? DRAW_BACK.farOutline : DRAW_BACK.errOutline;
+  return (v.errors.length ? gap <= errLim : gap > DRAW_BACK.farOutline) ? { status: 'unsure' } : v;
 }
 
 /** Check if the drawing matches a flipped or turned version of the target much better than the untransformed one. */
@@ -500,10 +545,10 @@ function orientationVerdict(
   target: { pts: Pt[]; edges: [number, number][] },
   strokes: readonly Stroke[],
   got: number,
-): { verdict: DrawBackVerdict | null; baseGap: number } {
+): { verdict: DrawBackVerdict | null; baseGap: number; bestGap: number; isOdd: boolean } {
   const prep = prepareOutlineInk(strokes);
   const baseGap = outlineGapClean(target.pts, target.edges, prep);
-  if (!(baseGap > DRAW_BACK.nearOutline)) return { verdict: null, baseGap };
+  if (!(baseGap > DRAW_BACK.nearOutline)) return { verdict: null, baseGap, bestGap: Infinity, isOdd: false };
   const gapOf = (fn: (p: Pt) => Pt): number => outlineGapClean(target.pts.map(fn), target.edges, prep);
   const lr = gapOf((p) => ({ x: -p.x, y: p.y }));
   const ud = gapOf((p) => ({ x: p.x, y: -p.y }));
@@ -515,7 +560,7 @@ function orientationVerdict(
   const best = Math.min(lr, ud, turned);
   const sameCount = got === target.pts.length;
   // Close enough to praise, but a flipped or turned outline fits much better: no praise, and no claim either.
-  if (baseGap <= DRAW_BACK.farOutline) return { verdict: sameCount && best < DRAW_BACK.orientRatio * baseGap ? { status: 'unsure' } : null, baseGap };
+  if (baseGap <= DRAW_BACK.farOutline) return { verdict: sameCount && best < DRAW_BACK.orientRatio * baseGap ? { status: 'unsure' } : null, baseGap, bestGap: best, isOdd: false };
   // In between (turned by about 45 degrees, or mirrored and turned as well) none of the three lines is true.
   // Only looked for when none of the three fits closely; then the answer is 'unsure', never one blamed corner.
   if (sameCount && best > DRAW_BACK.nearOutline) {
@@ -525,19 +570,19 @@ function orientationVerdict(
       if (k % 2) odd = Math.min(odd, gapOf((p) => rot(p, th)));
       if (k !== 4) odd = Math.min(odd, gapOf((p) => rot({ x: -p.x, y: p.y }, th)));
     }
-    if (odd <= DRAW_BACK.oddMaxGap && odd < DRAW_BACK.orientRatio * Math.min(best, baseGap)) return { verdict: { status: 'unsure' }, baseGap };
+    if (odd <= DRAW_BACK.oddMaxGap && odd < DRAW_BACK.orientRatio * Math.min(best, baseGap)) return { verdict: { status: 'unsure' }, baseGap, bestGap: best, isOdd: true };
   }
-  if (!(best < DRAW_BACK.orientRatio * baseGap)) return { verdict: null, baseGap };
+  if (!(best < DRAW_BACK.orientRatio * baseGap)) return { verdict: null, baseGap, bestGap: best, isOdd: false };
   // A different number of corners is the bigger mistake unless the flipped or turned outline really fits.
-  if (!sameCount && best > DRAW_BACK.farOutline) return { verdict: null, baseGap };
-  if (best > DRAW_BACK.orientMaxGap) return { verdict: { status: 'unsure' }, baseGap };
+  if (!sameCount && best > DRAW_BACK.farOutline) return { verdict: null, baseGap, bestGap: best, isOdd: false };
+  if (best > DRAW_BACK.orientMaxGap) return { verdict: { status: 'unsure' }, baseGap, bestGap: best, isOdd: false };
   const candidates: [number, DrawBackError][] = [
     [lr, { type: 'mirrored', axis: 'leftRight' }],
     [ud, { type: 'mirrored', axis: 'upDown' }],
     [turned, { type: 'turned' }],
   ];
   const [, error] = candidates.find(([g]) => g <= best + DRAW_BACK.orientTie) ?? candidates[0]!;
-  return { verdict: { status: 'graded', kind: 'polygon', expected: target.pts.length, got, errors: [error] }, baseGap };
+  return { verdict: { status: 'graded', kind: 'polygon', expected: target.pts.length, got, errors: [error] }, baseGap, bestGap: best, isOdd: false };
 }
 
 function gradePolygon(target: { pts: Pt[]; labels: (string | null)[]; edges: [number, number][] }, strokes: readonly Stroke[]): DrawBackVerdict {
@@ -545,38 +590,97 @@ function gradePolygon(target: { pts: Pt[]; labels: (string | null)[]; edges: [nu
   if (drawn.length === 0) return { status: 'empty' };
   const expected = target.pts.length, got = drawn.length;
   if (got < 3 || got > 2 * expected + 2) return { status: 'unsure' };
-  const { verdict: orient, baseGap } = orientationVerdict(target, strokes, got);
-  if (orient) return orient;
+  const { verdict: orient, baseGap, bestGap, isOdd } = orientationVerdict(target, strokes, got);
   const finish = (v: DrawBackVerdict): DrawBackVerdict => doubt(v, target, strokes, baseGap);
-  if (got !== expected) return finish({ status: 'graded', kind: 'polygon', expected, got, errors: [{ type: 'cornerCount', expected, got }] });
+  if (got !== expected) {
+    if (orient) return orient;
+    return finish({ status: 'graded', kind: 'polygon', expected, got, errors: [{ type: 'cornerCount', expected, got }] });
+  }
+  const strongGap = expected === 3 ? DRAW_BACK.strongOrientGap : 0.06;
+  if (orient && (isOdd || bestGap <= strongGap)) return orient;
   const t = normSet(target.pts), d0 = normSet(drawn);
-  if (!t || !d0) return { status: 'unsure' };
-  // Rotation search: 0, +s, -s, +2s, ... ; first strictly better cost wins (deterministic).
-  let best = { th: 0, ...greedyMatch(t, d0) };
-  const step = (DRAW_BACK.rotationStepDeg * Math.PI) / 180, max = (DRAW_BACK.maxRotationDeg * Math.PI) / 180;
-  for (let k = 1; k * step <= max + 1e-9; k++) for (const th of [k * step, -k * step]) {
-    const m = greedyMatch(t, d0.map((p) => rot(p, th)));
-    if (m.cost < best.cost - 1e-12) best = { th, ...m };
+  if (!t || !d0) return orient ?? { status: 'unsure' };
+
+  // Build candidate alignments: cyclic orders (both directions) if target edges form a cycle, else greedy rotation search.
+  const tCycle = polygonCycle(target.pts, target.edges);
+  const perms: number[][] = [];
+  if (tCycle) {
+    const dOrder = angleOrder(drawn);
+    const invT = new Array<number>(expected);
+    tCycle.forEach((ti, pos) => { invT[ti] = pos; });
+    for (const dir of [1, -1]) {
+      for (let shift = 0; shift < expected; shift++) {
+        const perm = new Array<number>(expected);
+        for (let i = 0; i < expected; i++) {
+          const pos = invT[i]!;
+          perm[i] = dOrder[(shift + dir * pos + expected * 2) % expected]!;
+        }
+        if (target.edges.every(([i, j]) => covered(drawn[perm[i]!]!, drawn[perm[j]!]!, ink))) perms.push(perm);
+      }
+    }
+  } else {
+    const step = (DRAW_BACK.rotationStepDeg * Math.PI) / 180, max = (DRAW_BACK.maxRotationDeg * Math.PI) / 180;
+    const seen = new Set<string>();
+    const addPerm = (m: number[]) => {
+      const key = m.join(',');
+      if (seen.has(key)) return;
+      seen.add(key);
+      if (target.edges.every(([i, j]) => covered(drawn[m[i]!]!, drawn[m[j]!]!, ink))) perms.push(m);
+    };
+    addPerm(greedyMatch(t, d0).match);
+    for (let k = 1; k * step <= max + 1e-9; k++) for (const th of [k * step, -k * step]) {
+      addPerm(greedyMatch(t, d0.map((p) => rot(p, th))).match);
+    }
   }
-  // Every side of the target must be drawn between the matched corners (catches a missing side, a Z, a bow-tie).
-  if (!target.edges.every(([i, j]) => covered(drawn[best.match[i]!]!, drawn[best.match[j]!]!, ink))) return { status: 'unsure' };
-  const d = best.match.map((j) => d0[j]!); // d[i] pairs with t[i]
-  const map = procrustes(t, d);
-  const res = t.map((p, i) => { const q = map(d[i]!); return Math.hypot(p.x - q.x, p.y - q.y); });
-  const order = res.map((r, i) => [r, i] as const).sort((a, b) => b[0] - a[0]);
-  const [w, k] = order[0]!, s2 = order[1]![0];
-  if (w >= DRAW_BACK.misplacedMin && w >= DRAW_BACK.misplacedRatio * s2) {
-    const others = t.map((_, i) => i).filter((i) => i !== k);
-    const map2 = procrustes(others.map((i) => t[i]!), others.map((i) => d[i]!));
-    const rms = Math.sqrt(others.reduce((a, i) => { const q = map2(d[i]!); return a + (t[i]!.x - q.x) ** 2 + (t[i]!.y - q.y) ** 2; }, 0) / others.length);
-    const qk = map2(d[k]!), v = { x: t[k]!.x - qk.x, y: t[k]!.y - qk.y };
-    if (rms > DRAW_BACK.unsureRms) return { status: 'unsure' };
-    if (Math.hypot(v.x, v.y) >= DRAW_BACK.misplacedMin)
-      return finish({ status: 'graded', kind: 'polygon', expected, got, errors: [{ type: 'misplacedCorner', label: target.labels[k] ?? null, direction: directionOf(v) }] });
+  if (perms.length === 0) return orient ?? { status: 'unsure' };
+
+  let bestFullRms = Infinity;
+  const thScale = (DRAW_BACK.triAngleScaleDeg * Math.PI) / 180;
+  type Cand = { k: number; rms: number; err: number; v: Pt; cost: number; clamped: boolean };
+  const cands: Cand[] = [];
+
+  for (const perm of perms) {
+    const d = perm.map((j) => d0[j]!);
+    const full = procrustesFit(t, d);
+    const fullRms = Math.sqrt(t.reduce((a, p, i) => { const q = full.map(d[i]!); return a + (p.x - q.x) ** 2 + (p.y - q.y) ** 2; }, 0) / expected);
+    if (fullRms < bestFullRms) bestFullRms = fullRms;
+
+    for (let k = 0; k < expected; k++) {
+      const tO: Pt[] = [], dO: Pt[] = [];
+      for (let i = 0; i < expected; i++) if (i !== k) { tO.push(t[i]!); dO.push(d[i]!); }
+      const fit = procrustesFit(tO, dO);
+      const rms = Math.sqrt(tO.reduce((a, p, i) => { const q = fit.map(dO[i]!); return a + (p.x - q.x) ** 2 + (p.y - q.y) ** 2; }, 0) / tO.length);
+      const qk = fit.map(d[k]!);
+      const v = { x: t[k]!.x - qk.x, y: t[k]!.y - qk.y };
+      const err = Math.hypot(v.x, v.y);
+      const cost = expected === 3
+        ? (fit.th / thScale) ** 2 + (Math.log(Math.max(1e-6, fit.s)) / DRAW_BACK.triResizeScale) ** 2 + (fit.clamped ? 10 : 0)
+        : rms;
+      cands.push({ k, rms, err, v, cost, clamped: fit.clamped });
+    }
   }
-  const rmsAll = Math.sqrt(res.reduce((a, r) => a + r * r, 0) / res.length);
-  if (rmsAll > DRAW_BACK.unsureRms) return { status: 'unsure' };
-  return finish({ status: 'graded', kind: 'polygon', expected, got, errors: [] });
+
+  cands.sort((a, b) => a.cost - b.cost);
+  const best = cands[0]!;
+  const second = cands.find((c) => c.k !== best.k);
+  const minErr = expected === 3 ? DRAW_BACK.triMisplacedMin : DRAW_BACK.misplacedMin;
+  const clearMisplaced = !best.clamped && best.err >= minErr && (
+    expected === 3
+      ? best.cost <= DRAW_BACK.triMaxCost && (!second || second.cost >= DRAW_BACK.triClearRatio * Math.max(best.cost, 0.15))
+      : best.rms <= DRAW_BACK.leaveOneOutRms && (!second || second.rms >= DRAW_BACK.leaveOneOutRatio * Math.max(best.rms, DRAW_BACK.leaveOneOutMinFloor))
+  );
+
+  const orientBeats = orient !== null && (expected === 3 ? best.cost > 2.6 : best.rms > 0.12);
+  if (clearMisplaced && !orientBeats) {
+    return finish({
+      status: 'graded', kind: 'polygon', expected, got,
+      errors: [{ type: 'misplacedCorner', label: target.labels[best.k] ?? null, direction: directionOf(best.v) }],
+    });
+  }
+
+  if (orient) return orient;
+  if (bestFullRms <= DRAW_BACK.unsureRms) return finish({ status: 'graded', kind: 'polygon', expected, got, errors: [] });
+  return { status: 'unsure' };
 }
 
 const FIT_GRID = 1e9; // fitted coords are snapped to 1e-9, so float noise from translate/scale cannot cross a threshold

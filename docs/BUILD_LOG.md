@@ -5407,3 +5407,10 @@ No model, Android version or pass/fail was filled in, so no step is recorded as 
 - Opus review: fixed a stale "where am I" position during Guide, a glow in high contrast and a dead Back press after a reload; removed a Teach Home change that did nothing in a real browser.
 - Open: shared-link Back returns to the share screen; Teach Home leaves one dead Back press; TalkBack voice for language names; duplicate voice ids.
 - Not phone-tested.
+
+## 2027-01-01 — Claude Code with agy and ASI:One — Find my mistake picks the corner better (branch fix/corner-accuracy)
+- Cause: all corners were fitted together, the moved one included, so its error spread and often no corner was named; the mirrored/turned check also ran first.
+- Fix: leave out each corner in turn, fit the rest, name one only if it clearly beats the next. Written and tuned by agy on the default seed; ASI:One drafted an approach; Claude Code measured and reviewed.
+- Computer-made drawings, unseen seed, 3,597 with one corner moved: right corner 17.8% before, 58.5% after; wrong 8.1% before, 5.5% after; correct drawings criticised 45 then 34 of 1,800. The 60% goal is missed on this seed.
+- Worse: wrong corner on triangles rose from 7.9% to 14.2%, and on the sample triangle from 2.3% to 10.8%.
+- Not tested by a person or on a phone.
