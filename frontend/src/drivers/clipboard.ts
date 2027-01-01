@@ -79,7 +79,10 @@ export interface WebShareData {
  * Share data using the Web Share API if available.
  * Returns true if shared, false if unsupported or cancelled by user.
  */
-export async function shareViaWebShare(data: WebShareData): Promise<boolean> {
+export async function shareViaWebShare(
+  data: WebShareData,
+  onError?: (err: unknown) => void,
+): Promise<boolean> {
   if (!canWebShare()) return false;
 
   try {
@@ -90,6 +93,7 @@ export async function shareViaWebShare(data: WebShareData): Promise<boolean> {
     if (err && typeof err === 'object' && (err as { name?: string }).name === 'AbortError') {
       return false;
     }
+    onError?.(err);
     return false;
   }
 }

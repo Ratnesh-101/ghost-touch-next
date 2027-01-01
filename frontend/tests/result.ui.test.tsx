@@ -156,12 +156,41 @@ describe('Reteach Result & Send to teacher UI', () => {
       root.render(createElement(Result, { hash: '#r=not-valid-payload!!!', onGoToStart }));
     });
     expect(container.querySelector('[data-testid="result-screen"]')).toBeNull();
+    expect(container.querySelector('.gt-share-error__card')?.getAttribute('role')).toBe('alert');
+    const errMsg = container.querySelector('.gt-share-error__message');
+    expect(errMsg?.getAttribute('role')).toBe('status');
+    expect(errMsg?.getAttribute('aria-live')).toBe('polite');
     const startBtn = container.querySelector<HTMLButtonElement>('.gt-share-error__start-btn');
     expect(startBtn).not.toBeNull();
     act(() => {
       startBtn!.click();
     });
     expect(onGoToStart).toHaveBeenCalledTimes(1);
+  });
+
+  it('announces bad #r= link via alert/live region even when speechSynthesis exists in window', () => {
+    const hadSpeech = 'speechSynthesis' in window;
+    const origDesc = Object.getOwnPropertyDescriptor(window, 'speechSynthesis');
+    Object.defineProperty(window, 'speechSynthesis', {
+      value: {},
+      configurable: true,
+      writable: true,
+    });
+    try {
+      act(() => {
+        root.render(createElement(Result, { hash: '#r=not-valid-payload!!!', onGoToStart: vi.fn() }));
+      });
+      expect(container.querySelector('.gt-share-error__card')?.getAttribute('role')).toBe('alert');
+      const errMsg = container.querySelector('.gt-share-error__message');
+      expect(errMsg?.getAttribute('role')).toBe('status');
+      expect(errMsg?.getAttribute('aria-live')).toBe('polite');
+    } finally {
+      if (hadSpeech && origDesc) {
+        Object.defineProperty(window, 'speechSynthesis', origDesc);
+      } else {
+        delete (window as unknown as Record<string, unknown>).speechSynthesis;
+      }
+    }
   });
 
   it('Move on shows short confirmation without pretending to save', () => {
@@ -499,6 +528,133 @@ describe('Reteach Result & Send to teacher UI', () => {
     expect(sendTeacherBtn.disabled).toBe(false);
     expect(spoken).not.toContain(t('drawBack.sendFailed'));
     expect(spoken).not.toContain(t('drawBack.sentToTeacher'));
+  });
+
+  it('falls back to clipboard on non-AbortError share failure in Result and Explore, and reports sendFailed if copy also fails', async () => {
+    vi.spyOn(features, 'isShareEnvOn').mockReturnValue(true);
+    const origShare = (globalThis.navigator as unknown as { share?: unknown }).share;
+    const dataErr = Object.assign(new Error('Share target rejected URL'), { name: 'DataError' });
+    const abortErr = Object.assign(new Error('User cancelled'), { name: 'AbortError' });
+    const shareMock = vi.fn().mockRejectedValue(dataErr);
+    Object.defineProperty(globalThis.navigator, 'share', {
+      value: shareMock,
+      configurable: true,
+      writable: true,
+    });
+
+    try {
+      const copySpy = vi.spyOn(clipboard, 'copyToClipboard').mockResolvedValue(true);
+
+      // 1. Result "Send back with a note": DataError -> copies link -> result.copiedConfirm
+      act(() => {
+        root.render(createElement(Result, { hash: '#r=demo', onGoToStart: vi.fn() }));
+      });
+      const sendBackBtn = container.querySelector<HTMLButtonElement>('[data-testid="result-send-back"]')!;
+      await act(async () => {
+        sendBackBtn.click();
+      });
+      expect(copySpy).toHaveBeenCalledTimes(1);
+      expect(copySpy.mock.calls[0]?.[0]).toContain('#s=');
+      expect(container.querySelector('[data-testid="result-status"]')?.textContent).toBe(
+        t('result.copiedConfirm'),
+      );
+
+      // Result "Send back with a note": DataError + copy fails -> result.sendFailed
+      copySpy.mockResolvedValueOnce(false);
+      await act(async () => {
+        sendBackBtn.click();
+      });
+      expect(container.querySelector('[data-testid="result-status"]')?.textContent).toBe(
+        t('result.sendFailed'),
+      );
+
+      // Result "Send back with a note": AbortError -> no copy, clears status
+      copySpy.mockClear();
+      shareMock.mockRejectedValueOnce(abortErr);
+      await act(async () => {
+        sendBackBtn.click();
+      });
+      expect(copySpy).not.toHaveBeenCalled();
+      expect(container.querySelector('[data-testid="result-status"]')?.textContent).toBe('');
+
+      // 2. Explore "Send to teacher": DataError -> copies link -> drawBack.linkCopied
+      const spoken: string[] = [];
+      const drivers = makeStubDrivers(spoken);
+      act(() => {
+        root.render(
+          createElement(Explore, {
+            scene: DEMO_SCENE,
+            announced: 'Square ABCD',
+            drivers,
+            onBack: vi.fn(),
+          }),
+        );
+      });
+      act(() => {
+        container.querySelector<HTMLButtonElement>('[data-testid="explore-draw-back"]')!.click();
+      });
+      const canvas = container.querySelector<HTMLCanvasElement>('canvas')!;
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+        left: 0,
+        top: 0,
+        width: 300,
+        height: 300,
+        right: 300,
+        bottom: 300,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      });
+      act(() => {
+        canvas.dispatchEvent(new PointerEvent('pointerdown', { clientX: 60, clientY: 60, pointerId: 1, bubbles: true }));
+        for (const [x, y] of [
+          [120, 60], [180, 60], [240, 60],
+          [255, 90], [270, 120], [280, 140],
+          [210, 175], [140, 210], [60, 240],
+          [60, 180], [60, 120], [60, 60],
+        ] as [number, number][]) {
+          canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerId: 1, bubbles: true }));
+        }
+        canvas.dispatchEvent(new PointerEvent('pointerup', { clientX: 60, clientY: 60, pointerId: 1, bubbles: true }));
+      });
+      act(() => {
+        container.querySelector<HTMLButtonElement>('[data-testid="explore-draw-done"]')!.click();
+      });
+
+      const sendTeacherBtn = container.querySelector<HTMLButtonElement>('[data-testid="explore-send-to-teacher"]')!;
+      copySpy.mockClear();
+      spoken.length = 0;
+      await act(async () => {
+        sendTeacherBtn.click();
+      });
+      expect(copySpy).toHaveBeenCalledTimes(1);
+      expect(copySpy.mock.calls[0]?.[0]).toContain('#r=');
+      expect(spoken).toContain(t('drawBack.linkCopied'));
+
+      // Explore "Send to teacher": DataError + copy fails -> drawBack.sendFailed
+      copySpy.mockResolvedValueOnce(false);
+      spoken.length = 0;
+      await act(async () => {
+        sendTeacherBtn.click();
+      });
+      expect(spoken).toContain(t('drawBack.sendFailed'));
+
+      // Explore "Send to teacher": AbortError -> no copy, says nothing
+      copySpy.mockClear();
+      spoken.length = 0;
+      shareMock.mockRejectedValueOnce(abortErr);
+      await act(async () => {
+        sendTeacherBtn.click();
+      });
+      expect(copySpy).not.toHaveBeenCalled();
+      expect(spoken).toEqual([]);
+    } finally {
+      Object.defineProperty(globalThis.navigator, 'share', {
+        value: origShare,
+        configurable: true,
+        writable: true,
+      });
+    }
   });
 
   it('has en, hi, gu translations for all new result.* and drawBack.send* keys', () => {

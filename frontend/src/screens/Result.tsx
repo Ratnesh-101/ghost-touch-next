@@ -93,7 +93,13 @@ export function Result({ hash, onGoToStart }: ResultProps): JSX.Element {
   }, [hash]);
 
   if (!decoded.ok || !verdict) {
-    return <ShareErrorScreen code={decoded.ok ? 'bad-format' : decoded.code} onGoToStart={onGoToStart} />;
+    return (
+      <ShareErrorScreen
+        code={decoded.ok ? 'bad-format' : decoded.code}
+        onGoToStart={onGoToStart}
+        canSpeak={false}
+      />
+    );
   }
 
   const { scene, strokes, isDemo } = decoded;
@@ -127,12 +133,26 @@ export function Result({ hash, onGoToStart }: ResultProps): JSX.Element {
       });
       const url = resultUrlSafeShare(getShareOrigin(), encoded);
       if (canWebShare()) {
-        const shared = await shareViaWebShare({
-          title: scene.title?.trim() || t('share.gate.heading'),
-          url,
-        });
+        let shareErrored = false;
+        const shared = await shareViaWebShare(
+          {
+            title: scene.title?.trim() || t('share.gate.heading'),
+            url,
+          },
+          () => {
+            shareErrored = true;
+          },
+        );
         if (hashRef.current !== hashAtStart) return;
-        setStatusMsg(shared ? t('result.sentConfirm') : null);
+        if (shared) {
+          setStatusMsg(t('result.sentConfirm'));
+        } else if (shareErrored) {
+          const copied = await copyToClipboard(url);
+          if (hashRef.current !== hashAtStart) return;
+          setStatusMsg(copied ? t('result.copiedConfirm') : t('result.sendFailed'));
+        } else {
+          setStatusMsg(null);
+        }
       } else {
         const copied = await copyToClipboard(url);
         if (hashRef.current !== hashAtStart) return;

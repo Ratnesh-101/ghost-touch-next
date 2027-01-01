@@ -1756,12 +1756,25 @@ export function Explore({
       const encoded = encodeResult(sceneRef.current, drawResult.strokes);
       const url = resultUrl(getShareOrigin(), encoded);
       if (canWebShare()) {
-        const shared = await shareViaWebShare({
-          title: sceneName(sceneRef.current),
-          url,
-        });
+        let shareErrored = false;
+        const shared = await shareViaWebShare(
+          {
+            title: sceneName(sceneRef.current),
+            url,
+          },
+          () => {
+            shareErrored = true;
+          },
+        );
         if (shared) {
           speakDrawResult(t('drawBack.sentToTeacher'));
+        } else if (shareErrored) {
+          const copied = await copyToClipboard(url);
+          if (copied) {
+            speakDrawResult(t('drawBack.linkCopied'));
+          } else {
+            speakDrawResult(t('drawBack.sendFailed'));
+          }
         } else {
           setStatusMessage('');
         }
