@@ -58,8 +58,8 @@ from app.transcribe import (
     MAX_AUDIO_BYTES,
     MAX_TRANSCRIBE_BODY_SIZE,
     TranscribeResponse,
-    sniff_audio_format,
     transcribe_audio,
+    validate_wav_audio,
 )
 from app.turnstile import require_turnstile
 from app.validate import ValidationResult, validate_scene
@@ -251,14 +251,32 @@ def reset_transcribe_semaphore() -> None:
 
 
 def get_transcribe_provider() -> Any | None:
-    """Return the Gemini provider for speech transcription, or None if unconfigured."""
-    chain = get_provider_chain()
-    provider = chain.get_provider("gemini")
-    if provider is not None:
-        return provider
-    if os.environ.get("GEMINI_API_KEY", "").strip():
-        return GeminiProvider()
-    return None
+    """Return the cached Gemini provider from the configured chain, or None if unavailable."""
+    return get_provider_chain().get_provider("gemini")
+
+
+async def close_provider_chain() -> None:
+    """Close any cached provider clients and clear the cached chain on shutdown."""
+    global _cached_chain
+    chain = _cached_chain
+    _cached_chain = None
+    if chain is None:
+        return
+    for provider in chain.providers:
+        client = getattr(provider, "_client", None)
+        if client is None:
+            continue
+        aio_client = getattr(client, "aio", None)
+        if aio_client is not None and hasattr(aio_client, "aclose"):
+            try:
+                await aio_client.aclose()
+            except Exception as exc:
+                logger.warning("Failed closing async provider client: %s", redact_secrets(exc))
+        if hasattr(client, "close"):
+            try:
+                client.close()
+            except Exception as exc:
+                logger.warning("Failed closing provider client: %s", redact_secrets(exc))
 
 
 def reset_provider_chain() -> None:
@@ -518,6 +536,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        await close_provider_chain()
         await close_shared_client()
 
 
@@ -1128,12 +1147,7 @@ async def transcribe_audio_route(
             detail="Audio clip exceeds 512 KB limit.",
         )
 
-    sniffed_mime = sniff_audio_format(audio_bytes)
-    if sniffed_mime is None:
-        raise HTTPException(
-            status_code=415,
-            detail="Unsupported audio format.",
-        )
+    sniffed_mime = validate_wav_audio(audio_bytes)
 
     client_key_val = request_client_key(raw_request)
     set_budget_client(client_key_val)

@@ -103,11 +103,61 @@ describe('intro captions wait for the voice', () => {
       });
 
       controller.start();
-      // Beat 0 (1200) + Beats 1..3 (1600 each) = 6000 ms; should finish without 3s+10s stalls.
-      vi.advanceTimersByTime(6000);
+      // Captions appear without waiting 3s for CAPTION_WAIT_MS even when hasVoiceFor is false.
+      vi.advanceTimersByTime(1200);
+      expect(beats).toEqual([0, 1]);
+      // Speech cap keeps beat 1 on screen past 1600 ms so the missing-voice notice is not cut off.
+      vi.advanceTimersByTime(1600);
+      expect(beats).toEqual([0, 1]);
+      expect(onDone).not.toHaveBeenCalled();
+      // Finishing all speech caps completes all 4 beats.
+      vi.advanceTimersByTime(40_000);
       expect(beats).toEqual([0, 1, 2, 3]);
       expect(onDone).toHaveBeenCalledTimes(1);
     }
+    setLang('en');
+  });
+
+  it('does not cut off missing-voice notice or captions when speech ends via onEnd with hasVoiceFor false', () => {
+    setLang('hi');
+    const beats: number[] = [];
+    const spoken: Array<{ text: string; opts?: Opts }> = [];
+    const onDone = vi.fn();
+    const drivers = {
+      speech: {
+        canSpeak: true,
+        reportsStart: true,
+        hasVoiceFor: () => false,
+        speak: (text: string, _lang?: string, opts?: Opts) => spoken.push({ text, opts }),
+        stopSpeaking: vi.fn(),
+      },
+      haptics: { vibrate: vi.fn(), stop: vi.fn(), supported: true },
+    } as unknown as Drivers;
+    const controller = createIntroController({
+      drivers,
+      motion: { animate: () => ({ cancel: () => {} }) },
+      plan: introPlan({ spooky: false, reducedMotion: true, lang: 'hi' }),
+      lang: 'hi',
+      greetingHeard: true,
+      resolveTarget: () => null,
+      onBeat: (i) => beats.push(i),
+      onDone,
+    });
+
+    controller.start();
+    vi.advanceTimersByTime(1200);
+    expect(beats).toEqual([0, 1]);
+    expect(spoken).toHaveLength(1);
+
+    // At 3000ms (past 1600ms minMs), beat 1 is still waiting for the notice+caption to finish.
+    vi.advanceTimersByTime(3000);
+    expect(beats).toEqual([0, 1]);
+    expect(spoken).toHaveLength(1);
+
+    // When the fallback voice reports onEnd, it advances immediately.
+    spoken[0]!.opts!.onEnd!();
+    expect(beats).toEqual([0, 1, 2]);
+    expect(spoken).toHaveLength(2);
     setLang('en');
   });
 
@@ -117,6 +167,13 @@ describe('intro captions wait for the voice', () => {
     const root: Root = createRoot(container);
     const vibrate = vi.fn(() => true);
     const stop = vi.fn();
+    const stopSpeaking = vi.fn();
+    const playTheme = vi.fn();
+    const stopTheme = vi.fn();
+    const speak = vi.fn((_t: string, _l?: string, opts?: Opts) => {
+      opts?.onStart?.();
+      setTimeout(() => opts?.onEnd?.(), 500);
+    });
     const onDone = vi.fn();
     const drivers: Drivers = {
       haptics: { vibrate, stop, supported: true, lastResult: null },
@@ -125,15 +182,15 @@ describe('intro captions wait for the voice', () => {
         setTone: vi.fn(),
         beep: vi.fn(),
         playEarcon: vi.fn(),
-        playTheme: vi.fn(),
-        stopTheme: vi.fn(),
+        playTheme,
+        stopTheme,
         state: 'running',
       },
       speech: {
         canSpeak: true,
         reportsStart: true,
-        speak: (_t, _l, opts) => opts?.onStart?.(),
-        stopSpeaking: vi.fn(),
+        speak,
+        stopSpeaking,
         canListen: false,
         listen: vi.fn(),
       },
@@ -158,16 +215,36 @@ describe('intro captions wait for the voice', () => {
       const vibBeforeHide = vibrate.mock.calls.length;
       expect(vibBeforeHide).toBeGreaterThan(0);
 
-      const hiddenSpy = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      let hidden = true;
+      const hiddenSpy = vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
       act(() => {
         document.dispatchEvent(new Event('visibilitychange'));
       });
       expect(stop).toHaveBeenCalled();
+      expect(stopTheme).toHaveBeenCalled();
+      expect(stopSpeaking).toHaveBeenCalled();
+      expect(onDone).not.toHaveBeenCalled();
 
+      const speakCountAtHide = speak.mock.calls.length;
       act(() => {
         vi.advanceTimersByTime(5000);
       });
       expect(vibrate.mock.calls.length).toBe(vibBeforeHide);
+      expect(speak.mock.calls.length).toBe(speakCountAtHide);
+      expect(onDone).not.toHaveBeenCalled();
+
+      // Returning visible resumes the intro and finishes via onDone
+      hidden = false;
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      expect(playTheme).toHaveBeenCalledTimes(2);
+      expect(speak.mock.calls.length).toBeGreaterThan(speakCountAtHide);
+
+      act(() => {
+        vi.advanceTimersByTime(10_000);
+      });
+      expect(onDone).toHaveBeenCalledTimes(1);
       hiddenSpy.mockRestore();
     } finally {
       act(() => root.unmount());

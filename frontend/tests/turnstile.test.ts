@@ -419,6 +419,10 @@ describe('Cloudflare Turnstile frontend integration', () => {
     await new Promise((r) => setTimeout(r, 0));
 
     expect(mock.renderCalls).toHaveLength(1);
+    const liveBefore = document.querySelector('[role="status"][aria-live="polite"]');
+    expect(liveBefore).not.toBeNull();
+    expect(liveBefore?.textContent).toBe('');
+
     const opts = mock.renderCalls[0]!.options;
     opts['before-interactive-callback']?.();
 
@@ -429,5 +433,41 @@ describe('Cloudflare Turnstile frontend integration', () => {
     opts.callback?.('tok-interactive');
     expect(await pending).toBe('tok-interactive');
     expect(live?.textContent?.trim()).toBe('');
+  });
+
+  it('ends waiting for a token immediately when caller aborts even if queued behind another request', async () => {
+    vi.stubEnv('VITE_TURNSTILE_SITE_KEY', '0x4AAAAAAtestkey');
+    const mock = installMockTurnstile(['hang']);
+    restoreMock = mock.restore;
+
+    const first = getTurnstileToken({ timeoutMs: 10_000 });
+    const abortController = new AbortController();
+    const second = getTurnstileToken({ signal: abortController.signal, timeoutMs: 10_000 });
+
+    abortController.abort();
+    expect(await second).toBeNull();
+
+    // Clean up first pending run
+    await new Promise((r) => setTimeout(r, 0));
+    mock.renderCalls[0]?.options.callback?.('tok-first');
+    expect(await first).toBe('tok-first');
+  });
+
+  it('does not retry after an interactive timeout', async () => {
+    vi.stubEnv('VITE_TURNSTILE_SITE_KEY', '0x4AAAAAAtestkey');
+    const mock = installMockTurnstile(['hang', 'tok-unused']);
+    restoreMock = mock.restore;
+    vi.useFakeTimers();
+
+    const pending = getTurnstileToken({ timeoutMs: 5000 });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(mock.renderCalls).toHaveLength(1);
+
+    mock.renderCalls[0]!.options['before-interactive-callback']?.();
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(await pending).toBeNull();
+    expect(mock.renderCalls).toHaveLength(1);
+    expect(mock.executeCalls).toBe(1);
   });
 });

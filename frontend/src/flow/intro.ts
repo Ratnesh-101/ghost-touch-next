@@ -212,6 +212,8 @@ export interface IntroControllerDeps<TTimer = ReturnType<typeof setTimeout>> {
 
 export interface IntroController {
   start(): void;
+  pause(): void;
+  resume(): void;
   skip(): void;
   dispose(): void;
 }
@@ -233,7 +235,10 @@ export function createIntroController<TTimer = ReturnType<typeof setTimeout>>(
     });
 
   let started = false;
+  let paused = false;
   let ended = false;
+  let currentBeatIndex = 0;
+  let missingVoiceNoticeCapped = false;
   const timers: TTimer[] = [];
   const animHandles: MotionHandle[] = [];
   const ambientHandles = new Map<number, MotionHandle>();
@@ -261,7 +266,7 @@ export function createIntroController<TTimer = ReturnType<typeof setTimeout>>(
   };
 
   const playAmbient = (i: number, el: Element, loop: IntroAmbientLoop, seg: number): void => {
-    if (ended || loop.segments.length === 0) return;
+    if (ended || paused || loop.segments.length === 0) return;
     const anim = loop.segments[seg % loop.segments.length];
     if (anim === undefined) return;
     const prev = ambientHandles.get(i);
@@ -271,6 +276,17 @@ export function createIntroController<TTimer = ReturnType<typeof setTimeout>>(
       i,
       schedule(() => playAmbient(i, el, loop, (seg + 1) % loop.segments.length), anim.durationMs),
     );
+  };
+
+  const startAmbient = (): void => {
+    for (let i = 0; i < deps.plan.ambient.length; i += 1) {
+      const loop = deps.plan.ambient[i];
+      if (loop === undefined) continue;
+      const el = deps.resolveTarget(loop.target);
+      if (el !== null) {
+        playAmbient(i, el, loop, loop.startSegment);
+      }
+    }
   };
 
   const addTimer = (fn: () => void, ms: number): void => {
@@ -283,7 +299,8 @@ export function createIntroController<TTimer = ReturnType<typeof setTimeout>>(
 
   /** A captioned beat is shown when its voice starts, so the words are not seen seconds before they are heard. */
   const runBeat = (beat: IntroBeat, index: number): void => {
-    if (ended) return;
+    if (ended || paused) return;
+    currentBeatIndex = index;
     const text = spokenText(beat);
     const hasVoice = hasVoiceForLang();
     const waits =
@@ -296,7 +313,7 @@ export function createIntroController<TTimer = ReturnType<typeof setTimeout>>(
     let shown = false;
     let minimum = (): void => {};
     const show = (): void => {
-      if (ended || shown) return;
+      if (ended || paused || shown) return;
       shown = true;
       showBeat(beat, index);
       minimum();
@@ -319,12 +336,12 @@ export function createIntroController<TTimer = ReturnType<typeof setTimeout>>(
 
     for (const h of beat.haptics) {
       if (h.atMs <= 0) {
-        if (!ended) {
+        if (!ended && !paused) {
           deps.drivers.haptics.vibrate(h.pattern);
         }
       } else {
         addTimer(() => {
-          if (ended) return;
+          if (ended || paused) return;
           deps.drivers.haptics.vibrate(h.pattern);
         }, h.atMs);
       }
@@ -353,13 +370,13 @@ export function createIntroController<TTimer = ReturnType<typeof setTimeout>>(
   const paceBeat = (beat: IntroBeat, index: number, text: string | null, show: () => void): (() => void) => {
     const minMs =
       beat.id === 'wake' && deps.greetingHeard ? WAKE_HEARD_MS : beat.endMs - beat.startMs;
-    const speaking = text !== null && deps.drivers.speech.canSpeak === true && hasVoiceForLang();
+    const speaking = text !== null && deps.drivers.speech.canSpeak === true;
     let minDone = false;
     let lineDone = !speaking;
     let moved = false;
 
     const advance = (force: boolean): void => {
-      if (ended || moved || (!force && !(minDone && lineDone))) return;
+      if (ended || paused || moved || (!force && !(minDone && lineDone))) return;
       moved = true;
       const next = deps.plan.beats[index + 1];
       if (next === undefined) finish();
@@ -368,7 +385,7 @@ export function createIntroController<TTimer = ReturnType<typeof setTimeout>>(
 
     let timing = false;
     const minimum = (): void => {
-      if (timing || ended) return;
+      if (timing || ended || paused) return;
       timing = true;
       addTimer(() => {
         minDone = true;
@@ -377,12 +394,20 @@ export function createIntroController<TTimer = ReturnType<typeof setTimeout>>(
     };
 
     if (text === null) return minimum;
-    if (speaking) addTimer(() => advance(true), Math.max(minMs, speechCapMs(text)));
+    if (speaking) {
+      let cap = speechCapMs(text);
+      if (!hasVoiceForLang() && !missingVoiceNoticeCapped) {
+        missingVoiceNoticeCapped = true;
+        cap = Math.max(cap, 10000);
+      }
+      addTimer(() => advance(true), Math.max(minMs, cap));
+    }
     deps.drivers.speech.speak(text, LANG_BCP47[deps.lang], {
       onStart: () => {
-        if (!moved) show();
+        if (!ended && !paused && !moved) show();
       },
       onEnd: () => {
+        if (ended || paused) return;
         lineDone = true;
         advance(false);
       },
@@ -400,20 +425,34 @@ export function createIntroController<TTimer = ReturnType<typeof setTimeout>>(
       if (first === undefined) finish();
       else {
         runBeat(first, 0);
-        for (let i = 0; i < deps.plan.ambient.length; i += 1) {
-          const loop = deps.plan.ambient[i];
-          if (loop === undefined) continue;
-          const el = deps.resolveTarget(loop.target);
-          if (el !== null) {
-            playAmbient(i, el, loop, loop.startSegment);
-          }
-        }
+        startAmbient();
       }
+    },
+
+    pause(): void {
+      if (!started || ended || paused) return;
+      paused = true;
+      clearAll();
+      deps.drivers.speech.stopSpeaking?.();
+      deps.drivers.haptics.stop();
+    },
+
+    resume(): void {
+      if (!started || ended || !paused) return;
+      paused = false;
+      const beat = deps.plan.beats[currentBeatIndex];
+      if (beat === undefined) {
+        finish();
+        return;
+      }
+      runBeat(beat, currentBeatIndex);
+      startAmbient();
     },
 
     skip(): void {
       if (ended) return;
       ended = true;
+      paused = false;
       clearAll();
       deps.drivers.speech.stopSpeaking?.();
       deps.drivers.haptics.stop();
@@ -423,6 +462,7 @@ export function createIntroController<TTimer = ReturnType<typeof setTimeout>>(
     dispose(): void {
       if (ended) return;
       ended = true;
+      paused = false;
       clearAll();
       deps.drivers.speech.stopSpeaking?.();
       deps.drivers.haptics.stop();

@@ -78,7 +78,7 @@ services:
       - key: PAID_CALLS_PER_DAY
         value: "2000"
       - key: PAID_CALLS_PER_CLIENT_PER_DAY
-        value: "800"
+        value: "1000"
       - key: ENVIRONMENT
         value: production
       # Replace this with the deployed Vercel frontend URL (no trailing slash)

@@ -5,6 +5,7 @@ import {
   leaveBuildEntry,
   leaveCaptureEntry,
   onCaptureBack,
+  pushCameraEntry,
   pushCaptureEntry,
   pushExploreEntry,
   replaceSavedEntryWithExplore,
@@ -120,6 +121,30 @@ describe('T113: navigation driver — Capture system Back & stack fixes', () => 
     currentHash = '';
     win.dispatchEvent({ type: 'popstate', state: { screen: 'explore' } });
     expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('onCaptureBack ignores hash navigation even while the in-app camera is open', () => {
+    const captureBack = vi.fn();
+    const cameraBack = vi.fn();
+    onCaptureBack(captureBack);
+    pushCameraEntry(cameraBack);
+    const win = (globalThis as unknown as { window: { dispatchEvent: (e: { type: string; state?: unknown }) => boolean } }).window;
+
+    currentHash = '#/teach';
+    win.dispatchEvent({ type: 'popstate', state: null });
+    expect(cameraBack).not.toHaveBeenCalled();
+    expect(captureBack).not.toHaveBeenCalled();
+
+    currentHash = '#s=abc';
+    win.dispatchEvent({ type: 'popstate', state: null });
+    expect(cameraBack).not.toHaveBeenCalled();
+    expect(captureBack).not.toHaveBeenCalled();
+
+    // Camera entry is still active for a real Back navigation once hash is clear
+    currentHash = '';
+    win.dispatchEvent({ type: 'popstate', state: { screen: 'capture' } });
+    expect(cameraBack).toHaveBeenCalledTimes(1);
+    expect(captureBack).not.toHaveBeenCalled();
   });
 
   it('leaveCaptureEntry calls history.back() once when on capture and swallows next popstate', () => {

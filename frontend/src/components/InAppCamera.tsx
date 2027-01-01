@@ -63,8 +63,9 @@ export function InAppCamera({ onCapture, onCancel, onError, speak }: InAppCamera
       },
     );
     const onVis = (): void => {
-      if (document.visibilityState === 'hidden' && !doneRef.current) {
+      if ((document.visibilityState === 'hidden' || document.hidden) && !doneRef.current) {
         doneRef.current = true;
+        pushedRef.current = false;
         stop();
         leaveCameraEntry();
         onCancel();

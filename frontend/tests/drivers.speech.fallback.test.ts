@@ -3,6 +3,7 @@ import { TranscribeRequestError } from '../src/api/transcribe';
 import {
   ListenError,
   LISTEN_TIMEOUT_MS,
+  MIC_PERMISSION_TIMEOUT_MS,
   POST_RECORD_TIMEOUT_MS,
   SILENCE_POLL_MS,
   SILENCE_STOP_MS,
@@ -14,7 +15,7 @@ import {
 } from '../src/drivers/speech';
 import { encodeWav16kMono, mixToMono, WAV_TARGET_SAMPLE_RATE } from '../src/drivers/wav';
 import { askErrorMessage } from '../src/flow/ask';
-import { setLang } from '../src/i18n';
+import { setLang, t } from '../src/i18n';
 
 class FakeRecognition implements RecognitionLike {
   lang = '';
@@ -120,14 +121,18 @@ describe('WebSpeechDriver Brave recording fallback', () => {
     expect(driver.canListen).toBe(false);
   });
 
-  it('falls back to recording on recognition "network" error, converts to 16k WAV, and stays in recorder mode', async () => {
+  it('switches to recording mode only after two recognition "network" errors in a row, converts to 16k WAV, and resets on success', async () => {
     const rec1 = new FakeRecognition();
-    const createRecognition = vi.fn(() => rec1);
+    const rec2 = new FakeRecognition();
+    const recs = [rec1, rec2];
+    let recCall = 0;
+    const createRecognition = vi.fn(() => recs[recCall++]!);
     const { stream, track } = makeFakeStream();
     const recorder1 = makeFakeRecorder('audio/webm');
     const recorder2 = makeFakeRecorder('audio/webm');
+    const recorder3 = makeFakeRecorder('audio/webm');
     let recIdx = 0;
-    const recorders = [recorder1, recorder2];
+    const recorders = [recorder1, recorder2, recorder3];
     const transcribeAudio = vi.fn().mockResolvedValue('How long is AB?');
     const synthCancel = vi.fn();
     const onRecordStop = vi.fn();
@@ -154,7 +159,7 @@ describe('WebSpeechDriver Brave recording fallback', () => {
 
     const driver = new WebSpeechDriver(host);
 
-    // First listen triggers webkitSpeechRecognition -> fails with "network"
+    // First listen triggers webkitSpeechRecognition -> fails with "network" -> falls back for this call only
     const p1 = driver.listen('en-IN');
     expect(createRecognition).toHaveBeenCalledTimes(1);
     rec1.onerror?.({ error: 'network' });
@@ -177,13 +182,159 @@ describe('WebSpeechDriver Brave recording fallback', () => {
     expect(uploadedBlob.type).toBe('audio/wav');
     expect(transcribeAudio.mock.calls[0]![1]).toBe('en-IN');
 
-    // Second listen must skip createRecognition and go straight to recording
+    // Second listen STILL tries createRecognition because a single network error must not switch the session
     const p2 = driver.listen('hi-IN');
-    expect(createRecognition).toHaveBeenCalledTimes(1);
+    expect(createRecognition).toHaveBeenCalledTimes(2);
+    rec2.onerror?.({ error: 'network' });
     await vi.advanceTimersByTimeAsync(0);
     recorder2.emitChunk(new Blob([new Uint8Array([4, 5, 6])], { type: 'audio/webm' }));
     vi.advanceTimersByTime(LISTEN_TIMEOUT_MS);
     await expect(p2).resolves.toBe('How long is AB?');
+
+    // Third listen skips createRecognition after two network errors in a row
+    const p3 = driver.listen('en-IN');
+    expect(createRecognition).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(0);
+    recorder3.emitChunk(new Blob([new Uint8Array([7, 8, 9])], { type: 'audio/webm' }));
+    vi.advanceTimersByTime(LISTEN_TIMEOUT_MS);
+    await expect(p3).resolves.toBe('How long is AB?');
+  });
+
+  it('resets recognition network error streak on a recognition success', async () => {
+    const rec1 = new FakeRecognition();
+    const rec2 = new FakeRecognition();
+    const rec3 = new FakeRecognition();
+    const rec4 = new FakeRecognition();
+    const recs = [rec1, rec2, rec3, rec4];
+    let recCall = 0;
+    const createRecognition = vi.fn(() => recs[recCall++]!);
+    const { stream } = makeFakeStream();
+
+    const driver = new WebSpeechDriver({
+      createRecognition,
+      getUserMedia: vi.fn().mockResolvedValue(stream),
+      createMediaRecorder: () => makeFakeRecorder('audio/wav'),
+      transcribeAudio: vi.fn().mockResolvedValue('fallback answer'),
+    });
+
+    // 1. Network error -> falls back once
+    const p1 = driver.listen('en-IN');
+    rec1.onerror?.({ error: 'network' });
+    await vi.advanceTimersByTimeAsync(0);
+    // Emit chunk on active recorder by letting timeout finish with no-speech or mocked recorder
+    // Simpler: verify rec2 is still called, and succeeds
+    driver.cancelListen();
+    await expect(p1).rejects.toMatchObject({ reason: 'cancelled' });
+
+    // 2. Recognition succeeds -> resets streak
+    const p2 = driver.listen('en-IN');
+    expect(createRecognition).toHaveBeenCalledTimes(2);
+    rec2.onresult?.({ results: [[{ transcript: 'what is AB' }]] });
+    await expect(p2).resolves.toBe('what is AB');
+
+    // 3. Another single network error -> must NOT lock into recorder mode
+    const p3 = driver.listen('en-IN');
+    expect(createRecognition).toHaveBeenCalledTimes(3);
+    rec3.onerror?.({ error: 'network' });
+    driver.cancelListen();
+    await expect(p3).rejects.toMatchObject({ reason: 'cancelled' });
+
+    // 4. Fourth listen still uses createRecognition
+    const p4 = driver.listen('en-IN');
+    expect(createRecognition).toHaveBeenCalledTimes(4);
+    rec4.onresult?.({ results: [[{ transcript: 'triangle' }]] });
+    await expect(p4).resolves.toBe('triangle');
+  });
+
+  it('speaks a plain localized notice once per session before the first recording is uploaded', async () => {
+    for (const [langCode, bcp47] of [
+      ['en', 'en-IN'],
+      ['hi', 'hi-IN'],
+      ['gu', 'gu-IN'],
+    ] as const) {
+      setLang(langCode);
+      const { stream } = makeFakeStream();
+      const recorders = [makeFakeRecorder('audio/wav'), makeFakeRecorder('audio/wav')];
+      let idx = 0;
+      const events: string[] = [];
+      const spoken: Array<{ text: string; lang: string }> = [];
+
+      const driver = braveDriver({
+        synth: {
+          cancel: vi.fn(),
+          speak: vi.fn((u: { text?: string; lang?: string }) => {
+            events.push(`speak:${u.text ?? ''}`);
+            spoken.push({ text: u.text ?? '', lang: u.lang ?? '' });
+          }),
+        },
+        createUtterance: (text) => ({ text, rate: 1, lang: '' }),
+        getUserMedia: vi.fn().mockResolvedValue(stream),
+        createMediaRecorder: () => recorders[idx++]!,
+        transcribeAudio: vi.fn(async () => {
+          events.push('upload');
+          return 'Point A';
+        }),
+      });
+
+      const p1 = driver.listen(bcp47);
+      await vi.advanceTimersByTimeAsync(0);
+      recorders[0]!.emitChunk(new Blob([new Uint8Array([1, 2])], { type: 'audio/wav' }));
+      vi.advanceTimersByTime(LISTEN_TIMEOUT_MS);
+      await expect(p1).resolves.toBe('Point A');
+
+      expect(spoken).toHaveLength(1);
+      expect(spoken[0]!.text).toBe(t('speech.recorderNotice'));
+      expect(events[0]).toMatch(/^speak:/);
+      expect(events[1]).toBe('upload');
+
+      // Second recording upload in same session does NOT repeat the notice
+      const p2 = driver.listen(bcp47);
+      await vi.advanceTimersByTimeAsync(0);
+      recorders[1]!.emitChunk(new Blob([new Uint8Array([3, 4])], { type: 'audio/wav' }));
+      vi.advanceTimersByTime(LISTEN_TIMEOUT_MS);
+      await expect(p2).resolves.toBe('Point A');
+
+      expect(spoken).toHaveLength(1);
+    }
+  });
+
+  it('waits for the notice utterance to finish speaking before resolving when synth reports onstart/onend', async () => {
+    const { stream } = makeFakeStream();
+    const recorder = makeFakeRecorder('audio/wav');
+    let activeUtterance: { onstart?: (() => void) | null; onend?: (() => void) | null } | null = null;
+    let speaking = false;
+
+    const driver = braveDriver({
+      synth: {
+        cancel: vi.fn(),
+        get speaking() {
+          return speaking;
+        },
+        speak: vi.fn((u: { onstart?: (() => void) | null; onend?: (() => void) | null }) => {
+          activeUtterance = u;
+          speaking = true;
+          u.onstart?.();
+        }),
+      },
+      createUtterance: (text) => ({ text, rate: 1, lang: '' }),
+      getUserMedia: vi.fn().mockResolvedValue(stream),
+      createMediaRecorder: () => recorder,
+      transcribeAudio: vi.fn().mockResolvedValue('Point B'),
+    });
+
+    let resolved = false;
+    const p = driver.listen('en-IN').then((res) => {
+      resolved = true;
+      return res;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    recorder.emitChunk(new Blob([new Uint8Array([1, 2])], { type: 'audio/wav' }));
+    await vi.advanceTimersByTimeAsync(LISTEN_TIMEOUT_MS);
+
+    expect(resolved).toBe(false);
+    speaking = false;
+    activeUtterance!.onend?.();
+    await expect(p).resolves.toBe('Point B');
   });
 
   it('stops recording on silence after speech has started', async () => {
@@ -298,8 +449,8 @@ describe('WebSpeechDriver Brave recording fallback', () => {
     await expect(second).rejects.toMatchObject({ reason: 'cancelled' });
   });
 
-  it('rejects with "unavailable" on 404 or network failure and localizes spoken error in en, hi, gu', async () => {
-    for (const failure of ['not-found', 'network'] as const) {
+  it('rejects with "unavailable" on 404, 403, busy, or network failure and localizes spoken error in en, hi, gu', async () => {
+    for (const failure of ['not-found', 'network', 'forbidden', 'busy'] as const) {
       const { stream } = makeFakeStream();
       const recorder = makeFakeRecorder('audio/wav');
       const driver = braveDriver({
@@ -317,6 +468,7 @@ describe('WebSpeechDriver Brave recording fallback', () => {
 
     setLang('en');
     expect(askErrorMessage(new ListenError('unavailable'))).toContain('Chrome');
+    expect(askErrorMessage(new ListenError('unavailable'))).not.toContain('I missed that');
     setLang('hi');
     expect(askErrorMessage(new ListenError('unavailable'))).toContain('Chrome');
     setLang('gu');
@@ -362,15 +514,22 @@ describe('WebSpeechDriver Brave recording fallback', () => {
     expect(order).toContain('track.stop');
   });
 
-  it('enforces deadlines when getUserMedia, decodeAudioData, or upload/turnstile hangs', async () => {
-    // 1. getUserMedia hangs -> rejects with timeout
+  it('enforces deadlines when getUserMedia (30 s), decodeAudioData, or upload/turnstile hangs', async () => {
+    // 1. getUserMedia hangs -> waits 30 s for TalkBack user, not 6 s, then rejects with timeout
+    expect(MIC_PERMISSION_TIMEOUT_MS).toBe(30_000);
     const hangingGumDriver = braveDriver({
       getUserMedia: vi.fn(() => new Promise<MediaStreamLike>(() => {})),
       createMediaRecorder: () => makeFakeRecorder(),
     });
-    const gumPromise = hangingGumDriver.listen('en-IN');
+    let settledEarly = false;
+    const gumPromise = hangingGumDriver.listen('en-IN').catch((err) => {
+      settledEarly = true;
+      throw err;
+    });
     const gumExpect = expect(gumPromise).rejects.toMatchObject({ reason: 'timeout' });
     await vi.advanceTimersByTimeAsync(LISTEN_TIMEOUT_MS);
+    expect(settledEarly).toBe(false);
+    await vi.advanceTimersByTimeAsync(MIC_PERMISSION_TIMEOUT_MS - LISTEN_TIMEOUT_MS);
     await gumExpect;
 
     // 2. decodeAudioData hangs after recording stops -> rejects with unavailable and stops tracks

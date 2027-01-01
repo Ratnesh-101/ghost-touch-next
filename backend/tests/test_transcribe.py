@@ -76,11 +76,11 @@ def _reset_state() -> None:
 
 def test_sniff_audio_format() -> None:
     assert sniff_audio_format(_make_wav_bytes()) == "audio/wav"
-    assert sniff_audio_format(b"OggS\x00\x02") == "audio/ogg"
-    assert sniff_audio_format(b"\x1a\x45\xdf\xa3\x9f") == "audio/webm"
-    assert sniff_audio_format(b"fLaC\x00\x00") == "audio/flac"
-    assert sniff_audio_format(b"ID3\x04\x00") == "audio/mpeg"
-    assert sniff_audio_format(b"\x00\x00\x00\x18ftypM4A ") == "audio/mp4"
+    assert sniff_audio_format(b"OggS\x00\x02") is None
+    assert sniff_audio_format(b"\x1a\x45\xdf\xa3\x9f") is None
+    assert sniff_audio_format(b"fLaC\x00\x00") is None
+    assert sniff_audio_format(b"ID3\x04\x00") is None
+    assert sniff_audio_format(b"\x00\x00\x00\x18ftypM4A ") is None
     assert sniff_audio_format(b"\x89PNG\r\n\x1a\n") is None
     assert sniff_audio_format(b"hello world") is None
 

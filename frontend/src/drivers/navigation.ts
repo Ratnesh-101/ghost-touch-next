@@ -27,6 +27,7 @@ export interface NavigationDriver {
   onReviseBack(handler: () => void): () => void;
   leaveBuildEntry(): void;
   leaveExploreAndBuildEntries(): void;
+  leaveTeachAndExploreEntries(): void;
 }
 
 let explorePushed = false;
@@ -335,10 +336,20 @@ export function pushCameraEntry(onBack: () => void): void {
   cameraBackHandler = onBack;
 }
 
-/** Pops the camera entry after the camera closes by an on-screen action. No-op if Back already did. */
+/**
+ * Pops the camera entry after the camera closes by an on-screen action. No-op if Back already did.
+ * When hidden (backgrounded), replaces the entry in place instead of calling `history.back()`,
+ * because a deferred `popstate` on resume can arrive after suppression expires and leave Capture.
+ */
 export function leaveCameraEntry(): void {
   if (typeof window === 'undefined' || !window.history || cameraBackHandler === null) return;
   cameraBackHandler = null;
+  if (typeof document !== 'undefined' && (document.visibilityState === 'hidden' || document.hidden)) {
+    if (window.history.state?.screen === 'camera') {
+      window.history.replaceState({ screen: 'capture' }, '', window.location.href);
+    }
+    return;
+  }
   armSuppression();
   window.history.back();
 }
@@ -355,14 +366,14 @@ export function onCaptureBack(handler: () => void): () => void {
       clearSuppression();
       return;
     }
+    const hash = window.location?.hash ?? '';
+    if (hash !== '' && hash !== '#') return;
     if (cameraBackHandler !== null) {
       const onCameraBack = cameraBackHandler;
       cameraBackHandler = null;
       onCameraBack();
       return;
     }
-    const hash = window.location?.hash ?? '';
-    if (hash !== '' && hash !== '#') return;
     const screen = event.state?.screen;
     if (typeof screen === 'string' && screen !== 'capture') return;
     capturePushed = false;
@@ -407,6 +418,29 @@ export function leaveExploreAndBuildEntries(): void {
 }
 
 /**
+ * Pops Teach's hash entry (and Explore's entry when Teach was opened from Explore)
+ * so Home from Teach lands directly on Capture's history entry with no dead Back press.
+ */
+export function leaveTeachAndExploreEntries(): void {
+  if (typeof window === 'undefined' || !window.history) return;
+  const wasExplore = explorePushed;
+  explorePushed = false;
+  if (wasExplore) {
+    armSuppression();
+    if (typeof window.history.go === 'function') {
+      window.history.go(-2);
+    } else {
+      window.history.back();
+    }
+    return;
+  }
+  if (capturePushed) {
+    armSuppression();
+    window.history.back();
+  }
+}
+
+/**
  * Reset module-internal state (useful for tests).
  */
 export function _resetNavigationState(): void {
@@ -441,5 +475,6 @@ export function createBrowserNavigation(): NavigationDriver {
     replaceSavedEntryWithExplore,
     leaveBuildEntry,
     leaveExploreAndBuildEntries,
+    leaveTeachAndExploreEntries,
   };
 }
