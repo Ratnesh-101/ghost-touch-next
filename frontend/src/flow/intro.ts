@@ -278,15 +278,20 @@ export function createIntroController<TTimer = ReturnType<typeof setTimeout>>(
     timers.push(id);
   };
 
+  const hasVoiceForLang = (): boolean =>
+    deps.drivers.speech.hasVoiceFor?.(LANG_BCP47[deps.lang]) ?? true;
+
   /** A captioned beat is shown when its voice starts, so the words are not seen seconds before they are heard. */
   const runBeat = (beat: IntroBeat, index: number): void => {
     if (ended) return;
     const text = spokenText(beat);
+    const hasVoice = hasVoiceForLang();
     const waits =
       beat.captionTitleKey !== null &&
       text !== null &&
       deps.drivers.speech.canSpeak === true &&
-      deps.drivers.speech.reportsStart === true;
+      deps.drivers.speech.reportsStart === true &&
+      hasVoice;
 
     let shown = false;
     let minimum = (): void => {};
@@ -348,7 +353,7 @@ export function createIntroController<TTimer = ReturnType<typeof setTimeout>>(
   const paceBeat = (beat: IntroBeat, index: number, text: string | null, show: () => void): (() => void) => {
     const minMs =
       beat.id === 'wake' && deps.greetingHeard ? WAKE_HEARD_MS : beat.endMs - beat.startMs;
-    const speaking = text !== null && deps.drivers.speech.canSpeak === true;
+    const speaking = text !== null && deps.drivers.speech.canSpeak === true && hasVoiceForLang();
     let minDone = false;
     let lineDone = !speaking;
     let moved = false;

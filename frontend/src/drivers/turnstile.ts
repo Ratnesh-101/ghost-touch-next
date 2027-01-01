@@ -11,6 +11,8 @@
  * - Never touches Turnstile when offline (`navigator.onLine === false`).
  */
 
+import { t } from '../i18n';
+
 export const TURNSTILE_SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
 export const TURNSTILE_HEADER = 'X-Turnstile-Token';
 /** Per try. It covers script load, widget start and the check itself on a phone's mobile data. */
@@ -19,6 +21,7 @@ export const TURNSTILE_ERROR_HEADER = 'X-Turnstile-Error';
 /** When Cloudflare asks the person to act, give them time to find the control with a screen reader. */
 export const TURNSTILE_INTERACTIVE_MS = 60_000;
 export const TURNSTILE_CONTAINER_ID = 'gt-turnstile-container';
+export const TURNSTILE_LIVE_ID = 'gt-turnstile-status';
 
 export interface TurnstileRenderOptions {
   sitekey: string;
@@ -65,6 +68,7 @@ interface PendingRun {
 
 let scriptPromise: Promise<TurnstileApi | null> | null = null;
 let containerEl: HTMLElement | null = null;
+let liveEl: HTMLElement | null = null;
 let widgetId: string | undefined;
 let renderedSiteKey: string | null = null;
 let activeRun: PendingRun | null = null;
@@ -115,6 +119,9 @@ function finishActiveRun(token: string | null): void {
   if (run.cleanupAbort) {
     run.cleanupAbort();
     run.cleanupAbort = null;
+  }
+  if (liveEl) {
+    liveEl.textContent = '';
   }
 
   try {
@@ -216,6 +223,32 @@ function waitWithDeadline<T>(
   });
 }
 
+function ensureLiveRegion(): HTMLElement {
+  if (liveEl && document.body.contains(liveEl)) {
+    return liveEl;
+  }
+  const existing = document.getElementById(TURNSTILE_LIVE_ID);
+  if (existing) {
+    liveEl = existing;
+    return liveEl;
+  }
+  const el = document.createElement('div');
+  el.id = TURNSTILE_LIVE_ID;
+  el.setAttribute('role', 'status');
+  el.setAttribute('aria-live', 'polite');
+  el.setAttribute('aria-atomic', 'true');
+  el.style.position = 'absolute';
+  el.style.width = '1px';
+  el.style.height = '1px';
+  el.style.overflow = 'hidden';
+  el.style.clip = 'rect(0, 0, 0, 0)';
+  el.style.whiteSpace = 'nowrap';
+  el.style.border = '0';
+  document.body.appendChild(el);
+  liveEl = el;
+  return el;
+}
+
 function ensureContainer(): HTMLElement {
   if (containerEl && document.body.contains(containerEl)) {
     return containerEl;
@@ -273,6 +306,7 @@ function ensureRenderedWidget(api: TurnstileApi, siteKey: string): string | HTML
         if (!activeRun || activeRun.settled) return;
         if (activeRun.timer !== null) clearTimeout(activeRun.timer);
         activeRun.timer = setTimeout(() => finishActiveRun(null), TURNSTILE_INTERACTIVE_MS);
+        ensureLiveRegion().textContent = t('turnstile.interactive');
       },
     });
     if (widgetId === undefined && container.childElementCount === 0) {
@@ -381,6 +415,8 @@ function discardWidget(): void {
   }
   containerEl?.remove();
   containerEl = null;
+  liveEl?.remove();
+  liveEl = null;
   widgetId = undefined;
   renderedSiteKey = null;
 }
@@ -436,8 +472,12 @@ export function _resetTurnstileForTesting(): void {
   if (containerEl && containerEl.parentNode) {
     containerEl.parentNode.removeChild(containerEl);
   }
+  if (liveEl && liveEl.parentNode) {
+    liveEl.parentNode.removeChild(liveEl);
+  }
   scriptPromise = null;
   containerEl = null;
+  liveEl = null;
   widgetId = undefined;
   renderedSiteKey = null;
   activeRun = null;

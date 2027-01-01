@@ -2116,7 +2116,13 @@ export function Explore({
           // Prefer the typing box; fall back to the Ask button if it did not mount.
           setTimeout(() => (textInputRef.current ?? askButtonRef.current)?.focus(), 0);
         } else {
-          focusAfterRender(focusResultRef.current ? hearAgainRef : askButtonRef);
+          focusAfterRender(
+            drawActiveRef.current
+              ? drawDoneRef
+              : focusResultRef.current
+                ? hearAgainRef
+                : askButtonRef,
+          );
         }
       }
     }
@@ -2143,7 +2149,13 @@ export function Explore({
     if (runLocalCommand(questionText, LANG_BCP47[getLang()] ?? 'en-IN')) {
       setQuestionText('');
       setShowTextFallback(false);
-      focusAfterRender(focusResultRef.current ? hearAgainRef : askButtonRef);
+      focusAfterRender(
+        drawActiveRef.current
+          ? drawDoneRef
+          : focusResultRef.current
+            ? hearAgainRef
+            : askButtonRef,
+      );
       return;
     }
     setIsBusy(true);
@@ -3285,6 +3297,7 @@ export function Explore({
         // ignore
       }
       drivers.audio.unlock();
+      updateDimensions();
       const coords = getCanvasCoords(e);
       const norm = toNorm(coords, viewportRef.current);
       if (totalDrawPtsRef.current < DRAW_BACK.maxInkPoints) {

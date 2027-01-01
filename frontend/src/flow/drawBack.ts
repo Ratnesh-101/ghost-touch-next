@@ -45,7 +45,9 @@ export function drawBackPhrases(
     | 'drawBack.phrases'
     | 'drawBack.requestPhrases'
     | 'drawBack.donePhrases'
-    | 'drawBack.cancelPhrases',
+    | 'drawBack.cancelPhrases'
+    | 'drawBack.done'
+    | 'drawBack.cancel',
 ): string[] {
   const out: string[] = [];
   for (const lang of SUPPORTED_LANGS) {

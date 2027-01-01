@@ -772,6 +772,8 @@ const en: Record<string, string> = {
   'drawBack.dir.down': 'down',
   'drawBack.dir.left': 'left',
   'drawBack.dir.right': 'right',
+  'turnstile.interactive':
+    'Security check. Tap the verify you are human checkbox at the bottom of the screen.',
 
   // Ghost Hand Build screen (Lane hi12, Requirement 52)
   'build.open': 'Make my own graph',
@@ -1717,6 +1719,8 @@ const hi: Record<string, string> = {
   'drawBack.dir.down': 'नीचे',
   'drawBack.dir.left': 'बाएँ',
   'drawBack.dir.right': 'दाएँ',
+  'turnstile.interactive':
+    'सुरक्षा जाँच। स्क्रीन के नीचे मानव सत्यापन चेकबॉक्स पर टैप करें।',
 
   // Ghost Hand Build screen (Lane hi12, Requirement 52)
   'build.open': 'मेरा अपना ग्राफ़ बनाएं',
@@ -2649,6 +2653,8 @@ const gu: Record<string, string> = {
   'drawBack.dir.down': 'નીચે',
   'drawBack.dir.left': 'ડાબે',
   'drawBack.dir.right': 'જમણે',
+  'turnstile.interactive':
+    'સુરક્ષા તપાસ. સ્ક્રીનની નીચે માનવ ચકાસણી ચેકબોક્સ પર ટૅપ કરો.',
 
   // Ghost Hand Build screen (Lane hi12, Requirement 52)
   'build.open': 'મારો પોતાનો આલેખ બનાવો',

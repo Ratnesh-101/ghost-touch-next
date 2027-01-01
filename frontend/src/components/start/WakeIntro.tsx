@@ -79,7 +79,20 @@ export function WakeIntro({ drivers, greetingHeard, onDone }: WakeIntroProps): J
     controllerRef.current = controller;
     controller.start();
 
+    const stopOnHide = (): void => {
+      if (document.hidden) {
+        controller.skip();
+      }
+    };
+    const stopOnPageHide = (): void => {
+      controller.skip();
+    };
+    document.addEventListener('visibilitychange', stopOnHide);
+    window.addEventListener('pagehide', stopOnPageHide);
+
     return () => {
+      document.removeEventListener('visibilitychange', stopOnHide);
+      window.removeEventListener('pagehide', stopOnPageHide);
       controller.dispose();
       if (controllerRef.current === controller) {
         controllerRef.current = null;

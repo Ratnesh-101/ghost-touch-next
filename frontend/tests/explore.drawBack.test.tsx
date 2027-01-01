@@ -374,4 +374,42 @@ describe('Explore Draw It Back UI (DB-B)', () => {
       expect(document.activeElement).toBe(byId(rig, 'explore-hear-again'));
     });
   });
+
+  it('20. starting Draw It Back by voice or typing keeps focus on Done (not hidden Ask button)', async () => {
+    await withExplore({ scene: triangle }, async (rig) => {
+      await sendCommand(rig, 'draw it back');
+      rig.advance(10);
+      expect(document.activeElement).toBe(byId(rig, 'explore-draw-done'));
+
+      act(() => byId(rig, 'explore-draw-cancel')!.click());
+      rig.openAsk();
+      const input = rig.container.querySelector<HTMLInputElement>('input[type="text"]');
+      const sendBtn = rig.container.querySelector<HTMLButtonElement>('button[type="submit"]');
+      if (input && sendBtn) {
+        act(() => {
+          const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+          setter.call(input, 'draw it back');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        act(() => {
+          sendBtn.click();
+        });
+        await rig.flush();
+        rig.advance(10);
+        expect(document.activeElement).toBe(byId(rig, 'explore-draw-done'));
+      }
+    });
+  });
+
+  it('21. Hindi "रद्द करें" (Cancel button label) cancels Draw It Back', async () => {
+    setLang('hi');
+    await withExplore({ scene: triangle }, async (rig) => {
+      await sendCommand(rig, 'याद से बनाओ');
+      expect(byId(rig, 'explore-draw-done')).not.toBeNull();
+      rig.clearCalls();
+      await sendCommand(rig, 'रद्द करें');
+      expect(byId(rig, 'explore-draw-done')).toBeNull();
+      expect(rig.spoken().join(' ')).toContain(t('drawBack.cancelled'));
+    });
+  });
 });

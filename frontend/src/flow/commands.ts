@@ -407,11 +407,17 @@ export function parseExploreCommand(
       : Boolean(guideActiveOrOptions?.isDrawActive);
 
   if (isDraw) {
-    const doneList = drawBackPhrases('drawBack.donePhrases').map(normalizeInput);
+    const doneList = [
+      ...drawBackPhrases('drawBack.donePhrases'),
+      ...drawBackPhrases('drawBack.done'),
+    ].map(normalizeInput);
     if (doneList.includes(norm)) {
       return { type: 'draw_done', raw: transcript };
     }
-    const cancelList = drawBackPhrases('drawBack.cancelPhrases').map(normalizeInput);
+    const cancelList = [
+      ...drawBackPhrases('drawBack.cancelPhrases'),
+      ...drawBackPhrases('drawBack.cancel'),
+    ].map(normalizeInput);
     if (cancelList.includes(norm)) {
       return { type: 'draw_cancel', raw: transcript };
     }

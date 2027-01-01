@@ -409,4 +409,25 @@ describe('Cloudflare Turnstile frontend integration', () => {
     expect(await pending).toBe('tok-1');
     state.mockRestore();
   });
+
+  it('announces the interactive checkbox to TalkBack via a polite live region when before-interactive-callback fires', async () => {
+    vi.stubEnv('VITE_TURNSTILE_SITE_KEY', '0x4AAAAAAtestkey');
+    const mock = installMockTurnstile(['hang']);
+    restoreMock = mock.restore;
+
+    const pending = getTurnstileToken({ timeoutMs: 5000 });
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(mock.renderCalls).toHaveLength(1);
+    const opts = mock.renderCalls[0]!.options;
+    opts['before-interactive-callback']?.();
+
+    const live = document.querySelector('[role="status"][aria-live="polite"]');
+    expect(live).not.toBeNull();
+    expect(live?.textContent?.trim().length).toBeGreaterThan(0);
+
+    opts.callback?.('tok-interactive');
+    expect(await pending).toBe('tok-interactive');
+    expect(live?.textContent?.trim()).toBe('');
+  });
 });
