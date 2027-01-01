@@ -132,6 +132,8 @@ export function askErrorMessage(
         return say('ask.errorListenTimeout');
       case 'unsupported':
         return say('ask.errorUnsupported', true);
+      case 'unavailable':
+        return say('ask.errorVoiceServerUnavailable', true);
       case 'failed':
       default:
         return say('ask.errorFailed');

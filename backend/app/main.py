@@ -27,6 +27,7 @@ from fastapi import (
     Depends,
     FastAPI,
     File,
+    Form,
     HTTPException,
     Request,
     Response,
@@ -44,6 +45,7 @@ from app.limits import (
     default_rate_limits,
     get_ask_in_flight_limiter,
     get_scene_in_flight_limiter,
+    get_transcribe_in_flight_limiter,
     request_client_key,
 )
 from app.middleware import SecurityHeadersMiddleware
@@ -51,6 +53,14 @@ from app.paid_budget import is_budget_exhausted, set_budget_client
 from app.raw_mode import RawModeError, build_raw_scene
 from app.scene_cache import image_key, scene_cache
 from app.schema import DiagramScene
+from app.transcribe import (
+    ALLOWED_TRANSCRIBE_LANGS,
+    MAX_AUDIO_BYTES,
+    MAX_TRANSCRIBE_BODY_SIZE,
+    TranscribeResponse,
+    sniff_audio_format,
+    transcribe_audio,
+)
 from app.turnstile import require_turnstile
 from app.validate import ValidationResult, validate_scene
 from app.verify_ink import check_ink
@@ -86,6 +96,7 @@ DEFAULT_ASK_QUEUE_WAIT_SECONDS = 5.0
 _cached_chain: ProviderChain | None = None
 _scene_semaphore: asyncio.Semaphore | None = None
 _ask_semaphore: asyncio.Semaphore | None = None
+_transcribe_semaphore: asyncio.Semaphore | None = None
 _improve_semaphore: asyncio.Semaphore | None = None
 DEFAULT_IMPROVE_MAX_CONCURRENCY = 1
 
@@ -222,6 +233,32 @@ def reset_ask_semaphore() -> None:
     """Reset the ask semaphore (for testing)."""
     global _ask_semaphore
     _ask_semaphore = None
+
+
+def get_transcribe_semaphore() -> asyncio.Semaphore:
+    """Get or create the process-wide transcribe processing semaphore."""
+    global _transcribe_semaphore
+    if _transcribe_semaphore is None:
+        cap = parse_ask_max_concurrency()
+        _transcribe_semaphore = asyncio.Semaphore(cap)
+    return _transcribe_semaphore
+
+
+def reset_transcribe_semaphore() -> None:
+    """Reset the transcribe semaphore (for testing)."""
+    global _transcribe_semaphore
+    _transcribe_semaphore = None
+
+
+def get_transcribe_provider() -> Any | None:
+    """Return the Gemini provider for speech transcription, or None if unconfigured."""
+    chain = get_provider_chain()
+    provider = chain.get_provider("gemini")
+    if provider is not None:
+        return provider
+    if os.environ.get("GEMINI_API_KEY", "").strip():
+        return GeminiProvider()
+    return None
 
 
 def reset_provider_chain() -> None:
@@ -510,6 +547,7 @@ def create_app() -> FastAPI:
             "/api/v1/scene": MAX_UPLOAD_SIZE + MULTIPART_OVERHEAD,
             "/api/v1/ask": MAX_ASK_BODY_SIZE,
             "/api/v1/validate": MAX_VALIDATE_BODY_SIZE,
+            "/api/v1/transcribe": MAX_TRANSCRIBE_BODY_SIZE,
         },
         rate_limits=default_rate_limits(),
     )
@@ -1054,6 +1092,111 @@ async def ask_question_route(
         if slot_acquired:
             sem.release()
         ask_limiter.release(client_key_val)
+
+
+@router.post("/api/v1/transcribe", response_model=TranscribeResponse)
+async def transcribe_audio_route(
+    raw_request: Request,
+    audio: Annotated[UploadFile, File(...)],
+    lang: Annotated[str, Form()],
+    provider: Annotated[Any | None, Depends(get_transcribe_provider)] = None,
+    _turnstile: Annotated[None, Depends(require_turnstile)] = None,
+) -> Any:
+    """Transcribe a short audio clip in en-IN, hi-IN, or gu-IN using Gemini."""
+    normalized_lang = lang.strip()
+    if normalized_lang not in ALLOWED_TRANSCRIBE_LANGS:
+        raise HTTPException(
+            status_code=422,
+            detail="Unsupported language. Allowed: en-IN, hi-IN, gu-IN.",
+        )
+
+    if provider is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Speech transcription is not configured.",
+        )
+
+    audio_bytes = await audio.read(MAX_AUDIO_BYTES + 1)
+    if not audio_bytes:
+        raise HTTPException(
+            status_code=422,
+            detail="Audio clip is empty.",
+        )
+    if len(audio_bytes) > MAX_AUDIO_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="Audio clip exceeds 512 KB limit.",
+        )
+
+    sniffed_mime = sniff_audio_format(audio_bytes)
+    if sniffed_mime is None:
+        raise HTTPException(
+            status_code=415,
+            detail="Unsupported audio format.",
+        )
+
+    client_key_val = request_client_key(raw_request)
+    set_budget_client(client_key_val)
+    transcribe_limiter = get_transcribe_in_flight_limiter()
+    if not transcribe_limiter.acquire(client_key_val):
+        raise HTTPException(
+            status_code=429,
+            detail=(
+                "Too many concurrent transcription requests for this client. "
+                "Please wait a moment and retry."
+            ),
+            headers={"Retry-After": "1"},
+        )
+
+    slot_acquired = False
+    sem = get_transcribe_semaphore()
+    wait_seconds = parse_ask_queue_wait_seconds()
+    try:
+        try:
+            await acquire_slot(sem, wait_seconds)
+            slot_acquired = True
+        except TimeoutError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="Server is busy processing other transcription requests.",
+                headers={"Retry-After": "5"},
+            ) from exc
+
+        if await raw_request.is_disconnected():
+            logger.info("Client disconnected before transcribe processing; aborting")
+            return Response(status_code=499)
+
+        work = asyncio.create_task(
+            transcribe_audio(audio_bytes, sniffed_mime, normalized_lang, provider)
+        )
+        handler_cancelled = False
+        try:
+            while True:
+                done, _ = await asyncio.wait({work}, timeout=ASK_DISCONNECT_POLL_SECONDS)
+                if done:
+                    return work.result()
+                if await raw_request.is_disconnected():
+                    logger.info("Client disconnected during transcribe processing; cancelling")
+                    return Response(status_code=499)
+        except asyncio.CancelledError:
+            handler_cancelled = True
+            raise
+        finally:
+            if not work.done():
+                work.cancel()
+                try:
+                    await work
+                except asyncio.CancelledError:
+                    pass
+            if handler_cancelled or (
+                hasattr(asyncio.current_task(), "cancelling")
+                and asyncio.current_task().cancelling() > 0
+            ):
+                raise asyncio.CancelledError()
+    finally:
+        if slot_acquired:
+            sem.release()
+        transcribe_limiter.release(client_key_val)
 
 
 class ValidateRequest(BaseModel):

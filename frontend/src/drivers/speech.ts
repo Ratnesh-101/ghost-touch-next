@@ -11,6 +11,7 @@
  * missing voice notice.
  */
 
+import { requestTranscribe, TranscribeRequestError } from '../api/transcribe';
 import { englishOnly, LANG_NAMES } from '../i18n';
 import {
   getStoredVoiceForLang,
@@ -19,6 +20,7 @@ import {
   setStoredVoiceForLang,
   voiceStorageKey,
 } from './storage';
+import { type AudioBufferLike, blobToWav16kMono } from './wav';
 
 /**
  * The language's English name for a spoken notice ("Hindi", not "HI"), GH-06.
@@ -36,6 +38,7 @@ export type ListenFailure =
   | 'no-speech'
   | 'denied'
   | 'failed'
+  | 'unavailable'
   | 'cancelled';
 
 /** Rejection type of `listen`; `message` and `reason` hold the failure code. */
@@ -159,10 +162,46 @@ export interface RecognitionLike {
   stop(): void;
   abort?(): void;
 }
+export interface MediaStreamTrackLike {
+  stop(): void;
+}
+export interface MediaStreamLike {
+  getTracks(): readonly MediaStreamTrackLike[];
+}
+export interface MediaRecorderLike {
+  readonly state?: string;
+  readonly mimeType?: string;
+  ondataavailable: ((event: { data: Blob }) => void) | null;
+  onerror: ((event: unknown) => void) | null;
+  onstop: (() => void) | null;
+  start(): void;
+  stop(): void;
+}
+export interface AnalyserNodeLike {
+  fftSize: number;
+  getFloatTimeDomainData?(array: Float32Array<ArrayBuffer>): void;
+}
+export interface RecorderAudioContextLike {
+  readonly state?: string;
+  resume?(): Promise<void> | void;
+  createMediaStreamSource?(stream: MediaStreamLike): { connect(dest: never): void };
+  createAnalyser?(): AnalyserNodeLike;
+  decodeAudioData(
+    audioData: ArrayBuffer,
+    successCallback?: (decodedData: AudioBufferLike) => void,
+    errorCallback?: (error: unknown) => void,
+  ): Promise<AudioBufferLike> | void;
+  close?(): Promise<void> | void;
+}
 export interface SpeechHost {
   synth?: SynthesisLike;
   createUtterance?: (text: string) => UtteranceLike;
   createRecognition?: () => RecognitionLike;
+  getUserMedia?: (constraints: { audio: boolean }) => Promise<MediaStreamLike>;
+  createMediaRecorder?: (stream: MediaStreamLike) => MediaRecorderLike;
+  createAudioContext?: () => RecorderAudioContextLike;
+  transcribeAudio?: (wavBlob: Blob, lang: string, signal?: AbortSignal) => Promise<string>;
+  onRecordStop?: () => void;
   window?: {
     addEventListener(type: string, listener: (ev: unknown) => void): void;
     removeEventListener(type: string, listener: (ev: unknown) => void): void;
@@ -177,6 +216,38 @@ export interface SpeechHost {
 
 export const DEFAULT_SPEECH_LANG = 'en-IN';
 export const LISTEN_TIMEOUT_MS = 6000;
+export const POST_RECORD_TIMEOUT_MS = 20_000;
+export const SILENCE_STOP_MS = 1200;
+export const SILENCE_POLL_MS = 80;
+const SPEECH_RMS_THRESHOLD = 0.015;
+const SILENCE_RMS_THRESHOLD = 0.01;
+
+function decodeAudioWithContext(
+  ctx: RecorderAudioContextLike,
+  buf: ArrayBuffer,
+): Promise<AudioBufferLike> {
+  return new Promise<AudioBufferLike>((resolve, reject) => {
+    let settled = false;
+    const onSuccess = (decoded: AudioBufferLike): void => {
+      if (settled) return;
+      settled = true;
+      resolve(decoded);
+    };
+    const onError = (err: unknown): void => {
+      if (settled) return;
+      settled = true;
+      reject(err instanceof Error ? err : new Error('decodeAudioData failed'));
+    };
+    try {
+      const maybePromise = ctx.decodeAudioData(buf, onSuccess, onError);
+      if (maybePromise && typeof (maybePromise as Promise<AudioBufferLike>).then === 'function') {
+        (maybePromise as Promise<AudioBufferLike>).then(onSuccess, onError);
+      }
+    } catch (err) {
+      onError(err);
+    }
+  });
+}
 
 const DENIED_ERRORS = new Set(['not-allowed', 'service-not-allowed', 'audio-capture']);
 
@@ -288,19 +359,38 @@ export function findVoiceForLang(
   return { voice: defaultVoice, matchType: 'default', hasVoiceForLang: false };
 }
 
-function defaultHost(): SpeechHost {
+export function defaultSpeechHost(): SpeechHost {
   if (typeof window === 'undefined') return {};
-  const w = window as Window & {
+  const w = window as unknown as Window & {
     SpeechRecognition?: new () => RecognitionLike;
     webkitSpeechRecognition?: new () => RecognitionLike;
+    AudioContext?: new () => RecorderAudioContextLike;
+    webkitAudioContext?: new () => RecorderAudioContextLike;
   };
   const Recognition = w.SpeechRecognition ?? w.webkitSpeechRecognition;
   const synth = 'speechSynthesis' in window ? window.speechSynthesis : undefined;
+  const mediaDevices =
+    typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
+  const AudioCtx = w.AudioContext ?? w.webkitAudioContext;
   return {
     synth: synth as unknown as SynthesisLike | undefined,
     createUtterance:
       synth === undefined ? undefined : (text) => new SpeechSynthesisUtterance(text),
     createRecognition: Recognition === undefined ? undefined : () => new Recognition(),
+    getUserMedia:
+      mediaDevices && typeof mediaDevices.getUserMedia === 'function'
+        ? (constraints) =>
+            mediaDevices.getUserMedia(constraints) as unknown as Promise<MediaStreamLike>
+        : undefined,
+    createMediaRecorder:
+      typeof MediaRecorder !== 'undefined'
+        ? (stream) => new MediaRecorder(stream as unknown as MediaStream) as unknown as MediaRecorderLike
+        : undefined,
+    createAudioContext:
+      AudioCtx === undefined
+        ? undefined
+        : () => new AudioCtx() as unknown as RecorderAudioContextLike,
+    transcribeAudio: (wavBlob, lang, signal) => requestTranscribe(wavBlob, lang, { signal }),
     window: typeof window !== 'undefined' ? window : undefined,
     document: typeof document !== 'undefined' ? document : undefined,
   };
@@ -343,8 +433,9 @@ export class WebSpeechDriver implements SpeechDriver {
   private onVoicesChanged?: (ev: unknown) => void;
   private prevOnVoicesChanged?: ((ev: unknown) => void) | null;
   private attachedVoicesViaProp = false;
+  private useRecorderFallback = false;
 
-  constructor(private readonly host: SpeechHost = defaultHost()) {
+  constructor(private readonly host: SpeechHost = defaultSpeechHost()) {
     this.win = host.window ?? (typeof window !== 'undefined' ? window : undefined);
     this.doc = host.document ?? (typeof document !== 'undefined' ? document : undefined);
 
@@ -367,8 +458,12 @@ export class WebSpeechDriver implements SpeechDriver {
     return this.host.synth !== undefined && this.host.createUtterance !== undefined;
   }
 
+  private get canRecord(): boolean {
+    return this.host.getUserMedia !== undefined && this.host.createMediaRecorder !== undefined;
+  }
+
   get canListen(): boolean {
-    return this.host.createRecognition !== undefined;
+    return this.host.createRecognition !== undefined || this.canRecord;
   }
 
   getRate(): SpeechRateSetting {
@@ -577,12 +672,16 @@ export class WebSpeechDriver implements SpeechDriver {
   }
 
   listen(lang: string = DEFAULT_SPEECH_LANG): Promise<string> {
-    const { createRecognition } = this.host;
-    if (createRecognition === undefined) {
-      return Promise.reject(new ListenError('unsupported'));
-    }
     // A second call (for example a double-tap) replaces the first session.
     this.cancelActive?.('failed', true);
+
+    const { createRecognition } = this.host;
+    if (this.useRecorderFallback || createRecognition === undefined) {
+      if (this.canRecord) {
+        return this.listenWithRecorder(lang);
+      }
+      return Promise.reject(new ListenError('unsupported'));
+    }
 
     const win = this.win;
     const doc = this.doc;
@@ -597,13 +696,7 @@ export class WebSpeechDriver implements SpeechDriver {
         doc?.removeEventListener('visibilitychange', onVisibilityChange);
       };
 
-      const finish = (
-        outcome: { text: string } | { failure: ListenFailure },
-        aborted = false,
-      ): void => {
-        if (settled) return;
-        settled = true;
-        this.cancelActive = undefined;
+      const teardownRecognition = (aborted: boolean): void => {
         if (timer !== undefined) clearTimeout(timer);
         cleanupListeners();
         recognition.onresult = null;
@@ -618,6 +711,16 @@ export class WebSpeechDriver implements SpeechDriver {
         } catch {
           // stop() or abort() throws if recognition already ended; nothing left to stop.
         }
+      };
+
+      const finish = (
+        outcome: { text: string } | { failure: ListenFailure },
+        aborted = false,
+      ): void => {
+        if (settled) return;
+        settled = true;
+        this.cancelActive = undefined;
+        teardownRecognition(aborted);
         if ('text' in outcome) resolve(outcome.text);
         else reject(new ListenError(outcome.failure));
       };
@@ -643,7 +746,17 @@ export class WebSpeechDriver implements SpeechDriver {
         const text = event.results[0]?.[0]?.transcript?.trim() ?? '';
         finish(text === '' ? { failure: 'no-speech' } : { text });
       };
-      recognition.onerror = (event) => finish({ failure: failureFor(event.error) });
+      recognition.onerror = (event) => {
+        if (event.error === 'network' && this.canRecord && !settled) {
+          settled = true;
+          this.cancelActive = undefined;
+          this.useRecorderFallback = true;
+          teardownRecognition(true);
+          this.listenWithRecorder(lang).then(resolve, reject);
+          return;
+        }
+        finish({ failure: failureFor(event.error) });
+      };
       recognition.onend = () => finish({ failure: 'no-speech' });
       timer = setTimeout(() => finish({ failure: 'timeout' }), LISTEN_TIMEOUT_MS);
       this.cancelActive = (reason = 'cancelled', aborted = true) =>
@@ -653,6 +766,317 @@ export class WebSpeechDriver implements SpeechDriver {
       } catch {
         finish({ failure: 'failed' });
       }
+    });
+  }
+
+  private listenWithRecorder(lang: string): Promise<string> {
+    const { getUserMedia, createMediaRecorder, createAudioContext, transcribeAudio, onRecordStop } =
+      this.host;
+    if (!getUserMedia || !createMediaRecorder) {
+      return Promise.reject(new ListenError('unsupported'));
+    }
+
+    // Never record the app's own speech.
+    this.stopSpeaking();
+
+    const win = this.win;
+    const doc = this.doc;
+    const upload =
+      transcribeAudio ??
+      ((wavBlob: Blob, l: string, signal?: AbortSignal) =>
+        requestTranscribe(wavBlob, l, { signal }));
+
+    return new Promise<string>((resolve, reject) => {
+      let settled = false;
+      let stoppedRecording = false;
+      let stream: MediaStreamLike | undefined;
+      let recorder: MediaRecorderLike | undefined;
+      let audioCtx: RecorderAudioContextLike | undefined;
+      let maxTimer: ReturnType<typeof setTimeout> | undefined;
+      let getUserMediaTimer: ReturnType<typeof setTimeout> | undefined;
+      let postRecordTimer: ReturnType<typeof setTimeout> | undefined;
+      let silenceInterval: ReturnType<typeof setInterval> | undefined;
+      const abortController = new AbortController();
+      const chunks: Blob[] = [];
+
+      const stopStream = (s: MediaStreamLike | undefined): void => {
+        if (!s) return;
+        for (const track of s.getTracks()) {
+          try {
+            track.stop();
+          } catch {
+            // ignore track stop errors
+          }
+        }
+      };
+
+      const closeAudioCtx = (): void => {
+        const ctx = audioCtx;
+        audioCtx = undefined;
+        if (ctx && typeof ctx.close === 'function') {
+          try {
+            void Promise.resolve(ctx.close()).catch(() => {});
+          } catch {
+            // ignore close errors
+          }
+        }
+      };
+
+      const clearTimers = (): void => {
+        if (maxTimer !== undefined) {
+          clearTimeout(maxTimer);
+          maxTimer = undefined;
+        }
+        if (getUserMediaTimer !== undefined) {
+          clearTimeout(getUserMediaTimer);
+          getUserMediaTimer = undefined;
+        }
+        if (postRecordTimer !== undefined) {
+          clearTimeout(postRecordTimer);
+          postRecordTimer = undefined;
+        }
+        if (silenceInterval !== undefined) {
+          clearInterval(silenceInterval);
+          silenceInterval = undefined;
+        }
+      };
+
+      const cleanupListeners = (): void => {
+        win?.removeEventListener('pagehide', onPageHide);
+        doc?.removeEventListener('visibilitychange', onVisibilityChange);
+      };
+
+      const finish = (outcome: { text: string } | { failure: ListenFailure }): void => {
+        if (settled) return;
+        settled = true;
+        this.cancelActive = undefined;
+        clearTimers();
+        cleanupListeners();
+        abortController.abort();
+        if (recorder) {
+          recorder.ondataavailable = null;
+          recorder.onerror = null;
+          recorder.onstop = null;
+          try {
+            if (recorder.state !== 'inactive') {
+              recorder.stop();
+            }
+          } catch {
+            // ignore
+          }
+        }
+        stopStream(stream);
+        closeAudioCtx();
+        if ('text' in outcome) resolve(outcome.text);
+        else reject(new ListenError(outcome.failure));
+      };
+
+      const onPageHide = (): void => {
+        finish({ failure: 'cancelled' });
+      };
+
+      const onVisibilityChange = (): void => {
+        if (doc && (doc.hidden === true || doc.visibilityState === 'hidden')) {
+          finish({ failure: 'cancelled' });
+        }
+      };
+
+      win?.addEventListener('pagehide', onPageHide);
+      doc?.addEventListener('visibilitychange', onVisibilityChange);
+      this.cancelActive = (reason = 'cancelled') => finish({ failure: reason });
+
+      const stopRecording = (): void => {
+        if (settled || stoppedRecording) return;
+        stoppedRecording = true;
+        clearTimers();
+        try {
+          onRecordStop?.();
+        } catch {
+          // ignore
+        }
+        if (recorder && recorder.state !== 'inactive') {
+          postRecordTimer = setTimeout(() => {
+            finish({ failure: 'unavailable' });
+          }, POST_RECORD_TIMEOUT_MS);
+          try {
+            recorder.stop();
+          } catch {
+            finish({ failure: 'failed' });
+          }
+        } else {
+          finish({ failure: 'no-speech' });
+        }
+      };
+
+      getUserMediaTimer = setTimeout(() => {
+        finish({ failure: 'timeout' });
+      }, LISTEN_TIMEOUT_MS);
+
+      getUserMedia({ audio: true })
+        .then((mediaStream) => {
+          if (getUserMediaTimer !== undefined) {
+            clearTimeout(getUserMediaTimer);
+            getUserMediaTimer = undefined;
+          }
+          if (settled) {
+            stopStream(mediaStream);
+            return;
+          }
+          stream = mediaStream;
+          recorder = createMediaRecorder(mediaStream);
+
+          recorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) {
+              chunks.push(ev.data);
+            }
+          };
+          recorder.onerror = () => {
+            finish({ failure: 'failed' });
+          };
+          recorder.onstop = () => {
+            if (settled) return;
+            stopStream(stream);
+            if (maxTimer !== undefined) {
+              clearTimeout(maxTimer);
+              maxTimer = undefined;
+            }
+            if (silenceInterval !== undefined) {
+              clearInterval(silenceInterval);
+              silenceInterval = undefined;
+            }
+            if (chunks.length === 0) {
+              finish({ failure: 'no-speech' });
+              return;
+            }
+            if (postRecordTimer === undefined) {
+              postRecordTimer = setTimeout(() => {
+                finish({ failure: 'unavailable' });
+              }, POST_RECORD_TIMEOUT_MS);
+            }
+            const rawBlob = new Blob(chunks, {
+              type: recorder?.mimeType || chunks[0]?.type || 'audio/webm',
+            });
+            const convertAndUpload = async (): Promise<void> => {
+              let wavBlob: Blob;
+              if (rawBlob.type === 'audio/wav' && !audioCtx && !createAudioContext) {
+                wavBlob = rawBlob;
+              } else {
+                const ctx = audioCtx ?? createAudioContext?.();
+                if (!ctx || typeof ctx.decodeAudioData !== 'function') {
+                  if (rawBlob.type === 'audio/wav') {
+                    wavBlob = rawBlob;
+                  } else {
+                    throw new ListenError('unsupported');
+                  }
+                } else {
+                  audioCtx = ctx;
+                  if (typeof ctx.resume === 'function') {
+                    await Promise.resolve(ctx.resume()).catch(() => {});
+                  }
+                  wavBlob = await blobToWav16kMono(rawBlob, (buf) =>
+                    decodeAudioWithContext(ctx, buf),
+                  );
+                }
+              }
+              closeAudioCtx();
+              if (settled) return;
+              const text = (await upload(wavBlob, lang, abortController.signal)).trim();
+              if (settled) return;
+              if (!text) {
+                finish({ failure: 'no-speech' });
+              } else {
+                finish({ text });
+              }
+            };
+
+            convertAndUpload().catch((err: unknown) => {
+              if (settled) return;
+              if (err instanceof ListenError) {
+                finish({ failure: err.reason });
+              } else if (err instanceof TranscribeRequestError) {
+                if (
+                  err.failure === 'network' ||
+                  err.failure === 'timeout' ||
+                  err.failure === 'not-found'
+                ) {
+                  finish({ failure: 'unavailable' });
+                } else if (err.failure === 'aborted') {
+                  finish({ failure: 'cancelled' });
+                } else {
+                  finish({ failure: 'failed' });
+                }
+              } else {
+                finish({ failure: 'failed' });
+              }
+            });
+          };
+
+          // Silence detection via Web Audio AnalyserNode when available.
+          if (createAudioContext) {
+            try {
+              const ctx = createAudioContext();
+              audioCtx = ctx;
+              if (typeof ctx.resume === 'function') {
+                void Promise.resolve(ctx.resume()).catch(() => {});
+              }
+              if (ctx.createMediaStreamSource && ctx.createAnalyser) {
+                const source = ctx.createMediaStreamSource(mediaStream);
+                const analyser = ctx.createAnalyser();
+                analyser.fftSize = 2048;
+                source.connect(analyser as never);
+                const buf = new Float32Array(analyser.fftSize);
+                let hasSpoken = false;
+                let silenceStart: number | null = null;
+                silenceInterval = setInterval(() => {
+                  if (settled || stoppedRecording || !analyser.getFloatTimeDomainData) return;
+                  analyser.getFloatTimeDomainData(buf);
+                  let sumSq = 0;
+                  for (let i = 0; i < buf.length; i++) {
+                    const v = buf[i]!;
+                    sumSq += v * v;
+                  }
+                  const rms = Math.sqrt(sumSq / buf.length);
+                  if (rms >= SPEECH_RMS_THRESHOLD) {
+                    hasSpoken = true;
+                    silenceStart = null;
+                  } else if (hasSpoken && rms < SILENCE_RMS_THRESHOLD) {
+                    const now = Date.now();
+                    if (silenceStart === null) {
+                      silenceStart = now;
+                    } else if (now - silenceStart >= SILENCE_STOP_MS) {
+                      stopRecording();
+                    }
+                  }
+                }, SILENCE_POLL_MS);
+              }
+            } catch {
+              // Silence detection is best-effort; maxTimer still stops recording.
+            }
+          }
+
+          maxTimer = setTimeout(() => {
+            stopRecording();
+          }, LISTEN_TIMEOUT_MS);
+
+          try {
+            recorder.start();
+          } catch {
+            finish({ failure: 'failed' });
+          }
+        })
+        .catch((err: unknown) => {
+          if (settled) return;
+          const name = err instanceof Error ? err.name : '';
+          if (
+            name === 'NotAllowedError' ||
+            name === 'PermissionDeniedError' ||
+            name === 'NotFoundError'
+          ) {
+            finish({ failure: 'denied' });
+          } else {
+            finish({ failure: 'failed' });
+          }
+        });
     });
   }
 }

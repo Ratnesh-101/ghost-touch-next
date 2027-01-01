@@ -386,6 +386,7 @@ def default_rate_limits() -> dict[str, int]:
         "/api/v1/ask": _int_env("RATE_LIMIT_ASK_PER_MIN", DEFAULT_ASK_PER_MINUTE),
         "/api/v1/scene": _int_env("RATE_LIMIT_SCENE_PER_MIN", DEFAULT_SCENE_PER_MINUTE),
         "/api/v1/validate": _int_env("RATE_LIMIT_VALIDATE_PER_MIN", DEFAULT_VALIDATE_PER_MINUTE),
+        "/api/v1/transcribe": _int_env("RATE_LIMIT_TRANSCRIBE_PER_MIN", DEFAULT_ASK_PER_MINUTE),
     }
 
 
@@ -420,6 +421,7 @@ class ClientInFlightLimiter:
 
 _ask_in_flight: ClientInFlightLimiter | None = None
 _scene_in_flight: ClientInFlightLimiter | None = None
+_transcribe_in_flight: ClientInFlightLimiter | None = None
 
 
 def get_ask_in_flight_limiter() -> ClientInFlightLimiter:
@@ -440,15 +442,27 @@ def get_scene_in_flight_limiter() -> ClientInFlightLimiter:
     return _scene_in_flight
 
 
+def get_transcribe_in_flight_limiter() -> ClientInFlightLimiter:
+    """Get process-wide in-flight limiter for /transcribe."""
+    global _transcribe_in_flight
+    if _transcribe_in_flight is None:
+        cap = _int_env("TRANSCRIBE_CLIENT_MAX_CONCURRENCY", DEFAULT_CLIENT_MAX_IN_FLIGHT)
+        _transcribe_in_flight = ClientInFlightLimiter(max_in_flight=cap)
+    return _transcribe_in_flight
+
+
 def reset_in_flight_limits() -> None:
     """Reset all in-flight tracking state (used by tests)."""
-    global _ask_in_flight, _scene_in_flight
+    global _ask_in_flight, _scene_in_flight, _transcribe_in_flight
     if _ask_in_flight is not None:
         _ask_in_flight.clear()
     _ask_in_flight = None
     if _scene_in_flight is not None:
         _scene_in_flight.clear()
     _scene_in_flight = None
+    if _transcribe_in_flight is not None:
+        _transcribe_in_flight.clear()
+    _transcribe_in_flight = None
 
 
 def request_client_key(request: Any) -> str:

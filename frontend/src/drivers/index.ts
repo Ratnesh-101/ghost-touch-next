@@ -23,7 +23,7 @@ import {
   type HapticDriver,
   type VibrateHost,
 } from './haptics';
-import { WebSpeechDriver, type SpeechDriver } from './speech';
+import { defaultSpeechHost, WebSpeechDriver, type SpeechDriver } from './speech';
 
 export type { AudioDriver, EarconKind } from './audio';
 export { getEarconSteps, WebAudioDriver } from './audio';
@@ -106,7 +106,16 @@ export function createBrowserDrivers(
   return {
     haptics,
     audio,
-    speech: new WebSpeechDriver(),
+    speech: new WebSpeechDriver({
+      ...defaultSpeechHost(),
+      onRecordStop: () => {
+        try {
+          audio.beep(440, 60);
+        } catch {
+          // audio cues are best-effort
+        }
+      },
+    }),
     diagramStore: new IDBDiagramStore(),
     reviseStore: new LocalStorageReviseStore(),
   };

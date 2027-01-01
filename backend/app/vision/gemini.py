@@ -348,3 +348,87 @@ class GeminiProvider:
             raise VisionError(self.name, "empty response from gemini")
 
         return text.strip()
+
+    async def transcribe(self, audio: bytes, mime: str, prompt: str, *, timeout: float) -> str:
+        """Call Gemini to transcribe a short audio clip.
+
+        Raises VisionError on any failure.
+        """
+        global _process_disable_thinking
+        if not self._client:
+            raise VisionError(self.name, "API key not configured", transient=False)
+
+        if not try_consume(1):
+            raise VisionError(self.name, "paid call budget exhausted", transient=False)
+
+        thinking_cfg = self.get_thinking_config()
+        config = types.GenerateContentConfig(
+            temperature=0.0,
+            thinking_config=thinking_cfg,
+            max_output_tokens=256,
+        )
+        contents = [
+            types.Part.from_bytes(data=audio, mime_type=mime),
+            prompt,
+        ]
+
+        try:
+            try:
+                response = await asyncio.wait_for(
+                    self._client.aio.models.generate_content(
+                        model=self.model,
+                        contents=contents,
+                        config=config,
+                    ),
+                    timeout=timeout,
+                )
+            except Exception as initial_exc:
+                if thinking_cfg is not None and _is_thinking_error(initial_exc):
+                    logger.warning(
+                        "Gemini rejected thinking config (%s) during transcribe; retrying once "
+                        "without thinking and remembering choice for process",
+                        _redact_secrets(str(initial_exc), self.api_key),
+                    )
+                    _process_disable_thinking = True
+                    if not try_consume(1):
+                        raise VisionError(
+                            self.name, "paid call budget exhausted", transient=False
+                        ) from initial_exc
+                    retry_config = types.GenerateContentConfig(
+                        temperature=0.0,
+                        thinking_config=None,
+                        max_output_tokens=256,
+                    )
+                    response = await asyncio.wait_for(
+                        self._client.aio.models.generate_content(
+                            model=self.model,
+                            contents=contents,
+                            config=retry_config,
+                        ),
+                        timeout=timeout,
+                    )
+                else:
+                    raise
+        except TimeoutError as exc:
+            raise VisionError(
+                self.name, f"request timed out after {timeout:.1f}s", transient=False
+            ) from exc
+        except errors.APIError as exc:
+            msg = _redact_secrets(str(exc), self.api_key)
+            code = getattr(exc, "code", None)
+            raise VisionError(
+                self.name, f"API error ({exc.code}): {msg}", status_code=code
+            ) from None
+        except Exception as exc:
+            msg = _redact_secrets(str(exc), self.api_key)
+            raise VisionError(self.name, f"call failed: {msg}") from None
+
+        try:
+            text = response.text
+        except Exception as exc:
+            msg = _redact_secrets(str(exc), self.api_key)
+            raise VisionError(self.name, f"failed reading response text: {msg}") from None
+
+        if text is None:
+            return ""
+        return text.strip()
