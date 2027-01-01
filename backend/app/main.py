@@ -518,8 +518,8 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=origins,
         allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Content-Type", "X-Turnstile-Token"],
-        expose_headers=["X-Vision-Provider", "X-Scene-Cache"],
+        allow_headers=["Content-Type", "X-Turnstile-Token", "X-Turnstile-Error"],
+        expose_headers=["X-Vision-Provider", "X-Scene-Cache", "Retry-After"],
     )
 
     app_instance.add_middleware(SecurityHeadersMiddleware)

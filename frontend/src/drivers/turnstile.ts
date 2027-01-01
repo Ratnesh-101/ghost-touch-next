@@ -13,7 +13,9 @@
 
 export const TURNSTILE_SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
 export const TURNSTILE_HEADER = 'X-Turnstile-Token';
-export const TURNSTILE_TIMEOUT_MS = 8_000;
+/** Per try. It covers script load, widget start and the check itself on a phone's mobile data. */
+export const TURNSTILE_TIMEOUT_MS = 15_000;
+export const TURNSTILE_ERROR_HEADER = 'X-Turnstile-Error';
 /** When Cloudflare asks the person to act, give them time to find the control with a screen reader. */
 export const TURNSTILE_INTERACTIVE_MS = 60_000;
 export const TURNSTILE_CONTAINER_ID = 'gt-turnstile-container';
@@ -94,6 +96,12 @@ function getWindowTurnstile(): TurnstileApi | null {
   return null;
 }
 
+/** Why the last try gave no token, so the server log can say what went wrong on a phone. */
+let lastError = '';
+export function getTurnstileError(): string {
+  return lastError;
+}
+
 function finishActiveRun(token: string | null): void {
   const run = activeRun;
   if (!run || run.settled) return;
@@ -160,7 +168,7 @@ function startScriptLoad(): Promise<TurnstileApi | null> {
     script.addEventListener('error', onError, { once: true });
 
     if (!existingScript) {
-      script.src = TURNSTILE_SCRIPT_URL;
+      script.src = `${TURNSTILE_SCRIPT_URL}?render=explicit`;
       script.async = true;
       script.defer = true;
       const parent = document.head ?? document.body;
@@ -255,7 +263,10 @@ function ensureRenderedWidget(api: TurnstileApi, siteKey: string): string | HTML
       callback: (token: string) => {
         finishActiveRun(typeof token === 'string' && token.length > 0 ? token : null);
       },
-      'error-callback': () => finishActiveRun(null),
+      'error-callback': (code?: unknown) => {
+        lastError = `widget-${String(code ?? 'unknown').slice(0, 12)}`;
+        finishActiveRun(null);
+      },
       'expired-callback': () => finishActiveRun(null),
       'timeout-callback': () => finishActiveRun(null),
       'before-interactive-callback': () => {
@@ -264,6 +275,11 @@ function ensureRenderedWidget(api: TurnstileApi, siteKey: string): string | HTML
         activeRun.timer = setTimeout(() => finishActiveRun(null), TURNSTILE_INTERACTIVE_MS);
       },
     });
+    if (widgetId === undefined && container.childElementCount === 0) {
+      // render() gives nothing back when it fails: do not remember that as a working widget.
+      lastError = 'render';
+      return null;
+    }
     renderedSiteKey = siteKey;
     return widgetId ?? container;
   } catch {
@@ -301,6 +317,8 @@ function executeWidget(
     };
 
     try {
+      // A widget that has already run ignores execute() until it is reset.
+      api.reset(target);
       api.execute(target);
     } catch {
       finishActiveRun(null);
@@ -316,6 +334,12 @@ async function acquireFreshToken(
   const deadline = Date.now() + timeoutMs;
   const api = await waitWithDeadline(startScriptLoad(), timeoutMs, signal);
   if (!api || signal?.aborted) {
+    if (!api && !signal?.aborted) {
+      // A stalled download never fires load or error: drop it so the next try starts a new one.
+      lastError = 'script';
+      scriptPromise = null;
+      document.querySelector(`script[src^="${TURNSTILE_SCRIPT_URL}"]`)?.remove();
+    }
     return null;
   }
 
@@ -330,6 +354,41 @@ async function acquireFreshToken(
   }
 
   return executeWidget(api, target, remaining, signal);
+}
+
+/** Turnstile does not run in a hidden page, which is what an app just back from the camera can be. */
+function waitUntilVisible(timeoutMs: number, signal?: AbortSignal): Promise<unknown> {
+  if (document.visibilityState !== 'hidden') return Promise.resolve();
+  let done = (): void => {};
+  const visible = new Promise<void>((resolve) => {
+    done = (): void => {
+      if (document.visibilityState !== 'hidden') resolve();
+    };
+    document.addEventListener('visibilitychange', done);
+  });
+  return waitWithDeadline(visible, timeoutMs, signal).finally(() =>
+    document.removeEventListener('visibilitychange', done),
+  );
+}
+
+function discardWidget(): void {
+  if (widgetId !== undefined) {
+    try {
+      getWindowTurnstile()?.remove?.(widgetId);
+    } catch {
+      // Ignore cleanup errors.
+    }
+  }
+  containerEl?.remove();
+  containerEl = null;
+  widgetId = undefined;
+  renderedSiteKey = null;
+}
+
+/** Load the script ahead of the first request, so a photo is not left waiting for it. */
+export function warmTurnstile(): void {
+  if (!getTurnstileSiteKey() || isBrowserOffline() || typeof document === 'undefined') return;
+  void startScriptLoad();
 }
 
 /**
@@ -347,7 +406,15 @@ export async function getTurnstileToken(
 
   const timeoutMs = options.timeoutMs ?? TURNSTILE_TIMEOUT_MS;
 
-  const run = tokenQueue.then(() => acquireFreshToken(siteKey, timeoutMs, options.signal));
+  const run = tokenQueue.then(async () => {
+    lastError = 'timeout';
+    await waitUntilVisible(TURNSTILE_INTERACTIVE_MS, options.signal);
+    const first = await acquireFreshToken(siteKey, timeoutMs, options.signal);
+    if (first || options.signal?.aborted || isBrowserOffline()) return first;
+    // A phone back from the camera can fail the first try: start again with a new widget.
+    discardWidget();
+    return acquireFreshToken(siteKey, timeoutMs, options.signal);
+  });
   tokenQueue = run.then(
     () => undefined,
     () => undefined,

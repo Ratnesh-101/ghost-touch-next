@@ -5407,3 +5407,5 @@ No model, Android version or pass/fail was filled in, so no step is recorded as 
 - Opus review: fixed a stale "where am I" position during Guide, a glow in high contrast and a dead Back press after a reload; removed a Teach Home change that did nothing in a real browser.
 - Open: shared-link Back returns to the share screen; Teach Home leaves one dead Back press; TalkBack voice for language names; duplicate voice ids.
 - Not phone-tested.
+
+- 2026-12-30/31 — Claude Code, from reviews by three agy auditors and two ASI:One prompts: Turnstile on phones (longer per-try budget, reset before execute, stalled script retried, explicit render, IPv6 block no longer sent, client reason logged), in-app camera blocks update reloads, Retry-After exposed. Nothing is spoken before the first tap; soft synthesised music plays under the intro. Not phone-tested.

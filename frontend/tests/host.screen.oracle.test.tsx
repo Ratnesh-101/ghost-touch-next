@@ -72,15 +72,14 @@ afterEach(() => {
 });
 
 describe('P194 one utterance per screen opening (Start, first tap, Capture line)', () => {
-  it('speaks the greeting once, replaces it on the tap, and never repeats it', async () => {
+  it('says nothing before the first tap, then one line for the next screen', async () => {
     const { drivers, spoken } = makeDrivers();
     const onBegin = vi.fn();
     await act(async () => {
       root.render(createElement(Start, { drivers, onBegin }));
     });
     const greeting = t('host.start.greeting');
-    expect(spoken.filter((s) => s.text === greeting)).toHaveLength(1);
-    expect(spoken[0]?.queue).toBe(false);
+    expect(spoken).toHaveLength(0);
 
     const button = container.querySelector<HTMLButtonElement>('button.gt-start-surface');
     expect(button).toBeTruthy();
@@ -97,7 +96,7 @@ describe('P194 one utterance per screen opening (Start, first tap, Capture line)
     const after = spoken.slice(before).filter((s) => !s.queue);
     expect(after).toHaveLength(1);
     expect(after[0]?.text).toContain(t('host.capture.next'));
-    expect(spoken.filter((s) => s.text === greeting)).toHaveLength(1);
+    expect(spoken.filter((s) => s.text === greeting)).toHaveLength(0);
     expect(onBegin).toHaveBeenCalledTimes(1);
   });
 });

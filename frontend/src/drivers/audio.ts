@@ -71,6 +71,9 @@ export interface AudioDriver {
   setGuideTone?(hz: number | null, pan?: number): void;
   /** Short one-shot cue (progress / listening tones). Never disturbs the main tone. */
   beep(hz: number, ms: number): void;
+  /** Soft music under the wake intro, about 8 s. Stops early with `stopTheme`. */
+  playTheme?(): void;
+  stopTheme?(): void;
   /** Play an earcon cue. Temporarily ducks the theremin tone so they never overlap. */
   playEarcon(kind: EarconKind): void;
   /** Short low buzz voice when haptics are missing. Never disturbs the theremin tone. */
@@ -136,6 +139,17 @@ export interface AudioHost {
 // --- tuned values (prototype) ----------------------------------------------
 /** Tone loudness while on. */
 const TONE_GAIN = 0.15;
+/** [Hz, start s, length s, gain, wave]: two held pad notes, then a rising music-box line. */
+const THEME_NOTES: ReadonlyArray<readonly [number, number, number, number, 'sine' | 'triangle']> = [
+  [110, 0, 7, 0.035, 'sine'],
+  [164.81, 0.2, 6.8, 0.025, 'sine'],
+  [440, 0.4, 0.5, 0.03, 'triangle'],
+  [523.25, 1.3, 0.5, 0.028, 'triangle'],
+  [659.25, 2.2, 0.6, 0.028, 'triangle'],
+  [587.33, 3.4, 0.5, 0.024, 'triangle'],
+  [783.99, 4.4, 0.7, 0.024, 'triangle'],
+  [880, 5.8, 1.2, 0.022, 'triangle'],
+];
 /** Smoothing time constants, seconds. */
 const FREQ_TIME_CONSTANT = 0.02;
 const GAIN_ON_TIME_CONSTANT = 0.02;
@@ -178,6 +192,7 @@ export class WebAudioDriver implements AudioDriver {
   private activeToneLevel = 1;
   private activeGuideHz: number | null = null;
   private activeGuidePan = 0;
+  private theme: GainLike | undefined;
   private earconRestoreAt: number | null = null;
   private earconEndAt: number | null = null;
   private listenersAttached = false;
@@ -546,6 +561,46 @@ export class WebAudioDriver implements AudioDriver {
     } else {
       this.earconRestoreAt = null;
     }
+  }
+
+  /**
+   * "The creature wakes": a low warm pad under a slow music-box line in A minor pentatonic.
+   * Synthesised, so it costs no download and works offline. Quiet enough to hear speech over.
+   */
+  playTheme(): void {
+    const ctx = this.ctx;
+    if (ctx === undefined) return;
+    if (ctx.state === 'suspended') this.resumeIfSuspended(ctx);
+    this.stopTheme();
+    const master = ctx.createGain();
+    master.gain.value = 1;
+    master.connect(ctx.destination);
+    this.theme = master;
+    const t0 = ctx.currentTime;
+    for (const [hz, start, length, level, type] of THEME_NOTES) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.value = hz;
+      gain.gain.value = 0;
+      gain.gain.setTargetAtTime(level, t0 + start, type === 'sine' ? 0.6 : 0.02);
+      gain.gain.setTargetAtTime(0, t0 + start + length, 0.5);
+      osc.connect(gain);
+      gain.connect(master);
+      osc.start(t0 + start);
+      osc.stop(t0 + start + length + 2);
+      osc.onended = () => {
+        osc.disconnect?.();
+        gain.disconnect?.();
+      };
+    }
+  }
+
+  stopTheme(): void {
+    const master = this.theme;
+    if (master === undefined || this.ctx === undefined) return;
+    this.theme = undefined;
+    master.gain.setTargetAtTime(0, this.ctx.currentTime, 0.12);
   }
 
   playSting(kind: 'creak' | 'swell'): void {

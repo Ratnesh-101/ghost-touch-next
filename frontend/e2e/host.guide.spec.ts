@@ -7,8 +7,7 @@ import { openSampleFromStart } from './support/hostProbe';
  * records what the app asks the browser to speak. It proves the calls and the focus, not how
  * speech sounds or how TalkBack reads it.
  *
- * - 53.1: the Start screen speaks a greeting that names Ghost Host and tells TalkBack users to
- *   double-tap.
+ * - 53.1: the Start screen is silent until tapped (changed at the owner's request; the greeting now opens the intro).
  * - 53.2 / 53.3: tapping Start speaks one next-step line for Capture that names the choices and
  *   says samples work without internet.
  * - 53.5: an Ask failure speaks a plain action and moves focus to the typing box.
@@ -18,17 +17,12 @@ import { openSampleFromStart } from './support/hostProbe';
 const ASK_ROUTE = '**/api/v1/ask';
 
 test.describe('Ghost Host, Requirement 53', () => {
-  test('Start speaks a greeting that names Ghost Host and says double-tap', async ({ page }) => {
+  test('Start says nothing until it is tapped', async ({ page }) => {
     await installPhoneSpies(page);
     await page.goto('/');
-    await expectSpoken(page, 'Ghost Host');
-    const lines = await spoken(page);
-    const greeting = lines.find((l) => l.includes('Ghost Host'));
-    expect(greeting).toBeDefined();
-    expect(greeting).toMatch(/double-tap/i);
-    expect(greeting).toMatch(/diagrams into touch and sound/i);
-    // Spoken at most once per screen opening.
-    expect(lines.filter((l) => l.includes('Ghost Host'))).toHaveLength(1);
+    await expect(page.getByRole('button', { name: /Ghost Touch.*begin/i })).toBeFocused();
+    await page.waitForTimeout(1000);
+    expect(await spoken(page)).toHaveLength(0);
   });
 
   test('tapping Start speaks one Capture next-step line naming the choices and offline samples', async ({
@@ -36,7 +30,6 @@ test.describe('Ghost Host, Requirement 53', () => {
   }) => {
     await installPhoneSpies(page);
     await page.goto('/');
-    await expectSpoken(page, 'Ghost Host');
     await clearSpies(page);
 
     await page.getByRole('button', { name: /Ghost Touch.*begin/i }).click();
@@ -48,7 +41,7 @@ test.describe('Ghost Host, Requirement 53', () => {
     expect(next[0]).toMatch(/photo/i);
     expect(next[0]).toMatch(/choose an image/i);
     expect(next[0]).toMatch(/try a sample/i);
-    // The greeting is replaced by the first tap, not repeated.
+    // With the intro off, the tap goes straight to the next step, without the greeting.
     expect(lines.some((l) => l.includes('Ghost Host'))).toBe(false);
   });
 

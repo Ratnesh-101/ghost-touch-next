@@ -28,7 +28,7 @@ import {
   markIntroPlayedThisLaunch,
   markIntroSeen,
 } from '../drivers/intro';
-import { handleStartTap, speakIntro, speakLangOffer } from '../flow/start';
+import { handleStartTap, speakLangOffer } from '../flow/start';
 import { t } from '../i18n';
 
 interface StartProps {
@@ -46,20 +46,13 @@ export function Start({
 }: StartProps): JSX.Element {
   const surface = useRef<HTMLButtonElement>(null);
   const started = useRef(false);
-  const greetingHeardRef = useRef(false);
   const [phase, setPhase] = useState<'start' | 'intro'>(() =>
     startInIntro && isIntroEnvOn() ? 'intro' : 'start',
   );
 
   useEffect(() => {
     if (phase !== 'start') return;
-    // Chrome may refuse to speak before the first tap; the tap speaks again.
-    speakIntro(drivers, undefined, {
-      onEnd: () => {
-        greetingHeardRef.current = true;
-      },
-    });
-    speakLangOffer(drivers);
+    // Nothing is spoken before the first tap: the person decides when the app starts talking.
     surface.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drivers]);
@@ -70,7 +63,8 @@ export function Start({
     } else {
       onBegin();
     }
-  }, [onIntroDone, onBegin]);
+    speakLangOffer(drivers); // queued after whatever the next screen says
+  }, [drivers, onIntroDone, onBegin]);
 
   const begin = (): void => {
     if (started.current) return;
@@ -82,6 +76,7 @@ export function Start({
       setPhase('intro');
     } else {
       handleStartTap(drivers);
+      speakLangOffer(drivers);
       onBegin();
     }
   };
@@ -90,7 +85,7 @@ export function Start({
     return (
       <WakeIntro
         drivers={drivers}
-        greetingHeard={greetingHeardRef.current}
+        greetingHeard={false}
         onDone={handleIntroDone}
       />
     );

@@ -10,7 +10,9 @@ import type { DiagramScene } from '../core/scene';
 import { isRenderableScene } from '../core/sceneGuard';
 import {
   getTurnstileSiteKey,
+  getTurnstileError,
   getTurnstileToken,
+  TURNSTILE_ERROR_HEADER,
   TURNSTILE_HEADER,
 } from '../drivers/turnstile';
 import { t } from '../i18n';
@@ -366,6 +368,8 @@ export async function requestScene(
       };
       if (turnstileToken) {
         init.headers = { [TURNSTILE_HEADER]: turnstileToken };
+      } else if (getTurnstileSiteKey()) {
+        init.headers = { [TURNSTILE_ERROR_HEADER]: getTurnstileError() || 'none' };
       }
       const response = await doFetch(`${baseUrl}/api/v1/scene`, init);
       return { kind: 'response', response };

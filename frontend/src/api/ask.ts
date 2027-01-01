@@ -9,7 +9,9 @@
 import type { DiagramScene } from '../core/scene';
 import {
   getTurnstileSiteKey,
+  getTurnstileError,
   getTurnstileToken,
+  TURNSTILE_ERROR_HEADER,
   TURNSTILE_HEADER,
 } from '../drivers/turnstile';
 import { parseRetryAfter } from './scene';
@@ -169,6 +171,8 @@ export async function requestAsk(
     };
     if (turnstileToken) {
       headers[TURNSTILE_HEADER] = turnstileToken;
+    } else if (getTurnstileSiteKey()) {
+      headers[TURNSTILE_ERROR_HEADER] = getTurnstileError() || 'none';
     }
     const response = await doFetch(`${baseUrl}/api/v1/ask`, {
       method: 'POST',

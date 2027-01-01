@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from typing import Annotated, Any
 
 import httpx
@@ -59,6 +60,8 @@ async def verify_turnstile(
 
     token = (request.headers.get(TURNSTILE_HEADER) or "").strip()
     if not token:
+        reason = re.sub(r"[^A-Za-z0-9_-]", "", request.headers.get("X-Turnstile-Error", ""))[:24]
+        logger.info("Turnstile token missing (client reason: %s)", reason or "none")
         raise HTTPException(status_code=403, detail=TURNSTILE_REJECT_DETAIL)
 
     client_ip = request_client_key(request)
@@ -66,7 +69,8 @@ async def verify_turnstile(
         "secret": secret,
         "response": token,
     }
-    if client_ip and client_ip != "unknown":
+    # IPv6 clients are keyed by their /64 block, which is not an address Cloudflare accepts.
+    if client_ip and client_ip != "unknown" and "/" not in client_ip:
         payload["remoteip"] = client_ip
 
     try:

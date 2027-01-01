@@ -56,6 +56,12 @@ export function WakeIntro({ drivers, greetingHeard, onDone }: WakeIntroProps): J
     skipRef.current?.focus();
   }, []);
 
+  // Music under the intro only; it fades when the intro ends or is skipped.
+  useEffect(() => {
+    drivers.audio.playTheme?.();
+    return () => drivers.audio.stopTheme?.();
+  }, [drivers]);
+
   useEffect(() => {
     const controller = createIntroController({
       drivers,

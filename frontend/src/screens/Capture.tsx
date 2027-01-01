@@ -31,6 +31,7 @@ declare module 'react' {
 import { loadSample, type SampleId, type SceneMode } from '../api/scene';
 import { warmBackend, warmBackendOncePerSession } from '../api/health';
 import { isSpookyActive } from '../config/features';
+import { warmTurnstile } from '../drivers/turnstile';
 import { hostFlows } from '../flow/host';
 import { AccessibleButton } from '../components/AccessibleButton';
 import { LabLoading } from '../components/loading/LabLoading';
@@ -126,6 +127,7 @@ export function Capture({
 
   useEffect(() => {
     void warmBackendOncePerSession();
+    warmTurnstile();
     takeButton.current?.focus();
     const controller = new AbortController();
     lifetime.current = controller;
@@ -274,7 +276,7 @@ export function Capture({
     }
     if (!useFileCameraRef.current && isLiveCameraAvailable()) {
       void warmBackend();
-      setCaptureActive(true);
+      setCaptureActive(true); // an app update must not reload the page mid-shot
       setCameraOpen(true);
       return;
     }
@@ -295,6 +297,7 @@ export function Capture({
   };
 
   const handleLiveCancel = (): void => {
+    setCaptureActive(false);
     closeCamera();
     say(t('capture.cancelled'));
   };

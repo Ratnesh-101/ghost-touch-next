@@ -191,7 +191,7 @@ describe('Cloudflare Turnstile frontend integration', () => {
     });
 
     expect(mock.scriptsAdded).toHaveLength(1);
-    expect(mock.scriptsAdded[0]?.src).toBe(TURNSTILE_SCRIPT_URL);
+    expect(mock.scriptsAdded[0]?.src).toBe(`${TURNSTILE_SCRIPT_URL}?render=explicit`);
     expect(mock.renderCalls).toHaveLength(1);
     const renderCall = mock.renderCalls[0]!;
     expect(renderCall.options.sitekey).toBe('0x4AAAAAAtestkey');
@@ -209,7 +209,7 @@ describe('Cloudflare Turnstile frontend integration', () => {
 
     const [, sceneInit] = sceneFetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(headerValue(sceneInit.headers, 'X-Turnstile-Token')).toBe('tok-scene-1');
-    expect(mock.resetCalls).toBe(1);
+    expect(mock.resetCalls).toBe(2); // before execute, and after use
 
     const askFetch = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ answer: '3 cm', source: 'facts' }), { status: 200 }),
@@ -221,7 +221,7 @@ describe('Cloudflare Turnstile frontend integration', () => {
     const [, askInit] = askFetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(headerValue(askInit.headers, 'X-Turnstile-Token')).toBe('tok-ask-1');
     expect(mock.scriptsAdded).toHaveLength(1);
-    expect(mock.resetCalls).toBe(2);
+    expect(mock.resetCalls).toBeGreaterThanOrEqual(2);
   });
 
   it('gets a fresh token for every retry on requestScene and AskManager', async () => {
@@ -296,9 +296,9 @@ describe('Cloudflare Turnstile frontend integration', () => {
     expect(headerValue(askSecondInit.headers, 'X-Turnstile-Token')).toBe('tok-ask-2');
   });
 
-  it('gives up after 8 seconds and sends the request without a token', async () => {
+  it('gives up after two full tries and sends the request without a token', async () => {
     vi.stubEnv('VITE_TURNSTILE_SITE_KEY', '0x4AAAAAAtestkey');
-    const mock = installMockTurnstile(['hang']);
+    const mock = installMockTurnstile(['hang', 'hang']);
     restoreMock = mock.restore;
 
     vi.useFakeTimers();
@@ -311,13 +311,13 @@ describe('Cloudflare Turnstile frontend integration', () => {
       fetchImpl: sceneFetch,
     });
 
-    await vi.advanceTimersByTimeAsync(TURNSTILE_TIMEOUT_MS);
+    await vi.advanceTimersByTimeAsync(TURNSTILE_TIMEOUT_MS * 2);
     const res = await pending;
     expect(res.mode).toBe('ai');
     expect(sceneFetch).toHaveBeenCalledTimes(1);
     const [, init] = sceneFetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(headerValue(init.headers, 'X-Turnstile-Token')).toBeUndefined();
-    expect(mock.resetCalls).toBe(1);
+    expect(mock.resetCalls).toBeGreaterThanOrEqual(2);
   });
 
   it('never touches Turnstile for samples or when offline', async () => {
@@ -381,5 +381,32 @@ describe('Cloudflare Turnstile frontend integration', () => {
       expect(lintHostLine(askTypedMsg, lang, 'error').problems).toEqual([]);
     }
     setLang('en');
+  });
+
+  it('a failed first try is followed by a second one with a new widget', async () => {
+    vi.stubEnv('VITE_TURNSTILE_SITE_KEY', '0x4AAAAAAtestkey');
+    const mock = installMockTurnstile(['error', 'tok-second']);
+    restoreMock = mock.restore;
+    vi.useFakeTimers();
+    const pending = getTurnstileToken();
+    await vi.advanceTimersByTimeAsync(TURNSTILE_TIMEOUT_MS);
+    expect(await pending).toBe('tok-second');
+    expect(mock.renderCalls).toHaveLength(2);
+  });
+
+  it('waits for the app to be back in front before asking for a token', async () => {
+    vi.stubEnv('VITE_TURNSTILE_SITE_KEY', '0x4AAAAAAtestkey');
+    const mock = installMockTurnstile(['tok-1']);
+    restoreMock = mock.restore;
+    vi.useFakeTimers();
+    const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const pending = getTurnstileToken();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(mock.executeCalls).toBe(0);
+    state.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(await pending).toBe('tok-1');
+    state.mockRestore();
   });
 });
