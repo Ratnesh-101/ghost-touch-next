@@ -47,6 +47,15 @@ const defaultReload = (): void => {
   }
 };
 
+/** With site data blocked, merely reading `sessionStorage` throws; that must not stop the app. */
+function browserSessionStorage(): StorageLike | null {
+  try {
+    return typeof sessionStorage !== 'undefined' ? sessionStorage : null;
+  } catch {
+    return null;
+  }
+}
+
 export function createUpdateWatcher(options: UpdateWatcherOptions = {}): UpdateWatcher {
   const sw: ServiceWorkerContainerLike | null =
     options.sw !== undefined
@@ -58,9 +67,7 @@ export function createUpdateWatcher(options: UpdateWatcherOptions = {}): UpdateW
   const storage: StorageLike | null =
     options.storage !== undefined
       ? options.storage
-      : typeof sessionStorage !== 'undefined'
-        ? sessionStorage
-        : null;
+      : browserSessionStorage();
 
   const reload: () => void = options.reload ?? defaultReload;
 

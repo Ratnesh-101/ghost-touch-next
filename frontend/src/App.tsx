@@ -42,6 +42,7 @@ import {
   TEACH_HASH,
 } from './drivers/hashRoute';
 import {
+  hasScreenEntry,
   leaveBuildEntry,
   leaveCaptureEntry,
   leaveCorrectAndExploreEntries,
@@ -53,6 +54,7 @@ import {
   leaveTeachAndExploreEntries,
   onCaptureBack,
   onCorrectBack,
+  onRestoredGateBack,
   onReviseBack,
   onSavedBack,
   pushCaptureEntry,
@@ -393,7 +395,8 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
     }
     if (currentHash === '' || currentHash === '#') {
       const storedShareHash = readPendingShareHash();
-      if (storedShareHash) {
+      // A reload or a restored tab keeps its history entry's state; a fresh visit has none.
+      if (storedShareHash && hasScreenEntry()) {
         const storedResolution = resolveShareRoute(storedShareHash, isShareEnvOn(), {
           honest: true,
         });
@@ -403,8 +406,8 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
             resolution: storedResolution,
           };
         }
-        clearPendingShareHash();
       }
+      clearPendingShareHash();
     }
     if (takeInterruptedCapture()) {
       markIntroPlayedThisLaunch();
@@ -645,9 +648,6 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
             ? 'explore'
             : null;
       if (leaving !== null) {
-        if (fromShare) {
-          clearPendingShareHash();
-        }
         const hasScene = Boolean(lastExploreScene.current);
         const step = leaveByBack(leaving, {
           dirty: teachDirty.current,
@@ -710,7 +710,21 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
     }
   }, [hash, drivers, currentLang]);
 
+  // Any screen outside the shared diagram's own flow means the user has left it, by whatever route.
   useEffect(() => {
+    if (!['shareGate', 'explore', 'correct', 'teach', 'shareError'].includes(view.screen)) {
+      clearPendingShareHash();
+    }
+  }, [view.screen]);
+
+  useEffect(() => {
+    // A gate restored by a reload has no hash, so Back fires no hashchange: handle the pop here.
+    if (view.screen === 'shareGate' && readHash() === '') {
+      return onRestoredGateBack(() => {
+        drivers.speech.speak(t('host.start.next'), LANG_BCP47[getLang()]);
+        setView({ screen: 'start' });
+      });
+    }
     if (view.screen === 'capture') {
       pushCaptureEntry();
       return onCaptureBack(() => {
@@ -816,7 +830,6 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
 
   // After Start, the vibration warning (if any) was already spoken by the tap.
   const openCapture = (): void => {
-    clearPendingShareHash();
     setView({ screen: 'capture', announced: capturePrompt(drivers.haptics.supported) });
   };
 
@@ -935,7 +948,6 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
     source?: 'camera' | 'file' | 'sample',
     rawReason?: RawReason,
   ): void => {
-    clearPendingShareHash();
     updatePhotoUrl(photo ?? null);
     lastExploreScene.current = scene;
     lastSavedDiagramId.current = null;
@@ -962,7 +974,6 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
     if ((view.screen === 'explore' && view.fromShare) || view.screen === 'shareGate') {
       lastProcessedHash.current = '';
       clearHash();
-      clearPendingShareHash();
       const announced = t('host.start.next');
       drivers.speech.speak(announced, LANG_BCP47[currentLang]);
       setView({ screen: 'start' });
@@ -979,7 +990,6 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
     if (view.screen === 'explore' && view.fromShare) {
       lastProcessedHash.current = '';
       clearHash();
-      clearPendingShareHash();
     }
     const announced = t('host.capture.next');
     drivers.speech.speak(announced, LANG_BCP47[currentLang]);
@@ -988,7 +998,6 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
 
   const handleGoToStart = (): void => {
     clearHash();
-    clearPendingShareHash();
     // Task 98 / G2: if the app cold-loaded on shareError, speak the error on the first gesture
     // (Chrome blocks speech synthesis before a user gesture; the mount-time speak may have been
     // silent). We use coldLoadSpeechRef to fire only once and avoid a double-speak loop.
@@ -1060,6 +1069,8 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
   const handleSaveCorrect = (scene: DiagramScene, notice?: string): void => {
     if (viewRef.current.screen !== 'correct') return;
     correctDirty.current = false;
+    // The corrected diagram is in Saved; a reload must not bring back the uncorrected one.
+    clearPendingShareHash();
     leaveCorrectEntry();
     const { ink_check: _inkCheck, ...cleanedScene } = scene as DiagramScene & {
       ink_check?: unknown;
@@ -1125,7 +1136,6 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
   };
 
   const handleSavedOpen = (scene: DiagramScene, title: string, id?: string): void => {
-    clearPendingShareHash();
     replaceSavedEntryWithExplore();
     updatePhotoUrl(null);
     lastExploreScene.current = scene;

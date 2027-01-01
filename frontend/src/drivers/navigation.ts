@@ -5,6 +5,7 @@
  * Browser APIs (history.pushState, history.replaceState, window.addEventListener('popstate'))
  * live here per tech.md (browser APIs only in drivers/).
  */
+import { parseResultHash, parseShareHash } from './hashRoute';
 
 export interface NavigationDriver {
   pushExploreEntry(): void;
@@ -113,12 +114,31 @@ export function onBack(handler: () => void): () => void {
       return;
     }
     explorePushed = false;
+    // Opening a `#s=` or `#r=` link in this tab also fires popstate. App and Root own those routes;
+    // treating it as Back would clear the hash and lose the new link.
+    const hash = window.location?.hash ?? '';
+    if (parseShareHash(hash) !== null || parseResultHash(hash) !== null) return;
     handler();
   };
   window.addEventListener('popstate', listener);
   return () => {
     window.removeEventListener('popstate', listener);
   };
+}
+
+/** True when the current history entry was made by one of our screens (it survives a reload). */
+export function hasScreenEntry(): boolean {
+  return typeof window !== 'undefined' && typeof window.history?.state?.screen === 'string';
+}
+
+/** Back on a share gate restored by a reload. Ignores navigations to another hash route. */
+export function onRestoredGateBack(handler: () => void): () => void {
+  if (typeof window === 'undefined') return () => undefined;
+  const listener = (): void => {
+    if ((window.location?.hash ?? '') === '') handler();
+  };
+  window.addEventListener('popstate', listener);
+  return () => window.removeEventListener('popstate', listener);
 }
 
 /**
