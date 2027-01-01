@@ -61,6 +61,13 @@ function makeFakeRecorder(mimeType = 'audio/wav'): MediaRecorderLike & {
   return rec;
 }
 
+/** A driver in Brave's state: a recogniser exists but has already failed with "network". */
+function braveDriver(host: ConstructorParameters<typeof WebSpeechDriver>[0]): WebSpeechDriver {
+  const driver = new WebSpeechDriver({ createRecognition: () => { throw new Error('not used'); }, ...host });
+  (driver as unknown as { useRecorderFallback: boolean }).useRecorderFallback = true;
+  return driver;
+}
+
 describe('wav 16 kHz mono encoding', () => {
   it('mixes stereo to mono and encodes a 16 kHz 16-bit PCM RIFF/WAVE header', () => {
     const left = new Float32Array(480).fill(0.5);
@@ -104,13 +111,13 @@ describe('WebSpeechDriver Brave recording fallback', () => {
     vi.useRealTimers();
   });
 
-  it('reports canListen=true when recognition is absent but MediaRecorder + getUserMedia exist', () => {
+  it('does not record in a browser with no recogniser: canListen=false, so the typing box shows', () => {
     const { stream } = makeFakeStream();
     const driver = new WebSpeechDriver({
       getUserMedia: vi.fn().mockResolvedValue(stream),
       createMediaRecorder: () => makeFakeRecorder(),
     });
-    expect(driver.canListen).toBe(true);
+    expect(driver.canListen).toBe(false);
   });
 
   it('falls back to recording on recognition "network" error, converts to 16k WAV, and stays in recorder mode', async () => {
@@ -185,7 +192,7 @@ describe('WebSpeechDriver Brave recording fallback', () => {
     const transcribeAudio = vi.fn().mockResolvedValue('next peak');
     let sampleVal = 0.05; // loud speech
 
-    const driver = new WebSpeechDriver({
+    const driver = braveDriver({
       getUserMedia: vi.fn().mockResolvedValue(stream),
       createMediaRecorder: () => recorder,
       createAudioContext: () => ({
@@ -253,7 +260,7 @@ describe('WebSpeechDriver Brave recording fallback', () => {
 
     // 1. cancelListen
     const c1 = makeHost();
-    const d1 = new WebSpeechDriver(c1.host);
+    const d1 = braveDriver(c1.host);
     const p1 = d1.listen();
     await vi.advanceTimersByTimeAsync(0);
     d1.cancelListen();
@@ -262,7 +269,7 @@ describe('WebSpeechDriver Brave recording fallback', () => {
 
     // 2. pagehide
     const c2 = makeHost();
-    const d2 = new WebSpeechDriver(c2.host);
+    const d2 = braveDriver(c2.host);
     const p2 = d2.listen();
     await vi.advanceTimersByTimeAsync(0);
     windowListeners.get('pagehide')?.({});
@@ -271,7 +278,7 @@ describe('WebSpeechDriver Brave recording fallback', () => {
 
     // 3. visibilitychange hidden
     const c3 = makeHost();
-    const d3 = new WebSpeechDriver(c3.host);
+    const d3 = braveDriver(c3.host);
     const p3 = d3.listen();
     await vi.advanceTimersByTimeAsync(0);
     hidden = true;
@@ -281,7 +288,7 @@ describe('WebSpeechDriver Brave recording fallback', () => {
 
     // 4. double-tap (second listen cancels first and releases first mic)
     const c4 = makeHost();
-    const d4 = new WebSpeechDriver(c4.host);
+    const d4 = braveDriver(c4.host);
     const first = d4.listen();
     await vi.advanceTimersByTimeAsync(0);
     const second = d4.listen();
@@ -295,7 +302,7 @@ describe('WebSpeechDriver Brave recording fallback', () => {
     for (const failure of ['not-found', 'network'] as const) {
       const { stream } = makeFakeStream();
       const recorder = makeFakeRecorder('audio/wav');
-      const driver = new WebSpeechDriver({
+      const driver = braveDriver({
         getUserMedia: vi.fn().mockResolvedValue(stream),
         createMediaRecorder: () => recorder,
         transcribeAudio: vi.fn().mockRejectedValue(new TranscribeRequestError(failure)),
@@ -339,7 +346,7 @@ describe('WebSpeechDriver Brave recording fallback', () => {
       }),
     };
 
-    const driver = new WebSpeechDriver({
+    const driver = braveDriver({
       getUserMedia: vi.fn().mockResolvedValue(stream),
       createMediaRecorder: () => recorder,
       transcribeAudio: vi.fn().mockResolvedValue('Point A'),
@@ -357,7 +364,7 @@ describe('WebSpeechDriver Brave recording fallback', () => {
 
   it('enforces deadlines when getUserMedia, decodeAudioData, or upload/turnstile hangs', async () => {
     // 1. getUserMedia hangs -> rejects with timeout
-    const hangingGumDriver = new WebSpeechDriver({
+    const hangingGumDriver = braveDriver({
       getUserMedia: vi.fn(() => new Promise<MediaStreamLike>(() => {})),
       createMediaRecorder: () => makeFakeRecorder(),
     });
@@ -369,7 +376,7 @@ describe('WebSpeechDriver Brave recording fallback', () => {
     // 2. decodeAudioData hangs after recording stops -> rejects with unavailable and stops tracks
     const s1 = makeFakeStream();
     const r1 = makeFakeRecorder('audio/webm');
-    const hangingDecodeDriver = new WebSpeechDriver({
+    const hangingDecodeDriver = braveDriver({
       getUserMedia: vi.fn().mockResolvedValue(s1.stream),
       createMediaRecorder: () => r1,
       createAudioContext: () => ({
@@ -391,7 +398,7 @@ describe('WebSpeechDriver Brave recording fallback', () => {
     const s2 = makeFakeStream();
     const r2 = makeFakeRecorder('audio/wav');
     let receivedSignal: AbortSignal | undefined;
-    const hangingUploadDriver = new WebSpeechDriver({
+    const hangingUploadDriver = braveDriver({
       getUserMedia: vi.fn().mockResolvedValue(s2.stream),
       createMediaRecorder: () => r2,
       transcribeAudio: vi.fn((_blob, _lang, signal) => {
@@ -435,7 +442,7 @@ describe('WebSpeechDriver Brave recording fallback', () => {
     );
     const transcribeAudio = vi.fn().mockResolvedValue('callback decoded');
 
-    const driver = new WebSpeechDriver({
+    const driver = braveDriver({
       getUserMedia: vi.fn().mockResolvedValue(stream),
       createMediaRecorder: () => recorder,
       createAudioContext: () => ({

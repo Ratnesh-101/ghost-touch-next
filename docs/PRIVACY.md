@@ -13,7 +13,7 @@ Ghost Touch is an open-source assistive web application designed to help blind a
 - **Photos Go to AI Providers for Processing:** When a student takes or selects a photo of a diagram, that photo is sent to our backend server and then to an AI vision service (Google Gemini, OpenAI, or Nebius Token Factory) to convert lines and shapes into coordinate data.
 - **Photos Are Not Kept on Our Servers:** Photos are not stored; a large upload may pass through a temporary file that is deleted when the request ends. It temporarily caches the resulting line/point coordinate data in memory for up to 6 hours to save processing quota on repeated scans; the photo itself is discarded after processing.
 - **Saved Diagrams Stay on the Phone:** Diagrams that students choose to save are stored exclusively in the phone browser's local database (IndexedDB). They are never synced or uploaded to our server.
-- **Voice Questions:** When a student speaks a question using the microphone, Android Chrome's built-in speech recognition transcribes the audio. The browser vendor (Google) may process this audio according to their own platform privacy policies. When browser speech recognition is unavailable or fails with a network error (such as in Brave), Ghost Touch records a short audio clip (16 kHz mono WAV, up to 6 seconds / 512 KB) and sends it to our backend (`POST /api/v1/transcribe`), which forwards it to Google Gemini for transcription. Neither the audio clip nor the transcript is stored or logged.
+- **Voice Questions:** When a student speaks a question using the microphone, Android Chrome's built-in speech recognition transcribes the audio. The browser vendor (Google) may process this audio according to their own platform privacy policies. When browser speech recognition fails with a network error (such as in Brave), Ghost Touch records a short audio clip (16 kHz mono WAV, up to 6 seconds / 512 KB) and sends it to our backend (`POST /api/v1/transcribe`), which forwards it to Google Gemini for transcription. Neither the audio clip nor the transcript is stored or logged.
 - **Teacher Shared Diagrams:** Diagrams shared by teachers are compressed directly into the URL web address (the `#` fragment). Opening a shared diagram requires zero communication with our backend server.
 
 ---
@@ -21,7 +21,7 @@ Ghost Touch is an open-source assistive web application designed to help blind a
 ## 2. In-App Notice (3-Sentence Version)
 
 ### English
-Ghost Touch sends diagram photos and questions to our backend and AI vision providers (Google Gemini, OpenAI, or Nebius) to turn them into touchable outlines. We do not store your photos or create user accounts, and your saved diagrams and settings remain strictly on your device. When using voice input, your browser's speech service (such as Google on Chrome) transcribes your speech, or — when that is unavailable, such as in Brave — a short audio clip is sent to our backend and Google Gemini for transcription and immediately discarded.
+Ghost Touch sends diagram photos and questions to our backend and AI vision providers (Google Gemini, OpenAI, or Nebius) to turn them into touchable outlines. We do not store your photos or create user accounts, and your saved diagrams and settings remain strictly on your device. When using voice input, your browser's speech service (such as Google on Chrome) transcribes your speech, or — when that service cannot be reached, such as in Brave — a short audio clip is sent to our backend and Google Gemini for transcription and immediately discarded.
 
 ### Hindi
 > [!NOTE]
@@ -45,7 +45,7 @@ The table below summarizes every category of data handled by Ghost Touch, where 
 |---|---|---|---|---|---|
 | **Camera Photos / Uploaded Images** | Phone Camera / File Picker | Yes | FastAPI Backend & Vision Providers (Gemini / OpenAI / Nebius) | **No** (only coordinate scene cached in RAM; image bytes discarded) | In browser RAM during active session (`blob:` URL); revoked on navigation |
 | **Questions (Ask Feature)** | Microphone / On-Screen Keyboard | Yes | FastAPI Backend & LLM Completion Providers | **No** (only question character length logged; text discarded) | In React state during question; discarded when answered |
-| **Raw Voice Audio** | Microphone | Yes | Browser vendor's speech service (e.g. Google on Chrome), or Backend + Google Gemini (`POST /api/v1/transcribe`) when browser recognition is unavailable (e.g. Brave) | **No** (processed in memory; neither audio nor transcript is stored or logged) | Not stored by Ghost Touch |
+| **Raw Voice Audio** | Microphone | Yes | Browser vendor's speech service (e.g. Google on Chrome), or Backend + Google Gemini (`POST /api/v1/transcribe`) when browser recognition cannot reach its service (e.g. Brave) | **No** (processed in memory; neither audio nor transcript is stored or logged) | Not stored by Ghost Touch |
 | **Saved Diagrams** | Tactile Explore Screen | **No** | None | **No** | Browser IndexedDB (`ghost-touch` DB, max 20 diagrams) |
 | **User Settings (Language, Speed, Flags)** | Lab Settings Modal | **No** | None | **No** | Browser `localStorage` |
 | **Teacher Shared Links** | Teacher Editor Screen | **No** | None (encoded into client-side URL `#s=...` hash) | **No** (URL fragment is never transmitted over HTTP) | In browser URL bar and browser history |

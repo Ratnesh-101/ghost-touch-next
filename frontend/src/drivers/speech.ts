@@ -463,7 +463,9 @@ export class WebSpeechDriver implements SpeechDriver {
   }
 
   get canListen(): boolean {
-    return this.host.createRecognition !== undefined || this.canRecord;
+    // Recording only stands in for a recogniser that exists and cannot reach its service (Brave).
+    // A browser with none keeps the typing box up front.
+    return this.host.createRecognition !== undefined;
   }
 
   getRate(): SpeechRateSetting {
@@ -676,7 +678,10 @@ export class WebSpeechDriver implements SpeechDriver {
     this.cancelActive?.('failed', true);
 
     const { createRecognition } = this.host;
-    if (this.useRecorderFallback || createRecognition === undefined) {
+    if (createRecognition === undefined) {
+      return Promise.reject(new ListenError('unsupported'));
+    }
+    if (this.useRecorderFallback) {
       if (this.canRecord) {
         return this.listenWithRecorder(lang);
       }
