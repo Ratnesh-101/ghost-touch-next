@@ -192,7 +192,12 @@ export class WebAudioDriver implements AudioDriver {
   private activeToneLevel = 1;
   private activeGuideHz: number | null = null;
   private activeGuidePan = 0;
-  private theme: GainLike | undefined;
+  private theme:
+    | {
+        master: GainLike;
+        nodes: Array<{ osc: OscillatorLike; gain: GainLike }>;
+      }
+    | undefined;
   private earconRestoreAt: number | null = null;
   private earconEndAt: number | null = null;
   private listenersAttached = false;
@@ -575,7 +580,8 @@ export class WebAudioDriver implements AudioDriver {
     const master = ctx.createGain();
     master.gain.value = 1;
     master.connect(ctx.destination);
-    this.theme = master;
+    const nodes: Array<{ osc: OscillatorLike; gain: GainLike }> = [];
+    this.theme = { master, nodes };
     const t0 = ctx.currentTime;
     for (const [hz, start, length, level, type] of THEME_NOTES) {
       const osc = ctx.createOscillator();
@@ -590,17 +596,51 @@ export class WebAudioDriver implements AudioDriver {
       osc.start(t0 + start);
       osc.stop(t0 + start + length + 2);
       osc.onended = () => {
-        osc.disconnect?.();
-        gain.disconnect?.();
+        try {
+          osc.disconnect?.();
+        } catch {
+          // Ignore
+        }
+        try {
+          gain.disconnect?.();
+        } catch {
+          // Ignore
+        }
       };
+      nodes.push({ osc, gain });
     }
   }
 
   stopTheme(): void {
-    const master = this.theme;
-    if (master === undefined || this.ctx === undefined) return;
+    const theme = this.theme;
+    if (theme === undefined || this.ctx === undefined) return;
     this.theme = undefined;
-    master.gain.setTargetAtTime(0, this.ctx.currentTime, 0.12);
+    const now = this.ctx.currentTime;
+    theme.master.gain.cancelScheduledValues?.(now);
+    theme.master.gain.setTargetAtTime(0, now, 0.12);
+    for (const { osc, gain } of theme.nodes) {
+      osc.onended = null;
+      try {
+        osc.stop(now);
+      } catch {
+        // Ignore if already stopped or not started
+      }
+      try {
+        osc.disconnect?.();
+      } catch {
+        // Ignore
+      }
+      try {
+        gain.disconnect?.();
+      } catch {
+        // Ignore
+      }
+    }
+    try {
+      theme.master.disconnect?.();
+    } catch {
+      // Ignore
+    }
   }
 
   playSting(kind: 'creak' | 'swell'): void {

@@ -437,6 +437,46 @@ describe('T121: Explore logo goes Home', () => {
     expect(speak.mock.calls[0]?.[0]).toBe(t('host.capture.next'));
   });
 
+  it('7b. Shared-link Explore -> on-screen Back lands on Start and does not return to ShareGate', async () => {
+    vi.stubEnv('VITE_FEATURE_SHARE', '1');
+    const encoded = encodeShare({
+      v: 1,
+      scene: triangle,
+      verifiedBy: 'Teacher',
+      note: '',
+      verifiedAt: '2026-12-04T00:00:00.000Z',
+    });
+    window.location.hash = `#s=${encoded}`;
+
+    const { drivers } = makeFakeDrivers();
+    act(() => {
+      root.render(<App drivers={drivers} />);
+    });
+
+    const openBtn = container.querySelector<HTMLButtonElement>('.gt-share-gate__open-btn')!;
+    act(() => {
+      openBtn.click();
+    });
+    expect(container.querySelector('.gt-explore')).not.toBeNull();
+
+    const backBtn = container.querySelector<HTMLButtonElement>('.gt-explore__back')!;
+    act(() => {
+      backBtn.click();
+    });
+
+    const { setImmediate: nextImmediate } = globalThis as unknown as {
+      setImmediate: (cb: () => void) => void;
+    };
+    for (let i = 0; i < 3; i++) await new Promise<void>((r) => nextImmediate(r));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    expect(container.querySelector('.gt-share-gate')).toBeNull();
+    expect(container.querySelector('.gt-start-surface')).not.toBeNull();
+    expect(window.location.hash).toBe('');
+  });
+
   it('8. Build Feel with >=1 pin: confirm false stays in Feel; confirm true -> Capture, history.go(-2) once, one host.capture.next', () => {
     vi.stubEnv('VITE_FEATURE_INTRO', '0');
     const { drivers, speak } = makeFakeDrivers();

@@ -566,4 +566,85 @@ describe('T124: Brand logo at the top left on every screen', () => {
     expect(span).not.toBeNull();
     expect(span.getAttribute('aria-hidden')).toBe('true');
   });
+
+  it('11. Teach Home pops Teach (and Explore when opened from Explore) so one Back on Capture reaches Start', async () => {
+    vi.stubEnv('VITE_FEATURE_INTRO', '0');
+    vi.stubEnv('VITE_FEATURE_SHARE', '1');
+    setStoredTeacherSetting(true);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve(triangle),
+        }),
+      ),
+    );
+
+    const { drivers } = makeFakeDrivers();
+
+    act(() => {
+      root.render(<App drivers={drivers} />);
+    });
+
+    // Case A: Start -> Capture -> Sample -> Explore -> #/teach -> Home
+    act(() => {
+      container.querySelector<HTMLButtonElement>('.gt-start-surface')!.click();
+    });
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('.gt-capture__sample-btn--triangle')!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(window.history.state).toEqual({ screen: 'explore' });
+
+    await act(async () => {
+      window.location.hash = '#/teach';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(container.querySelector('.gt-teach')).not.toBeNull();
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-testid="home-logo"]')!.click();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(container.querySelector('.gt-capture')).not.toBeNull();
+    expect(window.history.state).toEqual({ screen: 'capture' });
+
+    // One Back press from Capture must return cleanly to Start at the base history entry (state === null)
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(container.querySelector('.gt-start-surface')).not.toBeNull();
+    expect(window.history.state).toBeNull();
+
+    // Case B: Start -> Capture -> #/teach -> Home (no Explore in between)
+    act(() => {
+      container.querySelector<HTMLButtonElement>('.gt-start-surface')!.click();
+    });
+    expect(window.history.state).toEqual({ screen: 'capture' });
+
+    await act(async () => {
+      window.location.hash = '#/teach';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(container.querySelector('.gt-teach')).not.toBeNull();
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-testid="home-logo"]')!.click();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(container.querySelector('.gt-capture')).not.toBeNull();
+    expect(window.history.state).toEqual({ screen: 'capture' });
+
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(container.querySelector('.gt-start-surface')).not.toBeNull();
+    expect(window.history.state).toBeNull();
+  });
 });

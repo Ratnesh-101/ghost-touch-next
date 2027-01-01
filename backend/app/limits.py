@@ -32,6 +32,7 @@ RATE_WINDOW_SECONDS = 60.0
 DEFAULT_ASK_PER_MINUTE = 40
 DEFAULT_SCENE_PER_MINUTE = 20
 DEFAULT_VALIDATE_PER_MINUTE = 40
+DEFAULT_TRANSCRIBE_PER_MINUTE = 12
 
 
 # Sweep for expired clients at most this often (and always once the table is large).
@@ -386,7 +387,9 @@ def default_rate_limits() -> dict[str, int]:
         "/api/v1/ask": _int_env("RATE_LIMIT_ASK_PER_MIN", DEFAULT_ASK_PER_MINUTE),
         "/api/v1/scene": _int_env("RATE_LIMIT_SCENE_PER_MIN", DEFAULT_SCENE_PER_MINUTE),
         "/api/v1/validate": _int_env("RATE_LIMIT_VALIDATE_PER_MIN", DEFAULT_VALIDATE_PER_MINUTE),
-        "/api/v1/transcribe": _int_env("RATE_LIMIT_TRANSCRIBE_PER_MIN", DEFAULT_ASK_PER_MINUTE),
+        "/api/v1/transcribe": _int_env(
+            "RATE_LIMIT_TRANSCRIBE_PER_MIN", DEFAULT_TRANSCRIBE_PER_MINUTE
+        ),
     }
 
 

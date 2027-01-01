@@ -142,15 +142,21 @@ describe('T127: Photo pick reload guard and recovery', () => {
       expect(container.querySelector('.gt-capture')).not.toBeNull();
 
       setCaptureActive(true);
+      const speakSpy = speechSynthesis.speak as unknown as ReturnType<typeof vi.fn>;
+      speakSpy.mockClear();
       expect(updateCallback).not.toBeNull();
       await act(async () => {
         updateCallback!();
       });
+      const spokenTexts = speakSpy.mock.calls.map((c) => (c[0] as MockUtterance).text);
+      expect(spokenTexts).not.toContain(t('app.updatedReloading'));
 
       await act(async () => {
         vi.advanceTimersByTime(10_000);
       });
       expect(reloadMock).not.toHaveBeenCalled();
+      const spokenWhileActive = speakSpy.mock.calls.map((c) => (c[0] as MockUtterance).text);
+      expect(spokenWhileActive).not.toContain(t('app.updatedReloading'));
 
       setCaptureActive(false);
       await act(async () => {

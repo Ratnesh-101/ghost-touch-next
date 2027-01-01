@@ -57,13 +57,20 @@ export interface TurnstileTokenOptions {
   siteKey?: string;
 }
 
+interface TokenRunResult {
+  token: string | null;
+  interactiveTimedOut: boolean;
+}
+
 interface PendingRun {
-  resolve: (token: string | null) => void;
+  resolve: (result: TokenRunResult) => void;
   settled: boolean;
   timer: ReturnType<typeof setTimeout> | null;
   cleanupAbort: (() => void) | null;
   api: TurnstileApi;
   target: string | HTMLElement;
+  interactive: boolean;
+  interactiveTimedOut: boolean;
 }
 
 let scriptPromise: Promise<TurnstileApi | null> | null = null;
@@ -73,6 +80,35 @@ let widgetId: string | undefined;
 let renderedSiteKey: string | null = null;
 let activeRun: PendingRun | null = null;
 let tokenQueue: Promise<void> = Promise.resolve();
+let interactiveActive = false;
+const interactiveListeners = new Set<(active: boolean) => void>();
+
+function setInteractiveActive(active: boolean): void {
+  if (interactiveActive === active) return;
+  interactiveActive = active;
+  for (const listener of interactiveListeners) {
+    try {
+      listener(active);
+    } catch {
+      // ignore listener errors
+    }
+  }
+}
+
+/** True while Cloudflare is showing an interactive check and waiting for the person to act. */
+export function isTurnstileInteractive(): boolean {
+  return interactiveActive;
+}
+
+/** Subscribe to Turnstile interactive check state transitions. */
+export function subscribeTurnstileInteractive(
+  listener: (active: boolean) => void,
+): () => void {
+  interactiveListeners.add(listener);
+  return () => {
+    interactiveListeners.delete(listener);
+  };
+}
 
 /** Read configured Turnstile site key dynamically, or null when disabled. */
 export function getTurnstileSiteKey(): string | null {
@@ -120,6 +156,9 @@ function finishActiveRun(token: string | null): void {
     run.cleanupAbort();
     run.cleanupAbort = null;
   }
+  if (run.interactive) {
+    setInteractiveActive(false);
+  }
   if (liveEl) {
     liveEl.textContent = '';
   }
@@ -130,7 +169,7 @@ function finishActiveRun(token: string | null): void {
     // Ignore reset errors if widget was torn down.
   }
 
-  run.resolve(token);
+  run.resolve({ token, interactiveTimedOut: run.interactiveTimedOut });
 }
 
 function startScriptLoad(): Promise<TurnstileApi | null> {
@@ -274,6 +313,7 @@ function ensureContainer(): HTMLElement {
 
 function ensureRenderedWidget(api: TurnstileApi, siteKey: string): string | HTMLElement | null {
   const container = ensureContainer();
+  ensureLiveRegion();
   if (renderedSiteKey !== siteKey && widgetId !== undefined) {
     try {
       api.remove?.(widgetId);
@@ -301,11 +341,25 @@ function ensureRenderedWidget(api: TurnstileApi, siteKey: string): string | HTML
         finishActiveRun(null);
       },
       'expired-callback': () => finishActiveRun(null),
-      'timeout-callback': () => finishActiveRun(null),
+      'timeout-callback': () => {
+        if (activeRun?.interactive) {
+          lastError = 'interactive-timeout';
+          activeRun.interactiveTimedOut = true;
+        }
+        finishActiveRun(null);
+      },
       'before-interactive-callback': () => {
         if (!activeRun || activeRun.settled) return;
+        activeRun.interactive = true;
+        setInteractiveActive(true);
         if (activeRun.timer !== null) clearTimeout(activeRun.timer);
-        activeRun.timer = setTimeout(() => finishActiveRun(null), TURNSTILE_INTERACTIVE_MS);
+        activeRun.timer = setTimeout(() => {
+          lastError = 'interactive-timeout';
+          if (activeRun) {
+            activeRun.interactiveTimedOut = true;
+          }
+          finishActiveRun(null);
+        }, TURNSTILE_INTERACTIVE_MS);
         ensureLiveRegion().textContent = t('turnstile.interactive');
       },
     });
@@ -328,12 +382,12 @@ function executeWidget(
   target: string | HTMLElement,
   timeoutMs: number,
   signal?: AbortSignal,
-): Promise<string | null> {
+): Promise<TokenRunResult> {
   if (signal?.aborted) {
-    return Promise.resolve(null);
+    return Promise.resolve({ token: null, interactiveTimedOut: false });
   }
 
-  return new Promise<string | null>((resolve) => {
+  return new Promise<TokenRunResult>((resolve) => {
     const onAbort = (): void => finishActiveRun(null);
     signal?.addEventListener('abort', onAbort, { once: true });
 
@@ -348,6 +402,8 @@ function executeWidget(
       cleanupAbort: () => signal?.removeEventListener('abort', onAbort),
       api,
       target,
+      interactive: false,
+      interactiveTimedOut: false,
     };
 
     try {
@@ -364,7 +420,7 @@ async function acquireFreshToken(
   siteKey: string,
   timeoutMs: number,
   signal?: AbortSignal,
-): Promise<string | null> {
+): Promise<TokenRunResult> {
   const deadline = Date.now() + timeoutMs;
   const api = await waitWithDeadline(startScriptLoad(), timeoutMs, signal);
   if (!api || signal?.aborted) {
@@ -374,17 +430,17 @@ async function acquireFreshToken(
       scriptPromise = null;
       document.querySelector(`script[src^="${TURNSTILE_SCRIPT_URL}"]`)?.remove();
     }
-    return null;
+    return { token: null, interactiveTimedOut: false };
   }
 
   const remaining = deadline - Date.now();
   if (remaining <= 0) {
-    return null;
+    return { token: null, interactiveTimedOut: false };
   }
 
   const target = ensureRenderedWidget(api, siteKey);
   if (!target) {
-    return null;
+    return { token: null, interactiveTimedOut: false };
   }
 
   return executeWidget(api, target, remaining, signal);
@@ -443,24 +499,58 @@ export async function getTurnstileToken(
   const timeoutMs = options.timeoutMs ?? TURNSTILE_TIMEOUT_MS;
 
   const run = tokenQueue.then(async () => {
+    if (options.signal?.aborted || isBrowserOffline()) return null;
     lastError = 'timeout';
     await waitUntilVisible(TURNSTILE_INTERACTIVE_MS, options.signal);
+    if (options.signal?.aborted || isBrowserOffline()) return null;
     const first = await acquireFreshToken(siteKey, timeoutMs, options.signal);
-    if (first || options.signal?.aborted || isBrowserOffline()) return first;
+    if (
+      first.token ||
+      first.interactiveTimedOut ||
+      options.signal?.aborted ||
+      isBrowserOffline()
+    ) {
+      return first.token;
+    }
     // A phone back from the camera can fail the first try: start again with a new widget.
     discardWidget();
-    return acquireFreshToken(siteKey, timeoutMs, options.signal);
+    const second = await acquireFreshToken(siteKey, timeoutMs, options.signal);
+    return second.token;
   });
   tokenQueue = run.then(
     () => undefined,
     () => undefined,
   );
-  return run;
+
+  const signal = options.signal;
+  if (!signal) {
+    return run;
+  }
+  return new Promise<string | null>((resolve, reject) => {
+    const onAbort = (): void => resolve(null);
+    if (signal.aborted) {
+      resolve(null);
+      return;
+    }
+    signal.addEventListener('abort', onAbort, { once: true });
+    run.then(
+      (token) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(token);
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(err);
+      },
+    );
+  });
 }
 
 /** Reset internal driver state between tests. */
 export function _resetTurnstileForTesting(): void {
   finishActiveRun(null);
+  setInteractiveActive(false);
+  interactiveListeners.clear();
   const api = getWindowTurnstile();
   if (api && widgetId !== undefined) {
     try {

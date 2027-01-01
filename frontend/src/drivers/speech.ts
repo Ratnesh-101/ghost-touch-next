@@ -12,7 +12,7 @@
  */
 
 import { requestTranscribe, TranscribeRequestError } from '../api/transcribe';
-import { englishOnly, LANG_NAMES } from '../i18n';
+import { englishOnly, LANG_NAMES, t, tables, type Lang } from '../i18n';
 import {
   getStoredVoiceForLang,
   safeGet,
@@ -20,6 +20,7 @@ import {
   setStoredVoiceForLang,
   voiceStorageKey,
 } from './storage';
+import { isTurnstileInteractive, subscribeTurnstileInteractive } from './turnstile';
 import { type AudioBufferLike, blobToWav16kMono } from './wav';
 
 /**
@@ -216,6 +217,7 @@ export interface SpeechHost {
 
 export const DEFAULT_SPEECH_LANG = 'en-IN';
 export const LISTEN_TIMEOUT_MS = 6000;
+export const MIC_PERMISSION_TIMEOUT_MS = 30_000;
 export const POST_RECORD_TIMEOUT_MS = 20_000;
 export const SILENCE_STOP_MS = 1200;
 export const SILENCE_POLL_MS = 80;
@@ -434,6 +436,8 @@ export class WebSpeechDriver implements SpeechDriver {
   private prevOnVoicesChanged?: ((ev: unknown) => void) | null;
   private attachedVoicesViaProp = false;
   private useRecorderFallback = false;
+  private consecutiveNetworkErrors = 0;
+  private hasAnnouncedRecorderUpload = false;
 
   constructor(private readonly host: SpeechHost = defaultSpeechHost()) {
     this.win = host.window ?? (typeof window !== 'undefined' ? window : undefined);
@@ -673,7 +677,9 @@ export class WebSpeechDriver implements SpeechDriver {
     this.cancelActive?.('cancelled');
   }
 
-  listen(lang: string = DEFAULT_SPEECH_LANG): Promise<string> {
+  listen(langArg?: string): Promise<string> {
+    const explicitLang = langArg !== undefined;
+    const lang = langArg ?? DEFAULT_SPEECH_LANG;
     // A second call (for example a double-tap) replaces the first session.
     this.cancelActive?.('failed', true);
 
@@ -683,7 +689,7 @@ export class WebSpeechDriver implements SpeechDriver {
     }
     if (this.useRecorderFallback) {
       if (this.canRecord) {
-        return this.listenWithRecorder(lang);
+        return this.listenWithRecorder(lang, explicitLang);
       }
       return Promise.reject(new ListenError('unsupported'));
     }
@@ -749,21 +755,36 @@ export class WebSpeechDriver implements SpeechDriver {
       recognition.continuous = false;
       recognition.onresult = (event) => {
         const text = event.results[0]?.[0]?.transcript?.trim() ?? '';
+        if (text !== '') {
+          this.consecutiveNetworkErrors = 0;
+        }
         finish(text === '' ? { failure: 'no-speech' } : { text });
       };
       recognition.onerror = (event) => {
         if (event.error === 'network' && this.canRecord && !settled) {
+          this.consecutiveNetworkErrors += 1;
+          if (this.consecutiveNetworkErrors >= 2) {
+            this.useRecorderFallback = true;
+          }
           settled = true;
           this.cancelActive = undefined;
-          this.useRecorderFallback = true;
           teardownRecognition(true);
-          this.listenWithRecorder(lang).then(resolve, reject);
+          this.listenWithRecorder(lang, explicitLang).then(resolve, reject);
           return;
+        }
+        if (event.error !== 'network') {
+          this.consecutiveNetworkErrors = 0;
         }
         finish({ failure: failureFor(event.error) });
       };
-      recognition.onend = () => finish({ failure: 'no-speech' });
-      timer = setTimeout(() => finish({ failure: 'timeout' }), LISTEN_TIMEOUT_MS);
+      recognition.onend = () => {
+        this.consecutiveNetworkErrors = 0;
+        finish({ failure: 'no-speech' });
+      };
+      timer = setTimeout(() => {
+        this.consecutiveNetworkErrors = 0;
+        finish({ failure: 'timeout' });
+      }, LISTEN_TIMEOUT_MS);
       this.cancelActive = (reason = 'cancelled', aborted = true) =>
         finish({ failure: reason }, aborted);
       try {
@@ -774,7 +795,17 @@ export class WebSpeechDriver implements SpeechDriver {
     });
   }
 
-  private listenWithRecorder(lang: string): Promise<string> {
+  private recorderNoticeText(lang: string, explicitLang: boolean): string {
+    if (explicitLang) {
+      const prefix = (lang.split(/[-_]/u)[0] ?? '').toLowerCase() as Lang;
+      if (prefix in tables) {
+        return tables[prefix]['speech.recorderNotice'] ?? t('speech.recorderNotice');
+      }
+    }
+    return t('speech.recorderNotice');
+  }
+
+  private listenWithRecorder(lang: string, explicitLang = true): Promise<string> {
     const { getUserMedia, createMediaRecorder, createAudioContext, transcribeAudio, onRecordStop } =
       this.host;
     if (!getUserMedia || !createMediaRecorder) {
@@ -800,9 +831,42 @@ export class WebSpeechDriver implements SpeechDriver {
       let maxTimer: ReturnType<typeof setTimeout> | undefined;
       let getUserMediaTimer: ReturnType<typeof setTimeout> | undefined;
       let postRecordTimer: ReturnType<typeof setTimeout> | undefined;
+      let postRecordDeadline = 0;
+      let postRecordPausedRemaining: number | null = null;
       let silenceInterval: ReturnType<typeof setInterval> | undefined;
       const abortController = new AbortController();
       const chunks: Blob[] = [];
+      let resolveNoticeWait: (() => void) | undefined;
+
+      const startPostRecordTimer = (ms: number = POST_RECORD_TIMEOUT_MS): void => {
+        if (postRecordTimer !== undefined) {
+          clearTimeout(postRecordTimer);
+        }
+        postRecordDeadline = Date.now() + ms;
+        postRecordTimer = setTimeout(() => {
+          if (isTurnstileInteractive()) {
+            postRecordPausedRemaining = POST_RECORD_TIMEOUT_MS;
+            postRecordTimer = undefined;
+            return;
+          }
+          finish({ failure: 'unavailable' });
+        }, Math.max(1, ms));
+      };
+
+      const unsubscribeInteractive = subscribeTurnstileInteractive((active) => {
+        if (settled) return;
+        if (active) {
+          if (postRecordTimer !== undefined) {
+            clearTimeout(postRecordTimer);
+            postRecordTimer = undefined;
+            postRecordPausedRemaining = Math.max(1, postRecordDeadline - Date.now());
+          }
+        } else if (postRecordPausedRemaining !== null) {
+          const rem = postRecordPausedRemaining;
+          postRecordPausedRemaining = null;
+          startPostRecordTimer(rem);
+        }
+      });
 
       const stopStream = (s: MediaStreamLike | undefined): void => {
         if (!s) return;
@@ -847,6 +911,7 @@ export class WebSpeechDriver implements SpeechDriver {
       };
 
       const cleanupListeners = (): void => {
+        unsubscribeInteractive();
         win?.removeEventListener('pagehide', onPageHide);
         doc?.removeEventListener('visibilitychange', onVisibilityChange);
       };
@@ -855,6 +920,7 @@ export class WebSpeechDriver implements SpeechDriver {
         if (settled) return;
         settled = true;
         this.cancelActive = undefined;
+        resolveNoticeWait?.();
         clearTimers();
         cleanupListeners();
         abortController.abort();
@@ -900,9 +966,12 @@ export class WebSpeechDriver implements SpeechDriver {
           // ignore
         }
         if (recorder && recorder.state !== 'inactive') {
-          postRecordTimer = setTimeout(() => {
-            finish({ failure: 'unavailable' });
-          }, POST_RECORD_TIMEOUT_MS);
+          startPostRecordTimer(POST_RECORD_TIMEOUT_MS);
+          if (isTurnstileInteractive() && postRecordTimer !== undefined) {
+            clearTimeout(postRecordTimer);
+            postRecordTimer = undefined;
+            postRecordPausedRemaining = POST_RECORD_TIMEOUT_MS;
+          }
           try {
             recorder.stop();
           } catch {
@@ -915,7 +984,7 @@ export class WebSpeechDriver implements SpeechDriver {
 
       getUserMediaTimer = setTimeout(() => {
         finish({ failure: 'timeout' });
-      }, LISTEN_TIMEOUT_MS);
+      }, MIC_PERMISSION_TIMEOUT_MS);
 
       getUserMedia({ audio: true })
         .then((mediaStream) => {
@@ -953,10 +1022,13 @@ export class WebSpeechDriver implements SpeechDriver {
               finish({ failure: 'no-speech' });
               return;
             }
-            if (postRecordTimer === undefined) {
-              postRecordTimer = setTimeout(() => {
-                finish({ failure: 'unavailable' });
-              }, POST_RECORD_TIMEOUT_MS);
+            if (postRecordTimer === undefined && postRecordPausedRemaining === null) {
+              startPostRecordTimer(POST_RECORD_TIMEOUT_MS);
+              if (isTurnstileInteractive() && postRecordTimer !== undefined) {
+                clearTimeout(postRecordTimer);
+                postRecordTimer = undefined;
+                postRecordPausedRemaining = POST_RECORD_TIMEOUT_MS;
+              }
             }
             const rawBlob = new Blob(chunks, {
               type: recorder?.mimeType || chunks[0]?.type || 'audio/webm',
@@ -985,8 +1057,52 @@ export class WebSpeechDriver implements SpeechDriver {
               }
               closeAudioCtx();
               if (settled) return;
+
+              let noticeStarted = false;
+              let noticeEnded = false;
+              let noticeDone: Promise<void> | undefined;
+              if (!this.hasAnnouncedRecorderUpload) {
+                this.hasAnnouncedRecorderUpload = true;
+                const notice = this.recorderNoticeText(lang, explicitLang);
+                if (this.canSpeak) {
+                  noticeDone = new Promise<void>((res) => {
+                    resolveNoticeWait = res;
+                  });
+                  this.speak(notice, lang, {
+                    onStart: () => {
+                      noticeStarted = true;
+                    },
+                    onEnd: () => {
+                      noticeEnded = true;
+                      resolveNoticeWait?.();
+                    },
+                  });
+                }
+              }
+
               const text = (await upload(wavBlob, lang, abortController.signal)).trim();
               if (settled) return;
+              if (
+                noticeDone &&
+                noticeStarted &&
+                !noticeEnded &&
+                this.host.synth?.speaking !== false
+              ) {
+                if (postRecordTimer !== undefined) {
+                  clearTimeout(postRecordTimer);
+                  postRecordTimer = undefined;
+                }
+                postRecordPausedRemaining = null;
+                let noticeTimeout: ReturnType<typeof setTimeout> | undefined;
+                await Promise.race([
+                  noticeDone,
+                  new Promise<void>((res) => {
+                    noticeTimeout = setTimeout(res, 10_000);
+                  }),
+                ]);
+                if (noticeTimeout !== undefined) clearTimeout(noticeTimeout);
+                if (settled) return;
+              }
               if (!text) {
                 finish({ failure: 'no-speech' });
               } else {
@@ -1002,7 +1118,9 @@ export class WebSpeechDriver implements SpeechDriver {
                 if (
                   err.failure === 'network' ||
                   err.failure === 'timeout' ||
-                  err.failure === 'not-found'
+                  err.failure === 'not-found' ||
+                  err.failure === 'forbidden' ||
+                  err.failure === 'busy'
                 ) {
                   finish({ failure: 'unavailable' });
                 } else if (err.failure === 'aborted') {

@@ -50,6 +50,7 @@ import {
   leaveExploreEntry,
   leaveSavedEntry,
   leaveReviseEntry,
+  leaveTeachAndExploreEntries,
   onCaptureBack,
   onCorrectBack,
   onReviseBack,
@@ -380,6 +381,7 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
   const buildBackToFormRef = useRef<(() => void) | null>(null);
   const pendingUpdateRef = useRef(false);
   const reloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reloadSpokenRef = useRef(false);
   const pendingStorageError = useRef<string | null>(null);
   const lastSavedDiagramId = useRef<string | null>(null);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
@@ -480,28 +482,38 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
 
   useEffect(() => {
     const isSafeScreen = (screen: string): boolean => screen === 'start' || screen === 'capture';
+    const isPageHidden = (): boolean =>
+      typeof document !== 'undefined' && document.visibilityState === 'hidden';
+
+    const speakReloadingIfNeeded = (): void => {
+      if (!reloadSpokenRef.current && activeWatcher.canReload?.() !== false) {
+        reloadSpokenRef.current = true;
+        drivers.speech.speak(t('app.updatedReloading'), LANG_BCP47[getLang()]);
+      }
+    };
 
     // T127: never reload while a photo is being picked or uploaded, or while the page is hidden
     // (camera app open). Poll each second until idle and visible, then reload.
     const reloadWhenIdle = (): void => {
-      const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
-      if (isCaptureActive() || hidden) {
+      if (isCaptureActive() || isPageHidden()) {
         reloadTimerRef.current = setTimeout(reloadWhenIdle, 1000);
         return;
       }
       reloadTimerRef.current = null;
       if (!isSafeScreen(viewRef.current.screen)) {
         pendingUpdateRef.current = true;
+        reloadSpokenRef.current = false;
         return;
       }
+      speakReloadingIfNeeded();
       activeWatcher.reloadOnce('sw-update');
     };
 
     if (isSafeScreen(view.screen)) {
       if (pendingUpdateRef.current && !reloadTimerRef.current) {
         pendingUpdateRef.current = false;
-        if (activeWatcher.canReload?.() !== false) {
-          drivers.speech.speak(t('app.updatedReloading'), LANG_BCP47[getLang()]);
+        if (!isCaptureActive() && !isPageHidden()) {
+          speakReloadingIfNeeded();
         }
         reloadTimerRef.current = setTimeout(reloadWhenIdle, 2500);
       }
@@ -510,6 +522,7 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
         clearTimeout(reloadTimerRef.current);
         reloadTimerRef.current = null;
         pendingUpdateRef.current = true;
+        reloadSpokenRef.current = false;
       }
     }
 
@@ -517,8 +530,8 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
       const currentScreen = viewRef.current.screen;
       if (isSafeScreen(currentScreen)) {
         if (!reloadTimerRef.current) {
-          if (activeWatcher.canReload?.() !== false) {
-            drivers.speech.speak(t('app.updatedReloading'), LANG_BCP47[getLang()]);
+          if (!isCaptureActive() && !isPageHidden()) {
+            speakReloadingIfNeeded();
           }
           reloadTimerRef.current = setTimeout(reloadWhenIdle, 2500);
         }
@@ -856,6 +869,8 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
     lastSavedDiagramId.current = null;
     updatePhotoUrl(null);
     lastExploreScene.current = resolution.scene;
+    lastProcessedHash.current = '';
+    clearHash();
     setView(openSharedDiagram(drivers, resolution, LANG_BCP47[currentLang]));
   };
 
@@ -890,6 +905,7 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
   const handleBack = (): void => {
     updatePhotoUrl(null);
     if ((view.screen === 'explore' && view.fromShare) || view.screen === 'shareGate') {
+      lastProcessedHash.current = '';
       clearHash();
       const announced = t('host.start.next');
       drivers.speech.speak(announced, LANG_BCP47[currentLang]);
@@ -905,6 +921,7 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
     updatePhotoUrl(null);
     leaveExploreEntry();
     if (view.screen === 'explore' && view.fromShare) {
+      lastProcessedHash.current = '';
       clearHash();
     }
     const announced = t('host.capture.next');
@@ -1094,7 +1111,7 @@ export function App({ watcher, drivers: initialDrivers }: AppProps = {}): JSX.El
     teachDirty.current = false;
     lastProcessedHash.current = '';
     clearHash();
-    leaveExploreEntry();
+    leaveTeachAndExploreEntries();
     const announced = t('host.capture.next');
     drivers.speech.speak(announced, LANG_BCP47[currentLang]);
     setView({ screen: 'capture', announced });

@@ -601,6 +601,15 @@ function gradePolygon(target: { pts: Pt[]; labels: (string | null)[]; edges: [nu
   const t = normSet(target.pts), d0 = normSet(drawn);
   if (!t || !d0) return orient ?? { status: 'unsure' };
 
+  // Many corner orders ask about the same side, and each answer scans all the ink: remember it.
+  const seenSides = new Map<number, boolean>();
+  const drawnSide = (a: number, b: number): boolean => {
+    const key = a * 64 + b;
+    let hit = seenSides.get(key);
+    if (hit === undefined) seenSides.set(key, (hit = covered(drawn[a]!, drawn[b]!, ink)));
+    return hit;
+  };
+
   // Build candidate alignments: cyclic orders (both directions) if target edges form a cycle, else greedy rotation search.
   const tCycle = polygonCycle(target.pts, target.edges);
   const perms: number[][] = [];
@@ -615,7 +624,7 @@ function gradePolygon(target: { pts: Pt[]; labels: (string | null)[]; edges: [nu
           const pos = invT[i]!;
           perm[i] = dOrder[(shift + dir * pos + expected * 2) % expected]!;
         }
-        if (target.edges.every(([i, j]) => covered(drawn[perm[i]!]!, drawn[perm[j]!]!, ink))) perms.push(perm);
+        if (target.edges.every(([i, j]) => drawnSide(perm[i]!, perm[j]!))) perms.push(perm);
       }
     }
   } else {
@@ -625,7 +634,7 @@ function gradePolygon(target: { pts: Pt[]; labels: (string | null)[]; edges: [nu
       const key = m.join(',');
       if (seen.has(key)) return;
       seen.add(key);
-      if (target.edges.every(([i, j]) => covered(drawn[m[i]!]!, drawn[m[j]!]!, ink))) perms.push(m);
+      if (target.edges.every(([i, j]) => drawnSide(m[i]!, m[j]!))) perms.push(m);
     };
     addPerm(greedyMatch(t, d0).match);
     for (let k = 1; k * step <= max + 1e-9; k++) for (const th of [k * step, -k * step]) {

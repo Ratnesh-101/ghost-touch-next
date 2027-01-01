@@ -58,7 +58,9 @@ export function WakeIntro({ drivers, greetingHeard, onDone }: WakeIntroProps): J
 
   // Music under the intro only; it fades when the intro ends or is skipped.
   useEffect(() => {
-    drivers.audio.playTheme?.();
+    if (!document.hidden && document.visibilityState !== 'hidden') {
+      drivers.audio.playTheme?.();
+    }
     return () => drivers.audio.stopTheme?.();
   }, [drivers]);
 
@@ -77,22 +79,69 @@ export function WakeIntro({ drivers, greetingHeard, onDone }: WakeIntroProps): J
       onDone: () => onDoneRef.current(),
     });
     controllerRef.current = controller;
-    controller.start();
+    let started = false;
+    let hiddenPaused = false;
 
-    const stopOnHide = (): void => {
-      if (document.hidden) {
-        controller.skip();
+    const isHidden = (): boolean =>
+      document.hidden || document.visibilityState === 'hidden';
+
+    const pauseIntro = (): void => {
+      if (hiddenPaused) return;
+      hiddenPaused = true;
+      drivers.audio.stopTheme?.();
+      if (started) {
+        controller.pause();
+      } else {
+        drivers.speech.stopSpeaking?.();
+        drivers.haptics.stop();
       }
     };
-    const stopOnPageHide = (): void => {
-      controller.skip();
+
+    const resumeIntro = (): void => {
+      if (!hiddenPaused) return;
+      hiddenPaused = false;
+      drivers.audio.playTheme?.();
+      if (!started) {
+        started = true;
+        controller.start();
+      } else {
+        controller.resume();
+      }
     };
-    document.addEventListener('visibilitychange', stopOnHide);
-    window.addEventListener('pagehide', stopOnPageHide);
+
+    if (isHidden()) {
+      hiddenPaused = true;
+      drivers.audio.stopTheme?.();
+      drivers.speech.stopSpeaking?.();
+      drivers.haptics.stop();
+    } else {
+      started = true;
+      controller.start();
+    }
+
+    const onVisibilityChange = (): void => {
+      if (isHidden()) {
+        pauseIntro();
+      } else {
+        resumeIntro();
+      }
+    };
+    const onPageHide = (): void => {
+      pauseIntro();
+    };
+    const onPageShow = (): void => {
+      if (!isHidden()) {
+        resumeIntro();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
 
     return () => {
-      document.removeEventListener('visibilitychange', stopOnHide);
-      window.removeEventListener('pagehide', stopOnPageHide);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
       controller.dispose();
       if (controllerRef.current === controller) {
         controllerRef.current = null;
